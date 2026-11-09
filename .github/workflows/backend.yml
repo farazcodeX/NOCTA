@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install uv==0.13.5
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap util-linux
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run python manage.py check --database default

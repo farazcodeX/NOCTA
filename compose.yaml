@@ -47,8 +47,13 @@ services:
     init: true
     mem_limit: 512m
     cpus: 1.0
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+      - seccomp=./deploy/media-worker-seccomp.json
 volumes:
   postgres:
   media:

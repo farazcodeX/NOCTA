@@ -1,4 +1,7 @@
 import time
+import logging
+from django.core.cache import cache
+from django.utils import timezone
 
 from django.core.management.base import BaseCommand
 
@@ -13,7 +16,12 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         while True:
-            worked = process_one()
+            try:
+                cache.set("nocta-media-worker", timezone.now().isoformat(), 120)
+                worked = process_one()
+            except Exception:
+                logging.getLogger(__name__).error("media_worker_unavailable")
+                worked = False
             if options["once"]:
                 return
             if not worked:

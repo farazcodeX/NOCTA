@@ -80,3 +80,5 @@ The existing `accounts.User` and migration history are preserved. No dependencie
 ## Milestone 3 catalog
 
 [Tracks and library](docs/TRACKS_AND_LIBRARY.md), [playlists](docs/PLAYLISTS.md) and the [M3 report](docs/MILESTONE_3_REPORT.md) document the implemented catalog. Bootstrap applies the additive catalog migration. Publishing now requires existing ready media metadata; metadata creation never fabricates a playable track. Own-library/profile lists and revision-protected add/remove/move operations are available. Existing normalized artists/editors are retained; no new audio pipeline or later product feature is introduced. Milestone 4 requires separate approval.
+
+Milestone 4: [audio upload API](docs/AUDIO_UPLOADS.md), [worker operation](docs/AUDIO_PROCESSING.md), [authorized streaming](docs/AUDIO_STREAMING.md), and [implementation report](docs/MILESTONE_4_REPORT.md).

@@ -99,3 +99,15 @@ Rates use a positive integer followed by `/second`, `/minute`, `/hour` or `/day`
 Dev console and test locmem email backends remain. Production SMTP requires EMAIL_HOST/PORT/USER/PASSWORD, TLS and sender configuration injected securely; no provider credentials were requested/committed. SMTP failures receive generic202 and safe logging; users resend because no durable email queue is implemented. Never expose dev console mail/debug output publicly. Schedule `flushexpiredtokens` for SimpleJWT metadata and choose session/challenge retention before purging those rows; expiry checks do not depend on cleanup.
 
 New account tests run through the same `scripts/check_backend.py` command; no new dependency/install step is needed. API examples and detailed rollout/revocation limitations: [authentication](AUTHENTICATION.md) and [account/profile API](ACCOUNT_AND_PROFILE_API.md). Existing M1 production limits still apply; M2 is not production deployment certification.
+
+## Milestone 4 worker and media verification
+
+Install Linux packages `ffmpeg bubblewrap util-linux`, then use the existing bootstrap. Linux must allow unprivileged user namespaces. Run `uv run python scripts/check_backend.py`; tests use real synthetic audio/isolated decoders and fail if isolation is unavailable. A runner itself inside a restrictive sandbox may need its normal trusted execution context to create namespaces. No tests skip that boundary.
+
+Start the separate worker with `uv run python manage.py process_audio` or `docker compose up worker` after building web. Compose uses the scoped media seccomp policy, read-only root, private media volume and /tmp tmpfs; see deploy/README.md. Keep the media root private and apply database migrations before workers.
+
+Run `uv run python scripts/verify_media_http.py` for real Nginx integration (Docker, CREATE DATABASE permission, FFmpeg/Bubblewrap required). It uses temporary private storage and a scratch PostgreSQL database, then removes its resources. API and Nginx connect through a mounted Unix socket so Docker's host networking arrangement is irrelevant. No production data or credentials are printed.
+
+Schedule `cleanup_media --dry-run` before enabling hourly `cleanup_media`; run `reconcile_media` periodically and inspect mismatches before `--repair`. Monitor free space and worker queue age in addition to staff media/health heartbeat. Environment defaults are in .env.example; adjust upload/status throttle for polling frequency. HTTPS, backups, capacity monitoring, patched decoders and query-string-safe logging remain deployment responsibilities. No object storage/CDN or frontend is included.
+
+Before deployment, run `docker compose run --rm --no-deps --entrypoint python worker scripts/verify_decoder_runtime.py` against the built image to confirm actual sandboxed probing, MP3 encoding, output probing and waveform decoding work with the host security policy. This smoke check requires no database and fails on missing isolation.

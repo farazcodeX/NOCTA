@@ -1,7 +1,7 @@
-import array
+"""Durable PostgreSQL jobs and fenced media-version activation."""
+
 import json
 import math
-import os
 import subprocess
 import uuid
 from datetime import timedelta
@@ -11,130 +11,36 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 
-from .models import AudioAsset, ProcessingJob
-
-FORMATS = {"mp3", "wav", "flac", "aac", "mov", "mp4", "m4a", "3gp", "3g2", "mj2", "ogg"}
-CODECS = {
-    "mp3",
-    "aac",
-    "flac",
-    "vorbis",
-    "opus",
-    "pcm_s16le",
-    "pcm_s24le",
-    "pcm_s32le",
-    "pcm_f32le",
-    "pcm_f64le",
-    "pcm_u8",
-}
+from apps.catalog.models import Track
+from .decoder import InvalidMedia, inspect, peaks, run
+from .models import AudioAsset, MediaVersion, ProcessingJob, StorageGarbage, UploadSession
+from .storage import storage
+from .uploads import cancel, complete, initiate, receive
 
 
 def media_path(key):
-    root = settings.MEDIA_ROOT.resolve()
-    path = (root / key).resolve()
-    if root not in path.parents:
-        raise ValueError("Invalid storage key")
-    return path
+    return storage().path(key)
 
 
 def probe(path):
-    try:
-        result = subprocess.run(
-            [
-                "ffprobe",
-                "-v",
-                "error",
-                "-protocol_whitelist",
-                "file,pipe",
-                "-format_whitelist",
-                "mp3,wav,flac,aac,mov,ogg",
-                "-show_entries",
-                "format=duration,format_name:stream=codec_type,codec_name,sample_rate:stream_disposition=attached_pic",
-                "-of",
-                "json",
-                str(path),
-            ],
-            capture_output=True,
-            timeout=20,
-            check=True,
-        )
-        data = json.loads(result.stdout)
-        formats = set(data["format"]["format_name"].split(","))
-        streams = data["streams"]
-        audio = [s for s in streams if s.get("codec_type") == "audio"]
-        duration = float(data["format"]["duration"])
-        if not formats & FORMATS or len(audio) != 1 or audio[0]["codec_name"] not in CODECS:
-            raise ValueError()
-        if any(
-            s.get("codec_type") != "audio" and not s.get("disposition", {}).get("attached_pic")
-            for s in streams
-        ):
-            raise ValueError()
-        if not math.isfinite(duration) or not 0 < duration <= settings.MAX_AUDIO_SECONDS:
-            raise ValueError()
-        sample_rate = int(audio[0]["sample_rate"])
-        if not 8000 <= sample_rate <= 384000:
-            raise ValueError()
-        return duration, audio[0]["codec_name"], sample_rate
-    except (subprocess.SubprocessError, ValueError, KeyError, OSError):
-        raise ValidationError("Unsupported, corrupt or excessive-duration audio")
+    with storage().workspace() as workspace:
+        data = inspect(path, workspace)
+    return data["duration"], data["codec"], data["sample_rate"]
 
 
 def upload(track, user, uploaded):
-    if not user.verified:
-        raise PermissionDenied("Email verification required")
     if not uploaded:
         raise ValidationError({"file": "Required"})
-    root = settings.MEDIA_ROOT
-    root.mkdir(parents=True, exist_ok=True)
-    key = "originals/" + uuid.uuid4().hex
-    target = media_path(key)
-    target.parent.mkdir(parents=True, exist_ok=True)
+    session = initiate(user, track.pk, uploaded.size)
     try:
-        size = 0
-        with target.open("xb") as output:
-            for chunk in uploaded.chunks():
-                size += len(chunk)
-                if size > settings.MAX_AUDIO_BYTES:
-                    raise ValidationError("Audio exceeds upload limit")
-                output.write(chunk)
-        if size == 0:
-            raise ValidationError("Empty audio file")
-        duration, codec, sample_rate = probe(target)
-        reserve = size + math.ceil(duration * 16000) + 1048576
-        with transaction.atomic():
-            # Lock user then track consistently to serialize uploads and quota reservations.
-            locked = get_user_model().objects.select_for_update().get(pk=user.pk)
-            locked_track = type(track).objects.select_for_update().get(pk=track.pk)
-            if (
-                not locked.is_active
-                or not locked.verified
-                or locked_track.deleted
-                or locked_track.taken_down
-            ):
-                raise PermissionDenied("Upload is no longer permitted")
-            if AudioAsset.objects.filter(track=track).exists():
-                raise ValidationError("Delete existing audio before replacement")
-            if locked.used_bytes + reserve > locked.quota_bytes:
-                raise ValidationError("Storage quota exceeded")
-            asset = AudioAsset.objects.create(
-                track=track,
-                original_key=key,
-                original_bytes=size,
-                reserved_bytes=reserve,
-                duration=duration,
-                codec=codec,
-                sample_rate=sample_rate,
-            )
-            ProcessingJob.objects.create(asset=asset)
-            locked.used_bytes += reserve
-            locked.save(update_fields=["used_bytes"])
-        return asset
-    except Exception:
-        target.unlink(missing_ok=True)
-        raise
+        receive(user, session.pk, uploaded)
+        session = complete(user, session.pk)
+        return AudioAsset.objects.get(track=track)
+    except (ValueError, OSError) as error:
+        cancel(user, session.pk)
+        raise ValidationError("Invalid or incomplete audio upload") from error
 
 
 @transaction.atomic
@@ -142,142 +48,271 @@ def claim_job():
     now = timezone.now()
     job = (
         ProcessingJob.objects.select_for_update(skip_locked=True)
-        .filter(Q(state="queued") | Q(state="processing", lease_until__lt=now))
+        .filter(
+            Q(state="queued", available_at__lte=now) | Q(state="processing", lease_until__lt=now)
+        )
         .order_by("created_at")
         .first()
     )
     if not job:
         return None
-    if job.attempts >= 3:
-        job.state = "failed"
-        job.error = "retry_limit"
-        job.save()
-        AudioAsset.objects.filter(pk=job.asset_id).update(state="failed")
-        return None
     job.attempts += 1
     job.state = "processing"
+    job.error = ""
     job.lease_until = now + timedelta(minutes=15)
     job.lease_token = uuid.uuid4()
-    job.error = ""
     job.save()
-    AudioAsset.objects.filter(pk=job.asset_id).update(state="processing")
+    MediaVersion.objects.filter(pk=job.version_id).update(state="processing")
+    if job.asset_id:
+        AudioAsset.objects.filter(pk=job.asset_id, active_version__isnull=True).update(
+            state="processing"
+        )
+    UploadSession.objects.filter(version_id=job.version_id).update(state="processing")
     return job
+
+
+def lock_work(job):
+    version = MediaVersion.objects.get(pk=job.version_id)
+    owner = get_user_model().objects.select_for_update(no_key=True).get(pk=version.track.owner_id)
+    track = Track.objects.select_for_update(no_key=True).get(pk=version.track_id)
+    current = (
+        ProcessingJob.objects.select_for_update()
+        .filter(pk=job.pk, lease_token=job.lease_token, state="processing")
+        .first()
+    )
+    return owner, track, current
+
+
+@transaction.atomic
+def reserve_work(job, metadata):
+    owner, track, current = lock_work(job)
+    if not current or track.deleted or track.taken_down or not owner.is_active:
+        raise InvalidMedia("Upload is no longer eligible")
+    version = MediaVersion.objects.select_for_update().get(pk=job.version_id)
+    output = max(
+        version.original_bytes, math.ceil(metadata["duration"] * settings.NOCTA_AUDIO_BITRATE / 8)
+    )
+    required = version.original_bytes + output + 1048576
+    if owner.used_bytes - version.reserved_bytes + required > owner.quota_bytes:
+        raise InvalidMedia("Storage quota exceeded during validation")
+    owner.used_bytes += required - version.reserved_bytes
+    owner.save(update_fields=["used_bytes"])
+    version.reserved_bytes = required
+    version.save(update_fields=["reserved_bytes"])
+
+
+@transaction.atomic
+def activate(job, metadata, key, waveform, playback_bytes, checksum, profile, rendition):
+    owner, track, current = lock_work(job)
+    if not current or track.deleted or track.taken_down or not owner.is_active:
+        return False
+    version = MediaVersion.objects.select_for_update().get(pk=job.version_id)
+    actual = version.original_bytes + playback_bytes + len(json.dumps(waveform).encode())
+    if owner.used_bytes - version.reserved_bytes + actual > owner.quota_bytes:
+        raise InvalidMedia("Actual media exceeds quota")
+    owner.used_bytes += actual - version.reserved_bytes
+    owner.save(update_fields=["used_bytes"])
+    for name, value in metadata.items():
+        setattr(version, name, value)
+    version.playback_key = key
+    version.playback_bytes = playback_bytes
+    version.playback_sha256 = checksum
+    version.playback_bitrate = (
+        settings.NOCTA_AUDIO_BITRATE if profile == "encoded" else metadata["bitrate"]
+    )
+    version.playback_metadata = rendition
+    version.profile = "mp3-v1-" + profile
+    version.waveform = waveform
+    version.reserved_bytes = actual
+    version.state = "ready"
+    version.save()
+    asset, _ = AudioAsset.objects.get_or_create(
+        track=track,
+        defaults={
+            "original_key": version.original_key,
+            "original_bytes": version.original_bytes,
+            "reserved_bytes": actual,
+            "duration": metadata["duration"],
+            "codec": metadata["codec"],
+            "sample_rate": metadata["sample_rate"],
+        },
+    )
+    for name in (
+        "original_key",
+        "original_bytes",
+        "duration",
+        "codec",
+        "sample_rate",
+        "waveform",
+        "playback_key",
+    ):
+        setattr(asset, name, getattr(version, name))
+    if asset.active_version_id and asset.active_version_id != version.pk:
+        MediaVersion.objects.filter(pk=asset.active_version_id).update(updated_at=timezone.now())
+    asset.active_version = version
+    asset.reserved_bytes = actual
+    asset.state = "ready"
+    asset.save()
+    current.state = "done"
+    current.lease_until = None
+    current.save()
+    UploadSession.objects.filter(version=version).update(state="ready", error="")
+    return True
+
+
+@transaction.atomic
+def fail(job, permanent=False):
+    try:
+        owner, track, current = lock_work(job)
+    except (MediaVersion.DoesNotExist, Track.DoesNotExist, get_user_model().DoesNotExist):
+        return
+    if not current:
+        return
+    version = MediaVersion.objects.select_for_update().get(pk=job.version_id)
+    terminal = permanent or current.attempts >= 3
+    if terminal:
+        keep = 0 if permanent else version.original_bytes
+        owner.used_bytes -= version.reserved_bytes - keep
+        owner.save(update_fields=["used_bytes"])
+        version.reserved_bytes = keep
+        if permanent:
+            StorageGarbage.objects.get_or_create(key=version.original_key)
+    version.state = ("rejected" if permanent else "failed") if terminal else "queued"
+    version.save()
+    current.state = "failed" if terminal else "queued"
+    current.error = "invalid_media" if permanent else "processing_failed"
+    current.available_at = timezone.now() + timedelta(
+        seconds=settings.NOCTA_RETRY_BACKOFF * 2 ** min(current.attempts, 3)
+    )
+    current.lease_until = None
+    current.save()
+    UploadSession.objects.filter(version=version).update(state=version.state, error=current.error)
+    if current.asset_id:
+        AudioAsset.objects.filter(pk=current.asset_id, active_version__isnull=True).update(
+            state="failed" if terminal else "queued"
+        )
 
 
 def process_one():
     job = claim_job()
     if job is None:
         return False
-    asset = AudioAsset.objects.filter(pk=job.asset_id).first()
-    if not asset:
+    version = MediaVersion.objects.filter(pk=job.version_id).first()
+    if not version:
         return True
-    key = "playback/" + str(asset.pk) + "-" + str(job.lease_token) + ".mp3"
-    target = media_path(key)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_suffix(".tmp.mp3")
+    store = storage()
+    key = "playback/" + str(version.pk) + "-" + str(job.lease_token) + ".mp3"
     try:
-        subprocess.run(
-            [
+        if job.attempts > 3:
+            raise OSError("Retry limit")
+        with store.source(version.original_key) as source, store.workspace() as work:
+            if version.sha256 and store.checksum(version.original_key) != version.sha256:
+                raise InvalidMedia("Original checksum mismatch")
+            metadata = inspect(source, work)
+            reserve_work(job, metadata)
+            copy = metadata["codec"] == "mp3" and metadata["channels"] <= 2
+            encode = (
+                ["-c:a", "copy"]
+                if copy
+                else ["-ac", "2", "-ar", "44100", "-b:a", str(settings.NOCTA_AUDIO_BITRATE)]
+            )
+            run(
                 "ffmpeg",
-                "-nostdin",
-                "-v",
-                "error",
-                "-protocol_whitelist",
-                "file,pipe",
-                "-format_whitelist",
-                "mp3,wav,flac,aac,mov,ogg",
-                "-i",
-                str(media_path(asset.original_key)),
-                "-map",
-                "0:a:0",
-                "-vn",
-                "-map_metadata",
-                "-1",
-                "-threads",
-                "1",
-                "-ac",
-                "2",
-                "-ar",
-                "44100",
-                "-b:a",
-                "128k",
-                "-t",
-                str(settings.MAX_AUDIO_SECONDS),
-                "-fs",
-                str(asset.reserved_bytes - asset.original_bytes),
-                "-y",
-                str(temp),
-            ],
-            capture_output=True,
-            timeout=480,
-            check=True,
+                [
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-xerror",
+                    "-err_detect",
+                    "explode",
+                    "-protocol_whitelist",
+                    "file,pipe",
+                    "-format_whitelist",
+                    "mp3,wav,flac,aac,mov,ogg",
+                    "-i",
+                    "/work/input",
+                    "-map",
+                    "0:a:0",
+                    "-vn",
+                    "-map_metadata",
+                    "-1",
+                    "-threads",
+                    "1",
+                    *encode,
+                    "-t",
+                    str(settings.MAX_AUDIO_SECONDS),
+                    "-fs",
+                    str(settings.NOCTA_MEDIA_SCRATCH),
+                    "-y",
+                    "/work/output/playback.mp3",
+                ],
+                source,
+                work,
+                timeout=480,
+            )
+            output = work / "playback.mp3"
+            verified = inspect(output, work)
+            if abs(verified["duration"] - metadata["duration"]) > max(
+                1, metadata["duration"] * 0.02
+            ):
+                raise InvalidMedia("Incomplete playback output")
+            run(
+                "ffmpeg",
+                [
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-xerror",
+                    "-protocol_whitelist",
+                    "file,pipe",
+                    "-i",
+                    "/work/input",
+                    "-vn",
+                    "-threads",
+                    "1",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    "8000",
+                    "-t",
+                    str(settings.MAX_AUDIO_SECONDS),
+                    "-f",
+                    "s16le",
+                    "-y",
+                    "/work/output/peaks.pcm",
+                ],
+                output,
+                work,
+                timeout=120,
+            )
+            if sum(p.stat().st_size for p in work.iterdir()) > settings.NOCTA_MEDIA_SCRATCH:
+                raise InvalidMedia("Scratch limit exceeded")
+            waveform = peaks(work / "peaks.pcm")
+            store.put_file(key, output)
+            checksum = store.checksum(key)
+            if not activate(
+                job,
+                metadata,
+                key,
+                waveform,
+                output.stat().st_size,
+                checksum,
+                "copied" if copy else "encoded",
+                verified,
+            ):
+                store.delete(key)
+    except InvalidMedia:
+        store.delete(key)
+        fail(job, permanent=True)
+    except subprocess.CalledProcessError as error:
+        store.delete(key)
+        # Missing sandbox capability is an infrastructure failure, never input rejection.
+        fail(
+            job,
+            permanent=error.returncode not in (126, 127, -9)
+            and not error.stderr.startswith(b"bwrap:"),
         )
-        duration, _, _ = probe(temp)
-        if abs(duration - asset.duration) > max(1, asset.duration * 0.02):
-            raise ValueError("Incomplete derivative")
-        pcm = subprocess.run(
-            [
-                "ffmpeg",
-                "-nostdin",
-                "-v",
-                "error",
-                "-i",
-                str(temp),
-                "-vn",
-                "-ac",
-                "1",
-                "-ar",
-                "8000",
-                "-t",
-                str(settings.MAX_AUDIO_SECONDS),
-                "-f",
-                "s16le",
-                "pipe:1",
-            ],
-            capture_output=True,
-            timeout=120,
-            check=True,
-        ).stdout
-        samples = array.array("h")
-        samples.frombytes(pcm)
-        if os.sys.byteorder != "little":
-            samples.byteswap()
-        stride = max(1, math.ceil(len(samples) / 1000))
-        peaks = [
-            round(max(abs(x) for x in samples[i : i + stride]) / 32768, 4)
-            for i in range(0, len(samples), stride)
-        ]
-        os.replace(temp, target)
-        with transaction.atomic():
-            current = (
-                ProcessingJob.objects.select_for_update()
-                .filter(pk=job.pk, lease_token=job.lease_token, state="processing")
-                .first()
-            )
-            if not current:
-                target.unlink(missing_ok=True)
-                return True
-            AudioAsset.objects.filter(pk=asset.pk).update(
-                playback_key=key, waveform=peaks, state="ready"
-            )
-            current.state = "done"
-            current.lease_until = None
-            current.save()
-    except Exception:
-        temp.unlink(missing_ok=True)
-        target.unlink(missing_ok=True)
-        with transaction.atomic():
-            current = (
-                ProcessingJob.objects.select_for_update()
-                .filter(pk=job.pk, lease_token=job.lease_token)
-                .first()
-            )
-            if current:
-                current.state = "queued" if current.attempts < 3 else "failed"
-                current.error = "processing_failed"
-                current.lease_until = None
-                current.save()
-                AudioAsset.objects.filter(pk=asset.pk).update(
-                    state="queued" if current.attempts < 3 else "failed"
-                )
+    except (OSError, subprocess.SubprocessError, ValueError):
+        store.delete(key)
+        fail(job)
     return True

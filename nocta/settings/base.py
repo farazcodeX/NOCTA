@@ -218,3 +218,24 @@ for scope, default in {
     if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
         raise ImproperlyConfigured("Invalid account throttle rate for " + scope)
     REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate
+
+# M4 bounded media policy. Per-account quota_bytes remains administratively managed.
+NOCTA_UPLOAD_TTL = env_int("NOCTA_UPLOAD_TTL", 3600, minimum=60)
+NOCTA_MAX_UPLOADS = env_int("NOCTA_MAX_UPLOADS", 3, minimum=1)
+NOCTA_MAX_PENDING_JOBS = env_int("NOCTA_MAX_PENDING_JOBS", 3, minimum=1)
+NOCTA_PLAYBACK_TTL = env_int("NOCTA_PLAYBACK_TTL", 60, minimum=5, maximum=120)
+NOCTA_WAVEFORM_PEAKS = env_int("NOCTA_WAVEFORM_PEAKS", 1000, minimum=10, maximum=4096)
+NOCTA_AUDIO_BITRATE = env_int("NOCTA_AUDIO_BITRATE", 128000, minimum=64000, maximum=320000)
+NOCTA_MEDIA_MEMORY = env_int("NOCTA_MEDIA_MEMORY", 536870912, minimum=268435456)
+NOCTA_MEDIA_SCRATCH = env_int("NOCTA_MEDIA_SCRATCH", 268435456, minimum=1048576)
+NOCTA_RETRY_BACKOFF = env_int("NOCTA_RETRY_BACKOFF", 5, maximum=300)
+NOCTA_MEDIA_RETENTION = env_int("NOCTA_MEDIA_RETENTION", 86400, minimum=60)
+NOCTA_ALLOWED_CODECS = env_list(
+    "NOCTA_ALLOWED_CODECS",
+    "mp3,aac,flac,vorbis,opus,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_f64le,pcm_u8",
+)
+for scope in ("upload", "media", "upload_complete", "media_retry", "playback_ticket"):
+    rate = os.getenv("NOCTA_RATE_" + scope.upper(), "30/hour" if scope != "media" else "2000/hour")
+    if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
+        raise ImproperlyConfigured("Invalid media throttle rate for " + scope)
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate
