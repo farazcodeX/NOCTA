@@ -1,0 +1,25 @@
+# Include inside an HTTPS server configured with your hostname and certificates.
+# Shared media/static volumes must be mounted at these absolute paths.
+client_max_body_size 101m;
+location /api/ {
+    proxy_pass http://web:8000;
+    proxy_set_header Host $host;
+    # Configure Django SECURE_PROXY_SSL_HEADER only behind this trusted ingress.
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+location /admin/ {
+    proxy_pass http://web:8000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+location /_protected/ {
+    internal;
+    alias /srv/nocta/media/;
+    add_header Cache-Control "private, no-store" always;
+}
+location /static/ { alias /srv/nocta/static/; }
+# There is deliberately no public /media/ location.
+
+# IMPORTANT: configure access_log with a server/http-level log_format that uses
+# $uri rather than $request/$request_uri, or disable stream access logging.
+# Query strings on streaming URLs may carry short-lived playback tickets.
