@@ -2,9 +2,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
-from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
-from rest_framework_simplejwt.tokens import RefreshToken
+
+from .models import AuthSession
+from .sessions import issue_session, rotate_session
 
 User = get_user_model()
 
@@ -56,14 +57,20 @@ class MeSerializer(ProfileSerializer):
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, max_length=128)
+    password = serializers.CharField(write_only=True, max_length=128, trim_whitespace=False)
+    password_confirm = serializers.CharField(
+        write_only=True, required=False, max_length=128, trim_whitespace=False
+    )
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "password"]
+        fields = ["id", "username", "email", "password", "password_confirm"]
         read_only_fields = ["id"]
 
     def validate(self, attrs):
+        confirmation = attrs.pop("password_confirm", None)
+        if confirmation is not None and confirmation != attrs["password"]:
+            raise serializers.ValidationError({"password_confirm": "Passwords do not match"})
         attrs["username"] = attrs["username"].lower()
         attrs["email"] = attrs["email"].lower()
         validate_password(
@@ -85,24 +92,46 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
 
 class LoginSerializer(TokenObtainPairSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"] = serializers.CharField(max_length=150, write_only=True)
+        self.fields["password"] = serializers.CharField(
+            max_length=128, write_only=True, trim_whitespace=False
+        )
+
+    def validate(self, attrs):
+        identifier = attrs["username"].strip()
+        user = User.objects.filter(username__iexact=identifier).first()
+        attrs["username"] = user.username if user else identifier.lower()
+        return super().validate(attrs)
+
     @classmethod
     def get_token(cls, user):
-        token = super().get_token(user)
-        token["version"] = user.token_version
-        return token
+        return issue_session(user)
 
 
 class RefreshSerializer(TokenRefreshSerializer):
+    refresh = serializers.CharField(max_length=4096)
+
     def validate(self, attrs):
-        token = RefreshToken(attrs["refresh"])
-        # Check revocation under the same lock that serializes token rotation.
-        with transaction.atomic():
-            user = (
-                User.objects.select_for_update().filter(pk=token["user_id"], is_active=True).first()
-            )
-            if not user or token.get("version") != user.token_version:
-                raise AuthenticationFailed("Session revoked")
-            return super().validate(attrs)
+        return rotate_session(attrs["refresh"])
+
+
+class AuthSessionSerializer(serializers.ModelSerializer):
+    current = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AuthSession
+        fields = ["id", "created_at", "last_used_at", "expires_at", "current"]
+        read_only_fields = fields
+
+    def get_current(self, obj) -> bool:
+        token = self.context["request"].auth
+        return bool(token and str(obj.pk) == token.get("sid"))
+
+
+class EmptySerializer(serializers.Serializer):
+    pass
 
 
 class ChallengeRequestSerializer(serializers.Serializer):
@@ -110,8 +139,19 @@ class ChallengeRequestSerializer(serializers.Serializer):
 
 
 class ChallengeConfirmSerializer(serializers.Serializer):
-    token = serializers.CharField(max_length=128)
-    password = serializers.CharField(required=False, max_length=128, write_only=True)
+    token = serializers.RegexField(r"^[A-Za-z0-9_-]{32,128}$", max_length=128)
+    password = serializers.CharField(
+        required=False, max_length=128, write_only=True, trim_whitespace=False
+    )
+    password_confirm = serializers.CharField(
+        required=False, max_length=128, write_only=True, trim_whitespace=False
+    )
+
+    def validate(self, attrs):
+        confirmation = attrs.pop("password_confirm", None)
+        if confirmation is not None and confirmation != attrs.get("password"):
+            raise serializers.ValidationError({"password_confirm": "Passwords do not match"})
+        return attrs
 
 
 class LogoutSerializer(serializers.Serializer):

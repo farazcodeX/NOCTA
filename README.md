@@ -1,6 +1,6 @@
 # NOCTA backend
 
-Django/DRF modular monolith for a private music library and future music-sharing platform. Existing product features are retained; Milestone 1 stabilizes configuration, startup and API foundations. No frontend is included.
+Django/DRF modular monolith for a private music library and future music-sharing platform. Milestone 1 stabilized startup/configuration; Milestone 2 adds stateful JWT sessions and strengthens account/profile workflows. Existing product features are retained. No frontend is included.
 
 ## Requirements and quick start
 
@@ -72,3 +72,7 @@ docs/                 unchanged Milestone 0 blueprint plus M1 runbook/report
 ```
 
 The existing `accounts.User` and migration history are preserved. No dependencies, database schema or product workflows were added by M1. See [Milestone 0 requirements](docs/PRODUCT_REQUIREMENTS.md) for the nine-document architecture blueprint and its explicitly proposed future features. Milestone 2 requires separate approval.
+
+## Milestone 2 accounts
+
+[Authentication architecture](docs/AUTHENTICATION.md), [account/profile API](docs/ACCOUNT_AND_PROFILE_API.md) and [M2 verification report](docs/MILESTONE_2_REPORT.md) describe the implemented account system. M2 adds one session-table migration; bootstrap applies it without replacing User or historical migrations. Pre-M2 JWTs require re-login during rollout. Current-session logout is explicit; legacy logout remains account-wide. Public email changes, staff MFA and full production deployment are outside this milestone. Milestone 3 requires separate approval.

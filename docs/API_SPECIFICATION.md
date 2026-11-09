@@ -232,3 +232,19 @@ Proposed notification response:
 ## Contract evolution and acceptance
 
 Additive optional fields can remain v1; incompatible permission, payload, pagination or removal changes need a documented transition or v2. Retain current route aliases only when explicitly needed. Snapshot actual generated OpenAPI in CI and test request/response shapes, read-only fields, all auth states, race conflicts, status codes and error envelopes. Proposed rows must not appear as live routes until implemented and tested. No API implementation is added in Milestone 0.
+
+## Milestone 2 implemented account update
+
+The inventory above remains the M0 baseline (its68 E-method entries are retained for compatibility checks). M1 added operational probes. M2 preserves all existing account routes and public/own-profile shapes, while adding the following **implemented** methods:
+
+| Stage | Method | Path relative to `/api/v1/` | Permission | Request | Success / errors |
+|---|---|---|---|---|---|
+| M2 | POST | auth/logout-current/ | Active owned JWT session | none |204; subsequent session access/refresh401 |
+| M2 | POST | auth/logout-all/ | Active JWT session | none |204; all sessions revoked |
+| M2 | POST | auth/verification/resend/ | Public | email |202 generic; malformed400, throttle429 |
+| M2 | GET | me/sessions/ | Active JWT session | pagination |200 Page of owned active session dates/id/current, no credentials |
+| M2 | DELETE | me/sessions/{id}/ | Active JWT session, owned target | none |204; missing/another owner404 |
+
+Existing logout remains account-wide and requires a valid owned refresh token. Token rotation now has an absolute7-day session lifetime by default, with10-minute access tokens. A database AuthSession row is checked on each access/refresh. Replay is rejected without automatically killing the winning refresh session. Registration/reset optionally accept password_confirm; original response shapes remain. Login now normalizes username lookup case-insensitively. All account/session/me responses are no-store. Email resend invalidates prior same-purpose challenges; SMTP failures retain generic202 and invalidate the unsent challenge.
+
+Pre-M2 JWTs require re-login because they lack session IDs/issuer/audience. This is an intentional auth security rollout change, not an endpoint removal. No catalog/audio/social operation was implemented or redesigned. Exact inventory, payloads, errors, permissions and examples: [account and profile API](ACCOUNT_AND_PROFILE_API.md). Architecture, revocation windows (including separate playback tickets) and limits: [authentication](AUTHENTICATION.md).

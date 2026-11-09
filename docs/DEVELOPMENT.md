@@ -73,3 +73,29 @@ Request middleware generates a new 32-character request ID (untrusted inbound ID
 Production requires nonblank DB configuration, strong secret, explicit hosts, HTTPS CORS/CSRF origins and nginx delivery. Secure cookies, SSL redirect, HSTS and no-referrer are configured. Enable proxy trust only when ingress overwrites forwarded headers and direct backend access is blocked. Keep an internal media alias; no public media directory. Choose HSTS include-subdomains/preload only after checking domain ownership and operational implications (baseline settings retained).
 
 These are foundation checks, not a full security deployment. Outstanding: staff MFA/roles, private Nginx integration, upload sandboxing/actual-byte reconciliation, secret rotation/storage, scheduling cleanup, monitoring/alerts, backup+restore drills, legal retention and CDN/object storage controls. Production database TLS/server authorization, full image build and real HTTPS ingress were not certified by M1.
+
+## Milestone 2 account configuration
+
+Run `uv run python scripts/bootstrap.py` before starting M2 processes; migration accounts.0002_authsession only creates the session table/index/constraint and preserves existing User/domain data. Require re-login for all pre-M2 JWTs and drain old processes during rollout; old validators lack session revocation checks. Never reset a database or rewrite accounts.0001 to install sessions.
+
+| Variable | Default / accepted values |
+|---|---|
+| NOCTA_JWT_SIGNING_KEY | Empty/unset inherits SECRET_KEY; independently generated production key recommended; supplied key >=32 characters with basic diversity |
+| NOCTA_JWT_ACCESS_MINUTES |10;1–15 |
+| NOCTA_JWT_SESSION_DAYS |7;1–30 absolute, refresh does not extend |
+| NOCTA_CHALLENGE_TTL_SECONDS |3600;60–86400 |
+| EMAIL_TIMEOUT |5;1–30 seconds for SMTP |
+| NOCTA_NUM_PROXIES |0; nonnegative trusted ingress count, never trust arbitrary forwarded headers |
+| NOCTA_RATE_AUTH |20/hour shared IP budget |
+| NOCTA_RATE_ACCOUNT_REGISTER |10/hour |
+| NOCTA_RATE_ACCOUNT_LOGIN |20/hour |
+| NOCTA_RATE_ACCOUNT_REFRESH |120/hour |
+| NOCTA_RATE_ACCOUNT_RESET |5/hour |
+| NOCTA_RATE_ACCOUNT_VERIFY |5/hour shared verification request/resend |
+| NOCTA_RATE_ACCOUNT_SECURITY |60/hour confirmations/session operations |
+
+Rates use a positive integer followed by `/second`, `/minute`, `/hour` or `/day`; combined budgets use the strictest current limit. Operation limits use IP, plus HMAC-normalized username/email where provided. The existing database cache must be initialized in dev/prod; locmem is test-only. Keep proxy count0 until trusted ingress header rewriting is configured. Own-profile reads/edits retain existing global user limits; auth/session endpoints have explicit sensitive-operation limits.
+
+Dev console and test locmem email backends remain. Production SMTP requires EMAIL_HOST/PORT/USER/PASSWORD, TLS and sender configuration injected securely; no provider credentials were requested/committed. SMTP failures receive generic202 and safe logging; users resend because no durable email queue is implemented. Never expose dev console mail/debug output publicly. Schedule `flushexpiredtokens` for SimpleJWT metadata and choose session/challenge retention before purging those rows; expiry checks do not depend on cleanup.
+
+New account tests run through the same `scripts/check_backend.py` command; no new dependency/install step is needed. API examples and detailed rollout/revocation limitations: [authentication](AUTHENTICATION.md) and [account/profile API](ACCOUNT_AND_PROFILE_API.md). Existing M1 production limits still apply; M2 is not production deployment certification.

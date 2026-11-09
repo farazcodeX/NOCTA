@@ -34,3 +34,23 @@ class AccountChallenge(Entity):
     purpose = models.CharField(max_length=12, choices=[("verify", "verify"), ("reset", "reset")])
     expires_at = models.DateTimeField()
     consumed = models.BooleanField(default=False)
+
+
+class AuthSession(Entity):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="auth_sessions")
+    token_version = models.PositiveIntegerField()
+    refresh_digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    last_used_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["user", "-created_at"], name="account_session_user_created")
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(expires_at__gt=models.F("created_at")),
+                name="account_session_expiry_after_creation",
+            ),
+        ]

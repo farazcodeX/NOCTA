@@ -56,3 +56,7 @@ Keep these explicit to prevent treating a design as delivered behavior:
 8. Current report resolution uses broad is_staff; role-specific authority, appeals/reinstatement, evidence retention and audit immutability need policy and implementation.
 
 Decision review should name the requirement, measured limit, operational cost, compatibility impact and rollback plan. Review is not permission to begin implementation; stop after Milestone 0.
+
+## D17 — implemented M2 stateful JWT sessions
+
+Add a PostgreSQL AuthSession row to the retained SimpleJWT+token_version design. It permits immediate current-device revocation while preserving global token_version revocation and existing legacy logout semantics. Refresh-only blacklist was rejected because access would otherwise survive logout until expiry; per-access jti blacklist was rejected as unnecessary per-token storage. Cost: extra DB lookup and serialized user/session mutations. No Redis/device-fingerprinting subsystem. Absolute session expiry bounds rotation; replay rejection does not automatically terminate the winning session, preserving client compatibility and avoiding old-token denial of service. New issuer/audience/session claims require one-time re-login at rollout. Configurable independent JWT key retains SECRET_KEY fallback for existing deployments. Existing hashed AccountChallenge + Django validators/hashers is retained and hardened rather than replaced. Details: [authentication](AUTHENTICATION.md).
