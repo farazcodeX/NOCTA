@@ -1,0 +1,75 @@
+# Development and operational foundation
+
+Implemented in Milestone 1. This runbook supplements the original Milestone 0 documents without relabeling future designs as implemented.
+
+## Configuration precedence and file format
+
+`manage.py` and bootstrap default to development settings; WSGI/ASGI default to production. `DJANGO_SETTINGS_MODULE` injected into the process overrides those defaults. Only `nocta.settings.development` reads `.env`, before importing base settings. Existing process variables, including intentionally empty variables, take precedence. Production/test never silently borrow a local development secret. The local file's `DJANGO_SETTINGS_MODULE` entry does not switch a settings module that has already been selected.
+
+Supported local file format: UTF-8 KEY=value, optional `export`, single/double quoted values, comments, empty values and blank lines. Quote spaces and `#` inside values. Duplicate keys, malformed quotes and invalid lines fail with a line number but no value. There is no shell evaluation, `$VAR` expansion, escape decoding beyond shell-style token parsing, or multiline value support. Use externally injected environment variables for more complex secrets. Parse errors do not partially load the file. Do not source an untrusted environment file as shell code.
+
+`scripts/init_env.py` uses exclusive creation with mode 0600 from the first write. It never overwrites existing files or symlinks. `.env` and `.env.*` are ignored by Git and Docker build context; `.env.example` is the deliberate safe exception. Do not place production credentials in source, screenshots, logs or command arguments.
+
+## Settings and supported variables
+
+Base settings contain shared apps, middleware and DRF conventions. Development explicitly enables DEBUG and console email. Test settings retain a dedicated fake secret default, in-memory email/cache, fast test-only hashing and disabled global throttles. Production fixes DEBUG false, enforces restrictive settings and uses SMTP. Never run the test settings publicly or describe its hashing as production security.
+
+| Variables | Semantics |
+|---|---|
+| `DJANGO_SETTINGS_MODULE` | Explicit module for deployment/commands; production default for WSGI/ASGI, development for manage/bootstrap |
+| `DJANGO_SECRET_KEY` | Required outside test defaults; production requires >=50 characters, basic diversity and no Django insecure prefix; generate securely, rotate with a session/grant plan |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated trimmed hosts; local defaults localhost,127.0.0.1; production explicit, nonempty and no wildcard/scheme/port |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` | Existing local DB/user/host defaults retained; production requires explicit nonblank values for password-based deployment |
+| `POSTGRES_PORT` | Integer 1–65535, default5432 |
+| `POSTGRES_CONNECT_TIMEOUT` | Positive seconds, default5; bounds connection establishment, not all query execution |
+| `POSTGRES_CONN_MAX_AGE` | Nonnegative seconds, default60; connection health checks enabled; test override0 |
+| `POSTGRES_SSLMODE`, `POSTGRES_SSLROOTCERT` | Supported libpq TLS modes, default prefer locally; optional CA path; use verify-full+trusted CA for remote production |
+| `CORS_ALLOWED_ORIGINS` | Exact comma-separated origins, no paths/wildcards; default empty, HTTP/HTTPS in development, HTTPS only in production |
+| `CSRF_TRUSTED_ORIGINS` | Separate explicit browser origins for CSRF policy; same origin validation, not inferred from CORS |
+| `NOCTA_MEDIA_ROOT`, `NOCTA_STATIC_ROOT` | Optional paths, default var/media and var/static; protect private media, collect static separately |
+| `NOCTA_DELIVERY` | local or nginx; production requires nginx and a properly configured internal media location |
+| `NOCTA_TRUST_PROXY` | Boolean, defaultfalse; production trusts X-Forwarded-Proto only after explicit enablement |
+| `NOCTA_LOG_LEVEL` | DEBUG/INFO/WARNING/ERROR/CRITICAL, defaultINFO; format still omits unsafe fields |
+| `NOCTA_MAX_AUDIO_BYTES`, `NOCTA_MAX_AUDIO_SECONDS` | Positive limits, existing defaults100MiB and3600s; M1 changes parsing errors only, not audio behavior |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, `EMAIL_USE_TLS` | Existing SMTP configuration, port587 by default, TLS true; dev/test backends override delivery |
+
+Booleans accept 1/0, true/false, yes/no, on/off case-insensitively. Malformed integers, TLS modes, booleans and origins raise named configuration errors without values. There is intentionally no generic DEBUG environment override that can accidentally enable production debug mode. UTC, timezone-aware timestamps and internationalization remain enabled.
+
+## PostgreSQL and initialization
+
+Use PostgreSQL17 locally/CI; no SQLite fallback exists. Compose's database service remains bound to loopback, password-authenticated and volume-backed. `docker compose up -d --wait db` uses existing `.env` credentials. Changing `.env` does not change the password already stored in an initialized PostgreSQL volume: perform an explicit authorized database credential rotation rather than deleting the volume.
+
+```bash
+uv run python scripts/bootstrap.py
+```
+
+The bootstrap runs `check --database default`, `migrate --noinput`, `createcachetable`, then provisions private media. Existing model migrations run in their original order; no historical migration or custom User switch is introduced. Repeat invocation preserves rows/cache. Do not auto-run concurrent release migrations from every web worker. The full-container development workflow is:
+
+```bash
+docker compose build web
+docker compose up -d --wait db
+docker compose run --rm web python scripts/bootstrap.py
+docker compose up -d web worker
+```
+
+Native bootstrap and startup were verified in M1; the complete container image build and Nginx deployment were not rerun. `compose.yaml` and Dockerfile are unchanged. When networked container builds require the managed environment CA, use the Dockerfile's existing proxy_ca secret; never disable TLS verification. For production, inject the production module and settings into the one-off release command, then run collectstatic, migrations and cache initialization before starting the already existing Gunicorn command.
+
+Local/CI roles may create test databases. Production application role must be restricted to application reads/writes and sequence use; a separately controlled schema-owner/migration role runs release migrations. Provisioning those roles is an operator task, not an M1 database privilege change. Default PostgreSQL Read Committed and Django autocommit remain; ATOMIC_REQUESTS is explicitly false so decoders/file transfer never get request-wide transactions. Existing atomic services and row locks remain untouched. Size total web+worker connections below DB capacity; use a pooler only after measured need. ASGI entry point is available, but current deployment remains WSGI; an ASGI deployment should use connection age0 and separate concurrency/server validation.
+
+Keep existing indexes/constraints. Potential later optimizations: visibility/owner listing paths, JSON-tag containment indexes, job-claim indexes and moderation queue ordering after EXPLAIN measurements. No unrelated query/index changes were made.
+
+## API compatibility, CORS and probes
+
+DRF authentication, permissions, URL versioning, pagination20/max100, filters, errors and OpenAPI generation remain configured as before. Existing authentication/product workflows are preserved, not reimplemented. New generic Django handlers return JSON for API-level400/403/404/500 outside DRF when DEBUG false; admin retains Django behavior. Known DRF exceptions still preserve field-level details. Unexpected failures are not exposed as decoder/SQL/stacktrace output in production.
+
+CORS is restricted to `/api/`, with exact origins, no wildcard and no cross-origin cookie credentials. Bearer Authorization preflight remains supported by django-cors-headers defaults. Session admin still requires CSRF; CORS is not access control. Configure actual origins, not a hardcoded future frontend address.
+
+Health's successful JSON remains stable. Operational probes deliberately bypass user authentication/throttles so invalid JWTs or an uninitialized throttle cache cannot break process liveness. Legacy `/health/` probes PG and now fails with generic503 rather than an unhandled DB error. `/health/live/` never touches DB/cache; `/health/ready/` checks DB and local private-media access. Probes do not reveal which dependency failed. Use the bootstrap and normal Django migration checks for schema/cache readiness; the probes do not certify them. Production HTTPS redirects apply to probes too; configure the ingress to send proper scheme or perform HTTPS checks rather than adding an insecure redirect exemption.
+
+## Logging and production limits
+
+Request middleware generates a new 32-character request ID (untrusted inbound IDs are ignored), adds X-Request-ID, and emits method/status/time. JSON formatter suppresses free-form messages, request URLs/bodies, exception messages and tracebacks for Django/application logs because they can contain playback tickets or credentials. Non-request errors identify logger/severity/exception class where available. This sacrifices stacktrace detail; restricted, scrubbed error aggregation is later production work. Do not log secrets yourself or assume this formatter secures third-party output or stdout. Gunicorn/ingress access logs require their own query-string redaction; Django development exception pages and console mail are local-only and can contain sensitive information.
+
+Production requires nonblank DB configuration, strong secret, explicit hosts, HTTPS CORS/CSRF origins and nginx delivery. Secure cookies, SSL redirect, HSTS and no-referrer are configured. Enable proxy trust only when ingress overwrites forwarded headers and direct backend access is blocked. Keep an internal media alias; no public media directory. Choose HSTS include-subdomains/preload only after checking domain ownership and operational implications (baseline settings retained).
+
+These are foundation checks, not a full security deployment. Outstanding: staff MFA/roles, private Nginx integration, upload sandboxing/actual-byte reconciliation, secret rotation/storage, scheduling cleanup, monitoring/alerts, backup+restore drills, legal retention and CDN/object storage controls. Production database TLS/server authorization, full image build and real HTTPS ingress were not certified by M1.

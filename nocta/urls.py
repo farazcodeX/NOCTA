@@ -1,12 +1,6 @@
 from django.contrib import admin
-from django.db import connection
 from django.urls import include, path
-from drf_spectacular.utils import extend_schema, inline_serializer
 from drf_spectacular.views import SpectacularAPIView
-from rest_framework import serializers
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
 
 from apps.catalog.discovery import ArtistDiscovery, Discovery, PlaylistDiscovery
@@ -15,25 +9,19 @@ from apps.catalog.views import PlaylistViewSet, TrackViewSet
 from apps.moderation.views import ReportViewSet
 
 from . import schema  # noqa: F401
+from .health import health, live, ready
 
-
-@extend_schema(
-    responses=inline_serializer(
-        name="Health",
-        fields={"service": serializers.CharField(), "status": serializers.CharField()},
-    )
-)
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def health(request):
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT 1")
-    return Response({"service": "NOCTA", "status": "ok"})
+handler400 = "nocta.errors.bad_request"
+handler403 = "nocta.errors.permission_denied"
+handler404 = "nocta.errors.not_found"
+handler500 = "nocta.errors.server_error"
 
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/health/", health),
+    path("api/v1/health/live/", live),
+    path("api/v1/health/ready/", ready),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"),
 ]
 
