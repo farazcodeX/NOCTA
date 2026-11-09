@@ -1,0 +1,97 @@
+# PostgreSQL data design
+
+This is a logical blueprint, not a migration. **E** = exists at baseline `afbb253`; **P** = proposed extension; **L** = later. Preserve existing UUIDs and names unless a separately reviewed data migration justifies change. Existing abstract `Entity` supplies UUID primary key and created/updated timestamps; User instead inherits Django auth timestamps. Store UTC, serialize ISO 8601, use bigint for bytes, and never store media blobs or credentials in PostgreSQL.
+
+## Entities, constraints and access paths
+
+| Entity / stage | Fields and responsibility | Relationships / integrity | Important indexes and changes |
+|---|---|---|---|
+| User E | UUID, username, unique email, password hash, biography <=2000, avatar key, private, verified, is_active/staff, token_version, quota_bytes, used_bytes | Lower(username) and Lower(email) unique; used_bytes <= quota_bytes; Django auth/group tables retained | Existing uniqueness and auth indexes; P explicit nonnegative accounting constraints if future mutations bypass positive-field validation |
+| AccountChallenge E | digest unique (SHA-256), purpose verify/reset, expiry, consumed | FK User CASCADE; digest only, never raw challenge | P index (user,purpose,expires_at) for expiry/revocation cleanup |
+| UserProfile not separate | Profile data currently on User; keep it there initially | Public serializer excludes email and quota; privacy is policy, not a second auth identity | L split one-to-one profile only for independently managed artist metadata |
+| Track E | UUID, owner, title <=200, description <=10000, genre string <=80, JSON tags, artwork key, visibility private/public, draft/published, taken_down, deleted | Owner FK CASCADE; artists M2M User; owner controls edits; credits do not grant access | E (visibility,status,created_at DESC), genre and FK indexes; P (owner,created_at DESC,id), partial public-feed index after EXPLAIN |
+| TrackCredit P | track, user (optional), display_name, role, position, accepted_at | Replaces implicit artists join only after migration; unique(track,user,role) for linked users, separate stable identity for unclaimed artists; CHECK linked user or nonempty display name | (track,position); attribution must not create edit permission; preserve original artists in backfill |
+| Genre / Tag L | canonical slug unique, display name; TrackTag unique(track,tag) | Current genre string and JSON tags remain initial representation; normalize only with explicit canonicalization/backfill policy | Existing JSON containment needs P GIN(tags) when justified; proposed normalized join indexes support reverse filtering |
+| AudioAsset E | one-to-one Track, original/playback keys, original_bytes, reserved_bytes, duration, codec, sample_rate, peaks JSON, queued/processing/ready/failed | Track CASCADE; private keys only; one current audio source per track | P checks duration>0, byte values nonnegative, reserved>=original; current enum choices need DB checks for writes outside ORM |
+| AudioRendition L | asset, profile/version, key, checksum, bytes, duration, codec | unique(asset,profile,version), immutable object key; introduced for multi-format/reprocessing | (asset,profile,version); do not overwrite ready rendition until replacement verified |
+| ProcessingJob E | one-to-one asset, state, attempts, lease_until, lease_token, safe error code | Asset CASCADE; at most one claimant may commit via token comparison | E state index; P (state,created_at,id) and partial expired-lease index after queue profiling; P available_at for backoff |
+| StorageGarbage E | unique key for deferred deletion | No FK: row must survive asset deletion; deletion retry must be idempotent | P created_at/attempts/available_at for oldest-first retry and alerting |
+| UploadSession P | owner, track, opaque staging key, expected_bytes, checksum, expires_at, reserved_bytes, state, idempotency_key | FK User/Track; unique(owner,idempotency_key); CHECK bytes/expiry; unique final asset attachment; session owner must own track | (state,expires_at); scheduled abort releases reservation exactly once |
+| Playlist E | owner, title, description, artwork, visibility, collaborators M2M, revision, taken_down, deleted | Owner controls metadata/collaborators; collaborator edits items only; Track visibility remains independent | P (owner,created_at DESC,id); avoid extra M2M indexes until query plans justify them |
+| PlaylistItem E | playlist, track, position (zero-based) | CASCADE FKs; unique(playlist,track), unique(playlist,position); transaction locks playlist, checks revision, replaces order | Unique indexes support order lookup; P DB CHECK position>=0; serializer max 1000 items |
+| Like / Repost E | user, track | unique(user,track), CASCADE; association grants no content access | FK/unique indexes; P (user,created_at DESC,id) for saved-library reads |
+| Follow E | follower, followee | unique pair, CHECK follower != followee, CASCADE; no private follow requests initially | Reverse FK index; P follower/date index only if date-ordered product view added |
+| Comment E | user, track, body<=2000, optional timestamp seconds | CASCADE; CHECK timestamp null or >=0; service validates finite and <=duration | P (track,created_at,id); duration upper bound is cross-row service validation, not a SQL CHECK |
+| Activity E | actor, track, kind (like/repost/comment) | CASCADE; feed projection, not authoritative social relation; always visibility-filtered | E (actor,created_at DESC); P source event identity unique if rebuilt asynchronously |
+| ListeningEvent L | UUID event_id, track, nullable listener, session pseudonym, occurred_at, seconds_listened, source | unique event_id, positive bounded seconds; ingestion requires authorized playback and abuse filtering | (track,occurred_at); partition only at measured volume; purge raw events per retention decision |
+| Notification P/full platform | recipient, actor nullable, event type, resource reference, event_key, read_at, created_at | unique(recipient,event_key); no private title/body snapshot without revalidation; source removal must not leak hidden content | (recipient,read_at,created_at DESC,id); 90-day retention proposal, not policy |
+| OutboxEvent P/full platform | event_id, kind, aggregate_id, payload version, created_at, available_at, attempts, delivered_at | Written in domain transaction; consumer dedup key = event_id+recipient; bounded payload without secrets | Partial pending index; delivery is at least once, not exactly once |
+| Report E | reporter, exactly one of track/playlist/account, abuse/copyright/other, details, contact/rights statement, status | PROTECT FKs; DB CHECK exactly one target; copyright fields validated by service; access reporter or staff only | P (status,created_at,id) for moderation queue; evidence retention may prevent account deletion |
+| ModerationAction E | report, staff, action, note | PROTECT; append-only policy; staff identity and note mandatory | P (report,created_at); model currently permits updates via ORM, so enforce restricted admin/service/database permissions later |
+
+Django automatically indexes ordinary foreign keys; do not duplicate them. Proposed CHECKs must be verified against existing data before `VALIDATE CONSTRAINT`. User-supplied sort/filter fields are allowlisted. Title/body length declarations and model choices do not replace validation of raw SQL writes. Keep indexed public/owner paths separate where OR visibility queries become expensive.
+
+## Logical ER diagram
+
+Existing and proposed entities share this diagram; the suffixes `_P` and `_L` explicitly denote nonexisting tables. Implicit M2M artists/collaborators are shown as relations, not new baseline models.
+
+```mermaid
+erDiagram
+    USER ||--o{ TRACK : owns
+    USER }o--o{ TRACK : credited_existing
+    USER ||--o{ ACCOUNT_CHALLENGE : receives
+    USER ||--o{ PLAYLIST : owns
+    USER }o--o{ PLAYLIST : collaborates
+    TRACK ||--o| AUDIO_ASSET : has
+    AUDIO_ASSET ||--o| PROCESSING_JOB : schedules
+    AUDIO_ASSET ||--o{ AUDIO_RENDITION_L : derives
+    USER ||--o{ UPLOAD_SESSION_P : initiates
+    TRACK ||--o{ UPLOAD_SESSION_P : stages
+    TRACK ||--o{ TRACK_CREDIT_P : credits
+    USER o|--o{ TRACK_CREDIT_P : links
+    GENRE_L o|--o{ TRACK : classifies_future
+    TRACK ||--o{ TRACK_TAG_L : categorizes_future
+    TAG_L ||--o{ TRACK_TAG_L : labels
+    PLAYLIST ||--o{ PLAYLIST_ITEM : orders
+    TRACK ||--o{ PLAYLIST_ITEM : included
+    USER ||--o{ LIKE : likes
+    TRACK ||--o{ LIKE : receives
+    USER ||--o{ REPOST : reposts
+    TRACK ||--o{ REPOST : receives
+    USER ||--o{ FOLLOW : follower
+    USER ||--o{ FOLLOW : followee
+    USER ||--o{ COMMENT : writes
+    TRACK ||--o{ COMMENT : receives
+    USER ||--o{ ACTIVITY : emits
+    TRACK ||--o{ ACTIVITY : references
+    USER o|--o{ LISTENING_EVENT_L : listens
+    TRACK ||--o{ LISTENING_EVENT_L : measured
+    USER ||--o{ NOTIFICATION_P : receives
+    OUTBOX_EVENT_P ||--o{ NOTIFICATION_P : deduplicates
+    USER ||--o{ REPORT : files
+    TRACK o|--o{ REPORT : target
+    PLAYLIST o|--o{ REPORT : target
+    USER o|--o{ REPORT : account_target
+    REPORT ||--o{ MODERATION_ACTION : audited_by
+    USER ||--o{ MODERATION_ACTION : staff_actor
+    STORAGE_GARBAGE {
+        uuid id PK
+        string key UK
+        datetime created_at
+    }
+```
+
+The three report-target relations are an exclusive OR, not three simultaneous targets. StorageGarbage deliberately has no parent relation.
+
+## Invariants and transition design
+
+- **Publication:** draft→published only when verified owner and current audio ready; published→draft/private is allowed. Asset readiness and publication are separate state machines. Takedown suppresses playback regardless of owner access; owner may retain limited metadata access for appeal. Current code lacks the readiness gate; do not claim it exists.
+- **Quota:** lock User before creating/replacing asset; `used_bytes` is reservations, not a cached SUM. Current reservation includes original + estimated derivative + headroom. Release exactly once when asset is deleted; storage cleanup can lag. Proposed session reservation must not be double-counted when converted to AudioAsset. Reconcile against storage and prevent arithmetic underflow.
+- **Ordering:** lock Playlist, compare revision, reject stale revision 409, replace membership in one atomic transaction, then increment revision. Deleted or newly private tracks are filtered at read time; playlist membership does not publish them.
+- **Duplication:** unique indexes protect identities, social edges, playlist membership, asset ownership and challenge digests under concurrent requests. Return a documented validation/conflict error rather than a raw IntegrityError.
+- **Deletion:** current tracks/playlists soft-delete; audio deletion queues physical cleanup. User hard deletion CASCADE can conflict with reports' PROTECT. Define erasure/anonymization service and retention before enabling account purge. Do not hard-delete legal evidence ad hoc.
+- **Credits:** linked artists need not own an upload. Existing artists M2M has no role or acceptance state; unclaimed names and anti-impersonation require TrackCredit and a claim flow later.
+
+## Migration sequencing
+
+Retain current fields first. Add nullable metadata/check constraints and indexes in reviewed migrations, backfill in bounded batches, validate, then tighten nullability. Convert tags/credits using dual-read compatibility with counts and rollback checkpoints. Build large indexes concurrently in non-atomic migrations when necessary. Database/media reconciliation and restore drills must validate foreign keys, reservation totals, ready assets and legal evidence together; no migration is executed by Milestone 0.
