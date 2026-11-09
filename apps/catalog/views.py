@@ -1,66 +1,82 @@
 from django.contrib.auth import get_user_model
-from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import F, Prefetch, Window, prefetch_related_objects
+from django.db.models.functions import RowNumber
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import permissions, serializers, viewsets
+from rest_framework import generics, permissions, serializers, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from .models import Playlist, PlaylistItem
-from .policy import playlists_for, require_editor, require_owner, tracks_for
+from . import services
+from .filters import PlaylistFilter, TrackFilter
+from .models import PlaylistItem
+from .policy import playlists_for, tracks_for
 from .serializers import (
     CollaboratorSerializer,
+    ItemEditSerializer,
     ItemMutationSerializer,
+    PlaylistItemSerializer,
     PlaylistSerializer,
+    PublicationSerializer,
     TrackSerializer,
+)
+from .services import Conflict  # noqa: F401 -- retain existing import compatibility
+
+revision_response = inline_serializer(
+    name="PlaylistRevision", fields={"revision": serializers.IntegerField()}
 )
 
 
-class Conflict(APIException):
-    status_code = 409
-    default_detail = "Playlist revision changed; reload and retry"
+class CatalogResponseMixin:
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
-class TrackViewSet(viewsets.ModelViewSet):
+class TrackViewSet(CatalogResponseMixin, viewsets.ModelViewSet):
     serializer_class = TrackSerializer
     search_fields = ["title", "description", "owner__username"]
-    ordering_fields = ["created_at", "title"]
-    filterset_fields = ["genre", "owner"]
+    ordering_fields = ["created_at", "title", "published_at"]
+    filterset_class = TrackFilter
 
     def get_queryset(self):
         qs = tracks_for(self.request.user).order_by("-created_at", "id")
         tag = self.request.query_params.get("tag")
         if tag:
-            qs = qs.filter(tags__contains=[tag.lower()])
+            qs = qs.filter(tags__contains=[tag.strip().lower()])
         return qs
 
     def perform_create(self, serializer):
-        if not self.request.user.verified:
-            raise PermissionDenied("Verify your email before uploading or publishing")
-        serializer.save(owner=self.request.user)
+        services.create_track(self.request.user, serializer)
 
     def perform_update(self, serializer):
-        require_owner(self.request.user, serializer.instance)
-        if serializer.instance.taken_down:
-            raise PermissionDenied("Track is under moderation")
-        serializer.save()
+        services.update_track(self.request.user, serializer.instance.pk, serializer)
 
     def perform_destroy(self, instance):
-        require_owner(self.request.user, instance)
-        with transaction.atomic():
-            instance.deleted = True
-            instance.save(update_fields=["deleted", "updated_at"])
-            if hasattr(instance, "audio"):
-                instance.audio.delete()
+        services.delete_track(self.request.user, instance.pk)
+
+    @extend_schema(request=PublicationSerializer, responses=TrackSerializer)
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def publication(self, request, pk=None):
+        track = self.get_object()
+        payload = PublicationSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        serializer = self.get_serializer(track, data=payload.validated_data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(serializer.data)
 
 
-class PlaylistViewSet(viewsets.ModelViewSet):
+class PlaylistViewSet(CatalogResponseMixin, viewsets.ModelViewSet):
     serializer_class = PlaylistSerializer
     search_fields = ["title", "description"]
     ordering_fields = ["created_at", "title"]
+    filterset_class = PlaylistFilter
 
     def get_queryset(self):
+        if getattr(self, "action", None) == "items":
+            return playlists_for(self.request.user).order_by("-created_at", "id")
         return (
             playlists_for(self.request.user)
             .prefetch_related(
@@ -76,73 +92,110 @@ class PlaylistViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        serializer.save(owner=self.request.user)
+        services.create_playlist(self.request.user, serializer)
 
     def perform_update(self, serializer):
-        require_owner(self.request.user, serializer.instance)
-        serializer.save()
+        services.update_playlist(self.request.user, serializer.instance.pk, serializer)
+        prefetch_related_objects(
+            [serializer.instance],
+            Prefetch(
+                "items",
+                queryset=PlaylistItem.objects.filter(
+                    track__in=tracks_for(self.request.user)
+                ).order_by("position"),
+                to_attr="visible_items",
+            ),
+        )
 
     def perform_destroy(self, instance):
-        require_owner(self.request.user, instance)
-        instance.deleted = True
-        instance.save(update_fields=["deleted", "updated_at"])
+        services.delete_playlist(self.request.user, instance.pk)
 
-    @action(
-        detail=True,
-        methods=["put"],
-        serializer_class=ItemMutationSerializer,
-        permission_classes=[permissions.IsAuthenticated],
-    )
+    def get_serializer_class(self):
+        if getattr(self, "action", None) == "items":
+            return {"GET": PlaylistItemSerializer, "PUT": ItemMutationSerializer}.get(
+                self.request.method, ItemEditSerializer
+            )
+        return super().get_serializer_class()
+
+    @extend_schema(methods=["GET"], responses=PlaylistItemSerializer(many=True))
+    @extend_schema(methods=["PUT", "POST", "PATCH", "DELETE"], responses=revision_response)
+    @action(detail=True, methods=["get", "put", "post", "patch", "delete"])
     def items(self, request, pk=None):
         playlist = self.get_object()
-        require_editor(request.user, playlist)
+        if request.method == "GET":
+            qs = (
+                playlist.items.filter(track__in=tracks_for(request.user))
+                .select_related("track")
+                .annotate(visible_position=Window(RowNumber(), order_by=F("position").asc()) - 1)
+                .order_by("position")
+            )
+            page = self.paginate_queryset(qs)
+            return self.get_paginated_response(self.get_serializer(page, many=True).data)
+        # Default IsAuthenticatedOrReadOnly protects all write methods.
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with transaction.atomic():
-            playlist = Playlist.objects.select_for_update().get(pk=playlist.pk)
-            require_editor(request.user, playlist)
-            if playlist.revision != serializer.validated_data["revision"]:
-                raise Conflict()
-            playlist.items.all().delete()
-            PlaylistItem.objects.bulk_create(
-                [
-                    PlaylistItem(playlist=playlist, track_id=t, position=i)
-                    for i, t in enumerate(serializer.validated_data["tracks"])
-                ]
-            )
-            playlist.revision += 1
-            playlist.save(update_fields=["revision", "updated_at"])
-        return Response({"revision": playlist.revision})
+        revision = services.edit_items(
+            request.user, playlist.pk, serializer.validated_data, request.method
+        )
+        return Response({"revision": revision})
 
+    @extend_schema(responses={204: None})
     @action(
         detail=True,
         methods=["put", "delete"],
         serializer_class=CollaboratorSerializer,
         permission_classes=[permissions.IsAuthenticated],
     )
-    @transaction.atomic
     def collaborators(self, request, pk=None):
-        playlist = Playlist.objects.select_for_update().get(pk=self.get_object().pk)
-        require_owner(request.user, playlist)
+        playlist = self.get_object()
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = (
-            get_user_model()
-            .objects.filter(pk=serializer.validated_data["user"], is_active=True)
-            .first()
+        services.change_collaborator(
+            request.user,
+            playlist.pk,
+            serializer.validated_data["user"],
+            remove=request.method == "DELETE",
         )
-        if not user or user.pk == request.user.pk:
-            raise ValidationError("Choose another active user")
-        if request.method == "PUT":
-            playlist.collaborators.add(user)
-        else:
-            playlist.collaborators.remove(user)
         return Response(status=204)
 
 
-PlaylistViewSet.items = extend_schema(
-    responses=inline_serializer(
-        name="PlaylistRevision", fields={"revision": serializers.IntegerField()}
-    )
-)(PlaylistViewSet.items)
-PlaylistViewSet.collaborators = extend_schema(responses={204: None})(PlaylistViewSet.collaborators)
+class MyTracks(CatalogResponseMixin, generics.ListAPIView):
+    serializer_class = TrackSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    filterset_class = TrackFilter
+    search_fields = TrackViewSet.search_fields
+    ordering_fields = TrackViewSet.ordering_fields
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return tracks_for(self.request.user).none()
+        return TrackViewSet.get_queryset(self).filter(owner=self.request.user)
+
+
+class MyPlaylists(CatalogResponseMixin, generics.ListAPIView):
+    serializer_class = PlaylistSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    filterset_class = PlaylistFilter
+    search_fields = PlaylistViewSet.search_fields
+    ordering_fields = PlaylistViewSet.ordering_fields
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return playlists_for(self.request.user).none()
+        return PlaylistViewSet.get_queryset(self).filter(owner=self.request.user)
+
+
+class ProfileTracks(MyTracks):
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return tracks_for(self.request.user).none()
+        users = get_user_model().objects.filter(is_active=True)
+        if (
+            not self.request.user.is_authenticated
+            or self.request.user.username != self.kwargs["username"]
+        ):
+            users = users.filter(private=False)
+        user = get_object_or_404(users, username=self.kwargs["username"])
+        return TrackViewSet.get_queryset(self).filter(owner=user)

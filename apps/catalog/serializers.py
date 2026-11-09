@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from .models import Playlist, Track
+from .models import Playlist, PlaylistItem, Track
 from .policy import tracks_for
 
 
@@ -42,11 +42,36 @@ class TrackSerializer(serializers.ModelSerializer):
             "taken_down",
             "created_at",
             "updated_at",
+            "published_at",
         ]
-        read_only_fields = ["id", "taken_down", "created_at", "updated_at"]
+        read_only_fields = ["id", "taken_down", "created_at", "updated_at", "published_at"]
 
     def get_artwork_url(self, obj) -> str | None:
         return f"/api/v1/tracks/{obj.pk}/artwork/" if obj.artwork else None
+
+    def validate_artists(self, value):
+        if len(value) > 20 or len(value) != len({artist.pk for artist in value}):
+            raise serializers.ValidationError("Provide at most 20 distinct active artist IDs")
+        user = self.context["request"].user
+        if any(artist.private and artist.pk != user.pk for artist in value):
+            raise serializers.ValidationError("Artist unavailable")
+        return value
+
+    def validate_genre(self, value):
+        normalized = value.strip().casefold()
+        if len(normalized) > 80:
+            raise serializers.ValidationError("Genre exceeds 80 normalized characters")
+        return normalized
+
+    def to_representation(self, instance):
+        result = super().to_representation(instance)
+        user = self.context["request"].user
+        result["artists"] = [
+            str(artist.pk)
+            for artist in instance.artists.all()
+            if artist.is_active and (not artist.private or artist.pk == user.pk)
+        ]
+        return result
 
     def validate_tags(self, value):
         if (
@@ -57,7 +82,10 @@ class TrackSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Provide at most 20 nonempty tags, each at most 40 characters"
             )
-        return sorted(set(t.strip().lower() for t in value))
+        normalized = sorted(set(t.strip().lower() for t in value))
+        if any(len(tag) > 40 for tag in normalized):
+            raise serializers.ValidationError("Tag exceeds 40 normalized characters")
+        return normalized
 
 
 class PlaylistSerializer(serializers.ModelSerializer):
@@ -79,8 +107,9 @@ class PlaylistSerializer(serializers.ModelSerializer):
             "revision",
             "tracks",
             "created_at",
+            "updated_at",
         ]
-        read_only_fields = ["id", "revision", "created_at"]
+        read_only_fields = ["id", "revision", "created_at", "updated_at"]
 
     def get_artwork_url(self, obj) -> str | None:
         return f"/api/v1/playlists/{obj.pk}/artwork/" if obj.artwork else None
@@ -103,3 +132,24 @@ class ItemMutationSerializer(serializers.Serializer):
 
 class CollaboratorSerializer(serializers.Serializer):
     user = serializers.UUIDField()
+
+
+class PlaylistItemSerializer(serializers.ModelSerializer):
+    track = serializers.UUIDField(source="track_id", read_only=True)
+    title = serializers.CharField(source="track.title", read_only=True)
+    position = serializers.IntegerField(source="visible_position", read_only=True)
+
+    class Meta:
+        model = PlaylistItem
+        fields = ["id", "track", "title", "position", "created_at"]
+        read_only_fields = fields
+
+
+class ItemEditSerializer(serializers.Serializer):
+    revision = serializers.IntegerField(min_value=0)
+    track = serializers.UUIDField()
+    position = serializers.IntegerField(min_value=0, required=False)
+
+
+class PublicationSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=["draft", "published"])

@@ -99,3 +99,11 @@ Security is continuous: M7 consolidates gates; it must not defer permission chec
 ## Later options and migration triggers
 
 Object storage before multi-host deployment; direct/resumable uploads when request proxy limits harm normal users; multiple renditions/HLS when measured network/device behavior warrants; normalized tags/genre/credits when editorial/claim needs appear; analytics only with consent/retention policy; Redis/broker/external search only after measured limits. Every extension includes migrations, compatibility, authorization tests, backfill/rollback and operational ownership. None begins automatically after this document is committed.
+
+## Milestone 3 completion addendum
+
+M3 metadata/library/publication/playlist/order work is implemented on the M2 baseline. Added own-library/profile-track routes, publication readiness gate and first timestamp, revision-protected incremental membership operations, typed filters and read-only review admin. Existing normalized credits/collaboration relationships were retained. Public/playlist reads suppress inaccessible/unready tracks; deletion compacts membership and invalidates stale revisions. See [M3 report](MILESTONE_3_REPORT.md) for real checks and remaining limits.
+
+Two original test fixtures assumed metadata-only publication/public visibility; their cases and existing assertions remain, with a stronger rejection assertion and ready-asset metadata fixtures for successful published scenarios. No fake audio bytes or new pipeline code was introduced. The existing end-to-end media smoke script now creates a draft and publishes only after its already-existing worker reports ready.
+
+Next milestone requires explicit approval. M4 work remains upload isolation/staging, validated probing/processing, actual-byte accounting, storage/delivery correctness, recovery/cleanup and operational evidence. Existing legacy media code is preserved, not described as newly implemented by M3. No M4 or later feature was started here.
