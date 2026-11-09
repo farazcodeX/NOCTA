@@ -1,5 +1,7 @@
 # REST API blueprint
 
+Current implemented catalog contracts: [tracks/library](TRACKS_AND_LIBRARY.md) and [playlists](PLAYLISTS.md). Account contracts: [account/profile API](ACCOUNT_AND_PROFILE_API.md). The original M0 tables below remain the historical baseline; implemented milestone addenda follow them.
+
 Status: specification for review, not endpoint implementation. Baseline `afbb253` already exposes much of this inventory. **E** marks an existing route; **P** marks proposed, unimplemented routes or behavior; **L** marks later optional scope. Existing generated OpenAPI (`/api/v1/schema/`) remains the executable contract for current behavior. Differences flagged here require later changes and contract tests, not silent compatibility assumptions.
 
 ## Conventions
@@ -248,3 +250,22 @@ The inventory above remains the M0 baseline (its68 E-method entries are retained
 Existing logout remains account-wide and requires a valid owned refresh token. Token rotation now has an absolute7-day session lifetime by default, with10-minute access tokens. A database AuthSession row is checked on each access/refresh. Replay is rejected without automatically killing the winning refresh session. Registration/reset optionally accept password_confirm; original response shapes remain. Login now normalizes username lookup case-insensitively. All account/session/me responses are no-store. Email resend invalidates prior same-purpose challenges; SMTP failures retain generic202 and invalidate the unsent challenge.
 
 Pre-M2 JWTs require re-login because they lack session IDs/issuer/audience. This is an intentional auth security rollout change, not an endpoint removal. No catalog/audio/social operation was implemented or redesigned. Exact inventory, payloads, errors, permissions and examples: [account and profile API](ACCOUNT_AND_PROFILE_API.md). Architecture, revocation windows (including separate playback tickets) and limits: [authentication](AUTHENTICATION.md).
+
+## Milestone 3 implemented catalog update
+
+M3 preserves existing routes and strengthens publication/visibility and ordering. Existing68 E-method rows remain a historical inventory; detailed current catalog contracts and examples are in [tracks/library](TRACKS_AND_LIBRARY.md) and [playlists](PLAYLISTS.md). The following implemented additions use the same `/api/v1/` prefix:
+
+| Stage | Method | Relative path | Permission / request | Success / key errors |
+|---|---|---|---|---|
+| M3 | POST | tracks/{id}/publication/ | Active owner (verified for publication); `{status:"draft" or "published"}` |200 Track; publishing without ready AudioAsset400, foreign visible owner403, hidden404 |
+| M3 | GET | me/tracks/ | Active session; own owner predicate fixed server-side |200 Page<Track>; typed state/metadata filters; invalid400 |
+| M3 | GET | me/playlists/ | Active session; own playlists only |200 Page<Playlist>; owner/visibility filters cannot widen ownership |
+| M3 | GET | users/{username}/tracks/ | Public active profile or self |200 visible owned tracks; private/inactive profile404 for others |
+| M3 | GET | playlists/{id}/items/ | Parent viewer policy |200 Page of membership ID/track/title/dense visible position/addition date |
+| M3 | POST | playlists/{id}/items/ | Owner/editor; revision,track,optional visible position |200 revision; duplicate/unavailable/limit/position400, stale409 |
+| M3 | PATCH | playlists/{id}/items/ | Owner/editor; revision,track,visible position |200 revision; invalid/missing400, stale409 |
+| M3 | DELETE | playlists/{id}/items/ | Owner/editor; JSON revision,track |200 revision; absent/inaccessible400, stale409 |
+
+Existing PUT items remains complete-order replacement and returns revision. Its client may remove hidden entries by omitting them; incremental operations preserve hidden relative order. Revision/permissions/visibility are rechecked inside PostgreSQL transactions. Soft track deletion removes memberships, compacts order and increments affected revisions; parent deletion never deletes tracks. Owner/editor/viewer roles are enforced server-side, using the existing normalized collaborator relation.
+
+Publication is now a real readiness gate on existing PATCH/PUT too: absent/queued/processing/failed audio cannot publish, and public reads suppress legacy unready published records. No fake asset or playback URL is created. Track responses add read-only first published_at; Playlist adds updated_at. Non-owner private artist credits are hidden in both output and artist filtering. Genre/tags retain validated normalized simple metadata; complex taxonomy/credit roles remain deferred. Artwork reuses existing bounded private image handling, with no remote URL fetch/new infrastructure. Catalog responses are private,no-store. Authentication/profile/session routes remain unchanged. See the M3 report for the two baseline fixture adjustments required by the strengthened publication contract.

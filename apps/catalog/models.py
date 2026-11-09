@@ -22,9 +22,23 @@ class Track(Entity):
     )
     taken_down = models.BooleanField(default=False)
     deleted = models.BooleanField(default=False)
+    published_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
-        indexes = [models.Index(fields=["visibility", "status", "-created_at"])]
+        indexes = [
+            models.Index(fields=["visibility", "status", "-created_at"]),
+            models.Index(fields=["owner", "-created_at", "id"], name="track_owner_created_id"),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(title=""), name="track_title_nonempty"),
+            models.CheckConstraint(
+                condition=models.Q(visibility__in=["public", "private"]),
+                name="track_visibility_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["draft", "published"]), name="track_status_valid"
+            ),
+        ]
 
 
 class Playlist(Entity):
@@ -43,6 +57,18 @@ class Playlist(Entity):
     revision = models.PositiveIntegerField(default=0)
     taken_down = models.BooleanField(default=False)
     deleted = models.BooleanField(default=False)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["owner", "-created_at", "id"], name="playlist_owner_created_id")
+        ]
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(title=""), name="playlist_title_nonempty"),
+            models.CheckConstraint(
+                condition=models.Q(visibility__in=["public", "private"]),
+                name="playlist_visibility_valid",
+            ),
+        ]
 
 
 class PlaylistItem(Entity):

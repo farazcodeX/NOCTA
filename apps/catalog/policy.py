@@ -5,7 +5,13 @@ from .models import Playlist, Track
 
 
 def tracks_for(user):
-    public = Q(visibility="public", status="published", taken_down=False, owner__is_active=True)
+    public = Q(
+        visibility="public",
+        status="published",
+        taken_down=False,
+        owner__is_active=True,
+        audio__state="ready",
+    )
     if user.is_authenticated:
         public |= Q(owner=user)
     return (

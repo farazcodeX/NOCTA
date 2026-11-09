@@ -55,7 +55,7 @@ assert status == 200
 access = pair["access"]
 status, track, _ = call(
     "tracks/",
-    {"title": "NOCTA HTTP smoke test", "visibility": "public", "status": "published"},
+    {"title": "NOCTA HTTP smoke test", "visibility": "public", "status": "draft"},
     access,
 )
 assert status == 201
@@ -101,6 +101,7 @@ for _ in range(30):
     time.sleep(1)
 else:
     raise RuntimeError("Worker did not produce ready audio")
+assert call(path, {"status": "published"}, access, "PATCH")[0] == 200
 status, body, headers = call(path + "stream/", headers={"Range": "bytes=0-99"})
 assert status == 206 and len(body) == 100 and headers["Content-Range"].startswith("bytes 0-99/")
 assert call(path + "waveform/")[1]["peaks"]

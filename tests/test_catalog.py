@@ -3,6 +3,23 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
 from apps.catalog.models import Track
+from apps.audio.models import AudioAsset
+
+
+def ready_asset(track):
+    # Metadata-only boundary fixture: no fake audio/file or streaming claim.
+    return AudioAsset.objects.create(
+        track=track,
+        original_key="fixture-original/" + str(track.pk),
+        playback_key="fixture-derivative/" + str(track.pk),
+        original_bytes=0,
+        reserved_bytes=0,
+        duration=1,
+        codec="mp3",
+        sample_rate=44100,
+        state="ready",
+    )
+
 
 pytestmark = pytest.mark.django_db
 
@@ -38,6 +55,8 @@ def test_track_crud_and_visibility(client, owner, other):
     client.force_authenticate(other)
     assert client.get(url).status_code == 404
     client.force_authenticate(owner)
+    assert client.patch(url, {"visibility": "public", "status": "published"}).status_code == 400
+    ready_asset(Track.objects.get(pk=r.data["id"]))
     assert client.patch(url, {"visibility": "public", "status": "published"}).status_code == 200
     client.force_authenticate(other)
     assert client.get(url).status_code == 200
@@ -49,6 +68,7 @@ def test_track_crud_and_visibility(client, owner, other):
 
 def test_playlist_order_collaboration_and_hidden_tracks(client, owner, other):
     a = Track.objects.create(owner=owner, title="a", visibility="public", status="published")
+    ready_asset(a)
     b = Track.objects.create(owner=owner, title="b")
     r = client.post("/api/v1/playlists/", {"title": "Library", "visibility": "public"})
     assert r.status_code == 201

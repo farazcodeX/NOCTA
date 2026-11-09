@@ -1,6 +1,6 @@
 # NOCTA backend
 
-Django/DRF modular monolith for a private music library and future music-sharing platform. Milestone 1 stabilized startup/configuration; Milestone 2 adds stateful JWT sessions and strengthens account/profile workflows. Existing product features are retained. No frontend is included.
+Django/DRF modular monolith for a private music library and future music-sharing platform. Milestone 1 stabilized startup/configuration; Milestone 2 adds stateful JWT sessions and strengthens account/profile workflows; Milestone 3 adds the catalog/library publication and playlist-order foundation. Existing product features are retained. No frontend is included.
 
 ## Requirements and quick start
 
@@ -76,3 +76,7 @@ The existing `accounts.User` and migration history are preserved. No dependencie
 ## Milestone 2 accounts
 
 [Authentication architecture](docs/AUTHENTICATION.md), [account/profile API](docs/ACCOUNT_AND_PROFILE_API.md) and [M2 verification report](docs/MILESTONE_2_REPORT.md) describe the implemented account system. M2 adds one session-table migration; bootstrap applies it without replacing User or historical migrations. Pre-M2 JWTs require re-login during rollout. Current-session logout is explicit; legacy logout remains account-wide. Public email changes, staff MFA and full production deployment are outside this milestone. Milestone 3 requires separate approval.
+
+## Milestone 3 catalog
+
+[Tracks and library](docs/TRACKS_AND_LIBRARY.md), [playlists](docs/PLAYLISTS.md) and the [M3 report](docs/MILESTONE_3_REPORT.md) document the implemented catalog. Bootstrap applies the additive catalog migration. Publishing now requires existing ready media metadata; metadata creation never fabricates a playable track. Own-library/profile lists and revision-protected add/remove/move operations are available. Existing normalized artists/editors are retained; no new audio pipeline or later product feature is introduced. Milestone 4 requires separate approval.
