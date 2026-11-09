@@ -4,12 +4,14 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from nocta.config import env_bool, env_int, env_list, validate_origins
+
 BASE_DIR = Path(__file__).resolve().parents[2]
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
-if not SECRET_KEY:
+if not SECRET_KEY.strip():
     raise ImproperlyConfigured("DJANGO_SECRET_KEY is required")
 DEBUG = False
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -29,6 +31,7 @@ INSTALLED_APPS = [
     "apps.moderation",
 ]
 MIDDLEWARE = [
+    "nocta.observability.RequestLoggingMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -54,6 +57,7 @@ TEMPLATES = [
     }
 ]
 WSGI_APPLICATION = "nocta.wsgi.application"
+ASGI_APPLICATION = "nocta.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
@@ -61,10 +65,20 @@ DATABASES = {
         "USER": os.getenv("POSTGRES_USER", "nocta"),
         "PASSWORD": os.getenv("POSTGRES_PASSWORD", ""),
         "HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
-        "PORT": os.getenv("POSTGRES_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
+        "PORT": env_int("POSTGRES_PORT", 5432, minimum=1, maximum=65535),
+        "CONN_MAX_AGE": env_int("POSTGRES_CONN_MAX_AGE", 60),
+        "CONN_HEALTH_CHECKS": True,
+        "ATOMIC_REQUESTS": False,
+        "OPTIONS": {"connect_timeout": env_int("POSTGRES_CONNECT_TIMEOUT", 5, minimum=1)},
     }
 }
+sslmode = os.getenv("POSTGRES_SSLMODE", "prefer")
+if sslmode not in {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}:
+    raise ImproperlyConfigured("POSTGRES_SSLMODE is not a supported PostgreSQL TLS mode")
+DATABASES["default"]["OPTIONS"]["sslmode"] = sslmode
+if os.getenv("POSTGRES_SSLROOTCERT"):
+    DATABASES["default"]["OPTIONS"]["sslrootcert"] = os.environ["POSTGRES_SSLROOTCERT"]
+
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation." + v}
@@ -80,10 +94,16 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR / "var/static"
+STATIC_ROOT = Path(os.getenv("NOCTA_STATIC_ROOT") or str(BASE_DIR / "var/static"))
 MEDIA_ROOT = Path(os.getenv("NOCTA_MEDIA_ROOT") or str(BASE_DIR / "var/media"))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-CORS_ALLOWED_ORIGINS = list(filter(None, os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")))
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = False
+CORS_URLS_REGEX = r"^/api/.*$"
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
+validate_origins("CORS_ALLOWED_ORIGINS", CORS_ALLOWED_ORIGINS)
+validate_origins("CSRF_TRUSTED_ORIGINS", CSRF_TRUSTED_ORIGINS)
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.Authentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticatedOrReadOnly"],
@@ -125,19 +145,38 @@ SPECTACULAR_SETTINGS = {
 }
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
-EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_PORT = env_int("EMAIL_PORT", 587, minimum=1, maximum=65535)
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = True
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@localhost")
-MAX_AUDIO_BYTES = int(os.getenv("NOCTA_MAX_AUDIO_BYTES", "104857600"))
-MAX_AUDIO_SECONDS = int(os.getenv("NOCTA_MAX_AUDIO_SECONDS", "3600"))
+MAX_AUDIO_BYTES = env_int("NOCTA_MAX_AUDIO_BYTES", 104857600, minimum=1)
+MAX_AUDIO_SECONDS = env_int("NOCTA_MAX_AUDIO_SECONDS", 3600, minimum=1)
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_AUDIO_BYTES + 1048576
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1048576
 NOCTA_DELIVERY = os.getenv("NOCTA_DELIVERY", "local")
+if NOCTA_DELIVERY not in {"local", "nginx"}:
+    raise ImproperlyConfigured("NOCTA_DELIVERY must be local or nginx")
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 
 CACHES = {
     "default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "nocta_cache"}
+}
+
+# Standard-library JSON logs deliberately omit messages, URLs and tracebacks:
+# framework records can embed playback tickets or other credentials in them.
+LOG_LEVEL = os.getenv("NOCTA_LOG_LEVEL", "INFO").upper()
+if LOG_LEVEL not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+    raise ImproperlyConfigured("NOCTA_LOG_LEVEL is not a supported logging level")
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"safe_json": {"()": "nocta.observability.SafeJSONFormatter"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "safe_json"}},
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        "django.server": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+    },
 }

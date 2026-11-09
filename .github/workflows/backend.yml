@@ -24,7 +24,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
-      - run: uv run pytest -q
+      - run: uv run python manage.py check --database default
+        env:
+          DJANGO_SETTINGS_MODULE: nocta.settings.test
+      - run: uv run pytest --ds=nocta.settings.test -q
       - run: uv run python manage.py makemigrations --check --dry-run
         env:
           DJANGO_SETTINGS_MODULE: nocta.settings.test
