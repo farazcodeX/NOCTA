@@ -1,0 +1,491 @@
+"""Real M4 media/PG tests; synthetic FFmpeg fixtures, no copyrighted audio."""
+
+import hashlib
+import socket
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import close_old_connections
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts.serializers import LoginSerializer
+from apps.audio import uploads
+from apps.audio.cleanup import cleanup, reconcile
+from apps.audio.decoder import run
+from apps.audio.models import AudioAsset, MediaVersion, ProcessingJob, StorageGarbage, UploadSession
+from apps.audio.services import activate, claim_job, process_one
+from apps.audio.storage import storage
+from apps.catalog.models import Track
+from tests.test_audio import make_file
+
+pytestmark = pytest.mark.django_db
+BASE = "/api/v1/"
+User = get_user_model()
+
+
+@pytest.fixture(autouse=True)
+def isolated_media(tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path / "private"
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.fixture
+def owner():
+    return User.objects.create_user(
+        username="pipeline", email="pipeline@example.com", verified=True
+    )
+
+
+def client(user=None, real=False):
+    c = APIClient()
+    if user:
+        if real:
+            c.credentials(
+                HTTP_AUTHORIZATION="Bearer " + str(LoginSerializer.get_token(user).access_token)
+            )
+        else:
+            c.force_authenticate(user)
+    return c
+
+
+def track(user):
+    return Track.objects.create(owner=user, title="Synthetic test audio")
+
+
+def initiate(c, t, data, replace=False, key=None):
+    headers = {"HTTP_IDEMPOTENCY_KEY": key} if key else {}
+    return c.post(
+        BASE + f"tracks/{t.pk}/uploads/",
+        {
+            "expected_bytes": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "replace": replace,
+        },
+        format="json",
+        **headers,
+    )
+
+
+def staged(c, t, data, replace=False):
+    response = initiate(c, t, data, replace)
+    assert response.status_code == 201, response.data
+    pk = response.data["id"]
+    assert (
+        c.put(
+            BASE + f"uploads/{pk}/content/",
+            {"file": SimpleUploadedFile("../../untrusted.wav", data)},
+            format="multipart",
+        ).status_code
+        == 200
+    )
+    response = c.post(BASE + f"uploads/{pk}/complete/")
+    assert response.status_code == 202, response.data
+    return UploadSession.objects.get(pk=pk)
+
+
+@pytest.mark.parametrize("extension", ["mp3", "wav", "flac", "aac", "m4a", "ogg", "opus"])
+def test_explicit_sessions_validate_real_formats_and_charge_actual_bytes(
+    owner, tmp_path, extension
+):
+    data = make_file(tmp_path, extension).read()
+    t = track(owner)
+    c = client(owner)
+    session = staged(c, t, data)
+    assert session.state == "queued" and session.version.duration is None
+    assert AudioAsset.objects.get(track=t).state == "queued"
+    assert process_one()
+    session.refresh_from_db()
+    version = MediaVersion.objects.get(pk=session.version_id)
+    asset = AudioAsset.objects.get(track=t)
+    owner.refresh_from_db()
+    t.refresh_from_db()
+    assert version.state == session.state == asset.state == "ready"
+    assert asset.active_version_id == version.pk and t.status == "draft" and t.published_at is None
+    assert (
+        0 < version.channels <= 8
+        and version.bitrate > 0
+        and version.playback_metadata["codec"] == "mp3"
+    )
+    assert version.sha256 == hashlib.sha256(data).hexdigest()
+    assert storage().checksum(version.original_key) == version.sha256
+    assert storage().checksum(version.playback_key) == version.playback_sha256
+    assert len(version.waveform) <= 1000 and all(0 <= value <= 1 for value in version.waveform)
+    assert owner.used_bytes == version.reserved_bytes and owner.used_bytes < len(data) + 1048576
+    if extension == "mp3":
+        assert version.profile == "mp3-v1-copied"
+    else:
+        assert version.profile == "mp3-v1-encoded"
+    assert client().get(BASE + f"tracks/{t.pk}/stream/").status_code == 404
+    assert c.post(BASE + f"tracks/{t.pk}/publication/", {"status": "published"}).status_code == 200
+
+
+def test_ownership_status_checksum_and_private_path_contract(owner, tmp_path):
+    t = track(owner)
+    data = make_file(tmp_path, "wav").read()
+    c = client(owner)
+    other = User.objects.create_user(username="outsider", email="other@example.com", verified=True)
+    assert initiate(client(), t, data).status_code == 401
+    assert initiate(client(other), t, data).status_code == 404
+    response = initiate(c, t, data)
+    pk = response.data["id"]
+    assert "staging_key" not in response.data and "original_key" not in str(response.data)
+    for action in ("", "content/", "complete/", "retry/"):
+        target = BASE + f"uploads/{pk}/" + action
+        response = client(other).get(target) if not action else client(other).post(target)
+        assert response.status_code in {404, 405}
+    assert client(other).delete(BASE + f"uploads/{pk}/").status_code == 404
+    assert c.post(BASE + f"uploads/{pk}/complete/").status_code == 409
+    bad = bytearray(data)
+    bad[-1] ^= 1
+    assert (
+        c.put(
+            BASE + f"uploads/{pk}/content/",
+            {"file": SimpleUploadedFile("tone.wav", bytes(bad))},
+            format="multipart",
+        ).status_code
+        == 400
+    )
+    owner.refresh_from_db()
+    assert owner.used_bytes == 0 and not AudioAsset.objects.exists()
+
+
+def test_idempotent_initiation_completion_and_single_job(owner, tmp_path):
+    t = track(owner)
+    data = make_file(tmp_path, "wav").read()
+    c = client(owner)
+    a = initiate(c, t, data, key="one-logical-upload")
+    b = initiate(c, t, data, key="one-logical-upload")
+    assert a.data["id"] == b.data["id"] and UploadSession.objects.count() == 1
+    other_track = track(owner)
+    assert initiate(c, other_track, data, key="one-logical-upload").status_code == 409
+    pk = a.data["id"]
+    assert (
+        c.put(
+            BASE + f"uploads/{pk}/content/",
+            {"file": SimpleUploadedFile("tone.wav", data)},
+            format="multipart",
+        ).status_code
+        == 200
+    )
+    assert (
+        c.put(
+            BASE + f"uploads/{pk}/content/",
+            {"file": SimpleUploadedFile("tone.wav", data)},
+            format="multipart",
+        ).status_code
+        == 409
+    )
+    first = c.post(BASE + f"uploads/{pk}/complete/")
+    second = c.post(BASE + f"uploads/{pk}/complete/")
+    assert first.status_code == second.status_code == 202
+    assert first.data["version"]["id"] == second.data["version"]["id"]
+    assert ProcessingJob.objects.count() == MediaVersion.objects.count() == 1
+    assert process_one() and not process_one()
+
+
+@pytest.mark.parametrize(
+    "data", [b"garbage", b"\x89PNG\r\n\x1a\n" + b"not audio", b"", b"RIFF0000WAVE" + b"corrupt"]
+)
+def test_signature_or_decoder_rejects_invalid_media(owner, data):
+    t = track(owner)
+    c = client(owner)
+    if not data:
+        assert initiate(c, t, data).status_code == 400
+        return
+    response = initiate(c, t, data)
+    pk = response.data["id"]
+    response = c.put(
+        BASE + f"uploads/{pk}/content/",
+        {"file": SimpleUploadedFile("renamed.mp3", data)},
+        format="multipart",
+    )
+    if response.status_code == 200:
+        assert c.post(BASE + f"uploads/{pk}/complete/").status_code == 202
+        assert process_one()
+        assert UploadSession.objects.get(pk=pk).state == "rejected"
+        assert c.post(BASE + f"uploads/{pk}/retry/").status_code == 409
+    else:
+        assert response.status_code == 400
+    owner.refresh_from_db()
+    assert owner.used_bytes == 0
+    assert not AudioAsset.objects.filter(state="ready").exists()
+
+
+def test_corrupt_and_truncated_audio_are_never_ready(owner, tmp_path):
+    data = make_file(tmp_path, "wav").read()
+    c = client(owner)
+    session = staged(c, track(owner), data[: len(data) // 2])
+    assert process_one()
+    session.refresh_from_db()
+    assert session.state == "rejected"
+    owner.refresh_from_db()
+    assert owner.used_bytes == 0
+
+
+def test_cancel_expire_and_interrupted_copy_release_reservations(owner, tmp_path):
+    data = make_file(tmp_path, "wav").read()
+    c = client(owner)
+    t = track(owner)
+    pk = initiate(c, t, data).data["id"]
+    owner.refresh_from_db()
+    assert owner.used_bytes > len(data)
+    assert c.delete(BASE + f"uploads/{pk}/").status_code == 204
+    assert c.delete(BASE + f"uploads/{pk}/").status_code == 204
+    assert c.post(BASE + f"uploads/{pk}/complete/").status_code == 409
+    owner.refresh_from_db()
+    assert owner.used_bytes == 0
+    session = uploads.initiate(owner, t.pk, len(data))
+
+    class Interrupted:
+        def chunks(self):
+            yield data[:32]
+            raise OSError("client interrupted")
+
+    with pytest.raises(OSError):
+        uploads.receive(owner, session.pk, Interrupted())
+    owner.refresh_from_db()
+    assert owner.used_bytes == 0
+    session = uploads.initiate(owner, t.pk, len(data))
+    UploadSession.objects.filter(pk=session.pk).update(
+        expires_at=timezone.now() - timedelta(seconds=1)
+    )
+    preview = cleanup(dry_run=True)
+    assert preview["uploads"] == 1
+    owner.refresh_from_db()
+    assert owner.used_bytes > 0
+    cleanup()
+    owner.refresh_from_db()
+    assert owner.used_bytes == 0
+    assert UploadSession.objects.get(pk=session.pk).state == "expired"
+
+
+def test_declared_size_is_not_trusted_and_upload_limits_are_configurable(owner, tmp_path, settings):
+    data = make_file(tmp_path, "wav").read()
+    t = track(owner)
+    c = client(owner)
+    settings.MAX_AUDIO_BYTES = 5
+    assert initiate(c, t, data).status_code == 400
+    settings.MAX_AUDIO_BYTES = len(data) + 1
+    session = uploads.initiate(owner, t.pk, 1)
+    with pytest.raises(ValueError):
+        uploads.receive(owner, session.pk, SimpleUploadedFile("tone.wav", data))
+    owner.refresh_from_db()
+    assert owner.used_bytes == 0
+    settings.NOCTA_MAX_UPLOADS = 1
+    uploads.initiate(owner, t.pk, len(data))
+    assert initiate(c, track(owner), data).status_code == 400
+
+
+def test_storage_rejects_traversal_symlinks_and_never_uses_filename(owner, tmp_path):
+    store = storage()
+    secret = tmp_path / "secret"
+    secret.write_bytes(b"private")
+    (store.root / "originals/link").symlink_to(secret)
+    for key in (
+        "../secret",
+        "/etc/passwd",
+        "originals/link",
+        "originals/../../secret",
+        "originals\\secret",
+    ):
+        with pytest.raises((ValueError, OSError)):
+            store.open(key)
+    data = make_file(tmp_path, "wav").read()
+    session = uploads.initiate(owner, track(owner).pk, len(data))
+    uploads.receive(owner, session.pk, SimpleUploadedFile("../../private.wav", data))
+    session.refresh_from_db()
+    assert session.staging_key == "staging/" + str(session.pk)
+    assert "private.wav" not in session.staging_key
+    assert store.path(session.staging_key).stat().st_mode & 0o777 == 0o600
+
+
+def test_decoder_cannot_read_application_files_or_host_network(tmp_path):
+    work = tmp_path / "output"
+    work.mkdir()
+    source = tmp_path / "source"
+    source.write_bytes(b"input")
+    secret = tmp_path / "secret"
+    secret.write_bytes(b"should-not-be-visible")
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    port = listener.getsockname()[1]
+    try:
+        code = f"import os,socket;assert not os.path.exists({str(secret)!r});assert 'DJANGO_SECRET_KEY' not in os.environ; s=socket.socket();s.settimeout(.1); assert s.connect_ex(('127.0.0.1',{port}))!=0;print('isolated')"
+        result = run("python3", ["-c", code], source, work, timeout=10)
+        # The explicit work mount intentionally exposes only the workspace. Put
+        # application-like secret outside it for the actual isolation assertion.
+        assert result.stdout.strip() == b"isolated"
+    finally:
+        listener.close()
+
+
+def test_replacement_activation_and_failed_replacement_preserve_playback(owner, tmp_path):
+    data = make_file(tmp_path, "wav").read()
+    t = track(owner)
+    c = client(owner)
+    staged(c, t, data)
+    assert process_one()
+    old = AudioAsset.objects.get(track=t)
+    old_key = old.playback_key
+    old_version = old.active_version_id
+    assert (
+        c.patch(
+            BASE + f"tracks/{t.pk}/", {"status": "published", "visibility": "public"}
+        ).status_code
+        == 200
+    )
+    replacement = staged(c, t, b"RIFF0000WAVEcorrupt", replace=True)
+    assert AudioAsset.objects.get(track=t).active_version_id == old_version
+    assert process_one()
+    replacement.refresh_from_db()
+    assert replacement.state == "rejected"
+    current = AudioAsset.objects.get(track=t)
+    assert current.state == "ready" and current.playback_key == old_key
+    assert client().get(BASE + f"tracks/{t.pk}/stream/").status_code == 200
+    successful = staged(c, t, data, replace=True)
+    assert process_one()
+    current.refresh_from_db()
+    owner.refresh_from_db()
+    assert current.active_version_id == successful.version_id and current.playback_key != old_key
+    assert storage().path(old_key).is_file()  # Retained and charged, not destroyed.
+    assert reconcile()["mismatched"] == 0
+    MediaVersion.objects.filter(pk=old_version).update(
+        updated_at=timezone.now() - timedelta(days=2)
+    )
+    before = owner.used_bytes
+    assert cleanup(dry_run=True)["versions"] == 1
+    assert storage().path(old_key).exists()
+    cleanup()
+    owner.refresh_from_db()
+    assert not storage().path(old_key).exists() and owner.used_bytes < before
+    assert storage().path(current.playback_key).exists() and reconcile()["mismatched"] == 0
+
+
+def test_transient_timeout_retries_keep_original_and_allow_bounded_manual_retry(owner, tmp_path):
+    data = make_file(tmp_path, "wav").read()
+    c = client(owner)
+    t = track(owner)
+    session = staged(c, t, data)
+    with patch(
+        "apps.audio.decoder.subprocess.run", side_effect=subprocess.TimeoutExpired("ffprobe", 20)
+    ):
+        for _ in range(3):
+            assert process_one()
+    session.refresh_from_db()
+    version = MediaVersion.objects.get(pk=session.version_id)
+    assert session.state == "failed" and version.reserved_bytes == len(data)
+    assert storage().path(version.original_key).is_file()
+    assert c.post(BASE + f"uploads/{session.pk}/retry/").status_code == 202
+    assert process_one()
+    session.refresh_from_db()
+    assert session.state == "ready"
+    assert c.post(BASE + f"uploads/{session.pk}/retry/").status_code == 409
+
+
+def test_stale_job_cannot_activate_after_new_lease_or_cancellation(owner, tmp_path):
+    data = make_file(tmp_path, "wav").read()
+    session = staged(client(owner), track(owner), data)
+    first = claim_job()
+    ProcessingJob.objects.filter(pk=first.pk).update(
+        lease_until=timezone.now() - timedelta(seconds=1)
+    )
+    second = claim_job()
+    assert second.lease_token != first.lease_token
+    assert not activate(first, {}, "playback/stale", [], 1, "", "encoded", {})
+    uploads.cancel(owner, session.pk)
+    assert not activate(second, {}, "playback/stale", [], 1, "", "encoded", {})
+    assert not AudioAsset.objects.filter(state="ready").exists()
+    assert reconcile()["mismatched"] == 0
+
+
+def test_original_tampering_is_rejected_by_checksum(owner, tmp_path):
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    storage().path(session.version.original_key).write_bytes(b"tampered")
+    assert process_one()
+    session.refresh_from_db()
+    assert session.state == "rejected"
+
+
+def test_pending_jobs_limit_retry_limits_and_accounting_repair(owner, tmp_path, settings):
+    data = make_file(tmp_path, "wav").read()
+    settings.NOCTA_MAX_PENDING_JOBS = 1
+    staged(client(owner), track(owner), data)
+    assert initiate(client(owner), track(owner), data).status_code == 400
+    User.objects.filter(pk=owner.pk).update(used_bytes=0)
+    assert reconcile()["mismatched"] == 1
+    assert reconcile(repair=True)["mismatched"] == 1
+    assert reconcile()["mismatched"] == 0
+
+
+def test_cleanup_protects_referenced_files_and_dry_run_does_not_create_storage(
+    owner, tmp_path, settings
+):
+    cleanup(dry_run=True)
+    assert not settings.MEDIA_ROOT.exists()
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    assert process_one()
+    asset = AudioAsset.objects.get(track=session.track)
+    StorageGarbage.objects.create(key=asset.playback_key)
+    assert cleanup()["protected"] == 1 and storage().path(asset.playback_key).exists()
+    assert reconcile()["mismatched"] == 0
+
+
+def test_session_bound_tickets_revoke_immediately_and_reject_cross_session(owner, tmp_path):
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    assert process_one()
+    t = session.track
+    a, b = client(owner, real=True), client(owner, real=True)
+    url = BASE + f"tracks/{t.pk}/"
+    ticket = a.post(url + "playback-ticket/")
+    assert ticket.status_code == 200
+    ticket_url = ticket.data["url"]
+    assert client().get(ticket_url).status_code == 200  # Bearer capability in its own session.
+    assert b.get(ticket_url).status_code == 401
+    assert a.post(BASE + "auth/logout-current/").status_code == 204
+    assert client().get(ticket_url).status_code == 401
+    assert b.get(url + "stream/").status_code == 200
+    assert client().get(url + "waveform/").status_code == 404
+
+
+def test_waveform_resolution_is_configurable_and_private(owner, tmp_path, settings):
+    settings.NOCTA_WAVEFORM_PEAKS = 64
+    t = track(owner)
+    staged(client(owner), t, make_file(tmp_path, "wav").read())
+    assert process_one()
+    response = client(owner).get(BASE + f"tracks/{t.pk}/waveform/")
+    assert response.status_code == 200 and 0 < len(response.data["peaks"]) <= 64
+    assert response["Cache-Control"] == "private, no-store"
+    other = User.objects.create_user(username="listener", email="listener@example.com")
+    assert client(other).get(BASE + f"tracks/{t.pk}/waveform/").status_code == 404
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_upload_initiation_cannot_overbook_quota(owner):
+    User.objects.filter(pk=owner.pk).update(quota_bytes=1100000)
+    tracks = [track(owner), track(owner)]
+
+    def start(pk):
+        close_old_connections()
+        try:
+            response = client(User.objects.get(pk=owner.pk)).post(
+                BASE + f"tracks/{pk}/uploads/", {"expected_bytes": 10000}
+            )
+            return response.status_code
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(start, [t.pk for t in tracks])) == [201, 400]
+    owner.refresh_from_db()
+    assert owner.used_bytes <= owner.quota_bytes
+    assert UploadSession.objects.count() == 1 and reconcile()["mismatched"] == 0

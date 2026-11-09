@@ -74,8 +74,11 @@ def test_if_range_and_production_delegation(fixture, settings):
     assert c.get(url + "stream/").status_code == 404
 
 
-def test_worker_failure_attempt_limit(fixture):
+def test_worker_failure_attempt_limit(fixture, tmp_path):
     c, user, t, url = fixture
+    # Exercise initial-job failure; a replacement failure must preserve ready audio.
+    assert c.delete(url + "audio/").status_code == 204
+    assert c.post(url + "audio/", {"file": make_file(tmp_path, "wav")}).status_code == 202
     asset = AudioAsset.objects.get(track=t)
     ProcessingJob.objects.filter(asset=asset).update(state="queued", attempts=0)
     with patch("apps.audio.services.subprocess.run", side_effect=OSError("unavailable")):
@@ -122,6 +125,9 @@ def test_scoped_playback_ticket_and_revocation(fixture):
     c, u, t, url = fixture
     t.visibility = "private"
     t.save()
+    from apps.accounts.serializers import LoginSerializer
+
+    c.force_authenticate(u, token=LoginSerializer.get_token(u).access_token)
     response = c.post(url + "playback-ticket/")
     assert response.status_code == 200
     assert response.data["expires_in"] == 60
@@ -141,6 +147,9 @@ def test_scoped_playback_ticket_and_revocation(fixture):
 
 def test_playback_ticket_expiry(fixture):
     c, u, t, url = fixture
+    from apps.accounts.serializers import LoginSerializer
+
+    c.force_authenticate(u, token=LoginSerializer.get_token(u).access_token)
     ticket_url = c.post(url + "playback-ticket/").data["url"]
     c.force_authenticate(None)
     import time

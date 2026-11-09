@@ -1,8 +1,17 @@
 import re
 
 from django.conf import settings
+from django.db import transaction
+from django.contrib.auth import get_user_model
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.utils import get_md5_hash_password
+from apps.accounts.sessions import valid_session
+from apps.catalog.models import Track
 from django.core import signing
 from django.http import HttpResponse, StreamingHttpResponse
+from django.utils.http import http_date
+from urllib.parse import quote
+from .storage import storage
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -20,7 +29,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from apps.accounts.authentication import Authentication
 from apps.catalog.policy import require_owner, tracks_for
 
-from .authentication import SALT, TTL, PlaybackTicketAuthentication
+from .authentication import SALT, PlaybackTicketAuthentication
 from .models import AudioAsset
 from .services import media_path, upload
 
@@ -59,7 +68,10 @@ class AudioView(generics.GenericAPIView):
     def delete(self, request, pk):
         track = get_object_or_404(tracks_for(request.user), pk=pk)
         require_owner(request.user, track)
-        get_object_or_404(AudioAsset, track=track).delete()
+        with transaction.atomic():
+            get_user_model().objects.select_for_update(no_key=True).get(pk=request.user.pk)
+            Track.objects.select_for_update(no_key=True).get(pk=track.pk)
+            get_object_or_404(AudioAsset, track=track).delete()
         return Response(status=204)
 
 
@@ -71,31 +83,31 @@ def playable(request, pk):
 
 
 class Stream(generics.GenericAPIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "media"
     serializer_class = AudioSerializer
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, pk):
         asset = playable(request, pk)
+        if not asset.playback_key:
+            return Response({"detail": "Playback temporarily unavailable"}, status=503)
         path = media_path(asset.playback_key)
         if not path.is_file():
             return Response({"detail": "Playback temporarily unavailable"}, status=503)
-        if settings.NOCTA_DELIVERY == "nginx":
-            response = HttpResponse(content_type="audio/mpeg")
-            response["X-Accel-Redirect"] = "/_protected/" + asset.playback_key
-            response["Cache-Control"] = "private, no-store"
-            return response
         size = path.stat().st_size
+        modified = http_date(path.stat().st_mtime)
         start = 0
         end = size - 1
         status = 200
-        etag = '"' + str(asset.pk) + '"'
+        etag = '"' + str(asset.active_version_id or asset.pk) + '"'
         header = request.headers.get("Range", "") if request.method == "GET" else ""
-        if request.headers.get("If-Range", etag) != etag:
+        if request.headers.get("If-Range", etag) not in {etag, modified}:
             header = ""
         if header:
             match = re.fullmatch(r"bytes=(\d*)-(\d*)", header)
             try:
-                if not match or not any(match.groups()):
+                if len(header) > 128 or not match or not any(match.groups()):
                     raise ValueError()
                 left, right = match.groups()
                 if left:
@@ -110,11 +122,23 @@ class Stream(generics.GenericAPIView):
             except ValueError:
                 response = HttpResponse(status=416)
                 response["Content-Range"] = f"bytes */{size}"
+                response["Cache-Control"] = "private, no-store"
+                response["Accept-Ranges"] = "bytes"
                 return response
             status = 206
 
+        if settings.NOCTA_DELIVERY == "nginx":
+            response = HttpResponse(content_type="audio/mpeg")
+            prefix = "/_protected_head/" if request.method == "HEAD" else "/_protected/"
+            response["X-Accel-Redirect"] = prefix + quote(asset.playback_key)
+            response["Cache-Control"] = "private, no-store"
+            response["ETag"] = etag
+            response["Last-Modified"] = modified
+            response["Accept-Ranges"] = "bytes"
+            return response
+
         def chunks():
-            with path.open("rb") as f:
+            with storage().open(asset.playback_key) as f:
                 f.seek(start)
                 remaining = end - start + 1
                 while remaining:
@@ -130,6 +154,7 @@ class Stream(generics.GenericAPIView):
         response["Content-Length"] = str(end - start + 1)
         response["Accept-Ranges"] = "bytes"
         response["ETag"] = etag
+        response["Last-Modified"] = modified
         response["Cache-Control"] = "private, no-store"
         if status == 206:
             response["Content-Range"] = f"bytes {start}-{end}/{size}"
@@ -140,12 +165,16 @@ class Stream(generics.GenericAPIView):
 
 
 class Waveform(generics.GenericAPIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "media"
     serializer_class = AudioSerializer
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, pk):
         asset = playable(request, pk)
-        return Response({"duration": asset.duration, "peaks": asset.waveform})
+        response = Response({"duration": asset.duration, "peaks": asset.waveform})
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 AudioView = extend_schema_view(
@@ -186,10 +215,12 @@ Waveform = extend_schema_view(
     )
 )(Waveform)
 
-Stream.authentication_classes = [Authentication, PlaybackTicketAuthentication]
+Stream.authentication_classes = [PlaybackTicketAuthentication, Authentication]
 
 
 class PlaybackTicket(generics.GenericAPIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "playback_ticket"
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = UploadSerializer
 
@@ -202,12 +233,24 @@ class PlaybackTicket(generics.GenericAPIView):
     )
     def post(self, request, pk):
         playable(request, pk)
+        if request.auth is None:
+            raise AuthenticationFailed("Playback tickets require a JWT session")
+        valid_session(request.auth, request.user)
         token = signing.dumps(
-            {"track": str(pk), "user": str(request.user.pk), "version": request.user.token_version},
+            {
+                "track": str(pk),
+                "user": str(request.user.pk),
+                "version": request.user.token_version,
+                "sid": request.auth.get("sid"),
+                "password": get_md5_hash_password(request.user.password),
+            },
             salt=SALT,
         )
         response = Response(
-            {"url": f"/api/v1/tracks/{pk}/stream/?ticket={token}", "expires_in": TTL}
+            {
+                "url": f"/api/v1/tracks/{pk}/stream/?ticket={token}",
+                "expires_in": settings.NOCTA_PLAYBACK_TTL,
+            }
         )
         response["Cache-Control"] = "no-store"
         return response

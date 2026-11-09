@@ -2,7 +2,7 @@ name: NOCTA backend
 on: [push, pull_request]
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17-alpine
@@ -21,13 +21,32 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install uv==0.13.5
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap util-linux
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run python manage.py check --database default
         env:
           DJANGO_SETTINGS_MODULE: nocta.settings.test
-      - run: uv run pytest --ds=nocta.settings.test -q
+      - name: Build isolated media test runtime
+        run: docker build --target ci -t nocta-ci .
+      - name: Load scoped decoder AppArmor policy
+        run: |
+          sudo apt-get install -y apparmor
+          sudo apparmor_parser -r deploy/media-ci.apparmor
+      - name: Test with enforced decoder isolation
+        run: |
+          docker run --rm --read-only --tmpfs /tmp:mode=1777 \
+            --tmpfs /app/var:uid=1000,gid=1000,mode=0700 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --security-opt apparmor=nocta-media-ci \
+            --security-opt seccomp="$PWD/deploy/media-worker-seccomp.json" \
+            --network container:${{ job.services.postgres.id }} \
+            --mount type=bind,src="$PWD/.venv/lib/python3.12/site-packages",dst=/opt/test-deps,readonly \
+            -e PYTHONPATH=/opt/test-deps -e DJANGO_SETTINGS_MODULE=nocta.settings.test \
+            -e POSTGRES_HOST=127.0.0.1 -e POSTGRES_USER=nocta -e POSTGRES_DB=nocta \
+            --entrypoint /bin/sh nocta-ci -ec \
+            'python scripts/verify_decoder_runtime.py; python -m pytest --ds=nocta.settings.test -q -p no:cacheprovider'
+
       - run: uv run python manage.py makemigrations --check --dry-run
         env:
           DJANGO_SETTINGS_MODULE: nocta.settings.test

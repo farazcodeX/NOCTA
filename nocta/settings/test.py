@@ -9,3 +9,6 @@ DATABASES["default"]["CONN_MAX_AGE"] = 0
 REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"] = []
 
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+# No wall-clock sleeps in retry tests; production uses configured backoff.
+NOCTA_RETRY_BACKOFF = 0

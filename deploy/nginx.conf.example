@@ -14,7 +14,14 @@ location /admin/ {
 }
 location /_protected/ {
     internal;
+    max_ranges 1;
     alias /srv/nocta/media/;
+    add_header Cache-Control "private, no-store" always;
+}
+location /_protected_head/ {
+    internal;
+    alias /srv/nocta/media/;
+    max_ranges 0;
     add_header Cache-Control "private, no-store" always;
 }
 location /static/ { alias /srv/nocta/static/; }
