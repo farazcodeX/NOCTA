@@ -111,3 +111,13 @@ Run `uv run python scripts/verify_media_http.py` for real Nginx integration (Doc
 Schedule `cleanup_media --dry-run` before enabling hourly `cleanup_media`; run `reconcile_media` periodically and inspect mismatches before `--repair`. Monitor free space and worker queue age in addition to staff media/health heartbeat. Environment defaults are in .env.example; adjust upload/status throttle for polling frequency. HTTPS, backups, capacity monitoring, patched decoders and query-string-safe logging remain deployment responsibilities. No object storage/CDN or frontend is included.
 
 Before deployment, run `docker compose run --rm --no-deps --entrypoint python worker scripts/verify_decoder_runtime.py` against the built image to confirm actual sandboxed probing, MP3 encoding, output probing and waveform decoding work with the host security policy. This smoke check requires no database and fails on missing isolation.
+
+CI runs pytest inside the production Debian image with the worker's scoped seccomp
+policy, dropped capabilities and read-only root. Host-runner namespace policy can
+otherwise leave every decoder job queued, causing cascading playback failures.
+The container first runs the real decoder smoke check; isolation failures fail CI.
+The locked Python 3.12 test dependencies are mounted read-only from `uv sync`.
+PostgreSQL is reached through the service container's network namespace. No tests
+are skipped and no host AppArmor/sysctl protections are disabled.
+The Docker `ci` stage additionally installs python3-minimal for the sandbox
+isolation regression. The default `production` stage retains the original runtime.

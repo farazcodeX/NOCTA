@@ -123,3 +123,23 @@ The real HTTP helper creates/drops its own PostgreSQL database and temporary pri
 - `tests/test_audio_migrations.py`
 - `tests/test_audio_pipeline.py`
 - `tests/test_edge_cases.py`
+
+## CI follow-up
+
+The first GitHub run reported40failures/233passes, with media remaining queued and
+playback/waveform assertions consequently returning404. This is consistent with
+decoder infrastructure failures, rather than independent range/auth regressions;
+the supplied excerpt did not include the underlying Bubblewrap stderr. The native
+Ubuntu24.04 package combination separately passed all273tests in a container.
+CI now runs pytest in a dedicated image stage with the worker's tested security
+policy instead of depending on the host runner's unprivileged namespace policy.
+A real decoder preflight fails early if isolation is unavailable. The CI stage
+adds system python3-minimal for the filesystem/environment/network isolation test;
+the default production stage and application behavior remain unchanged. The
+complete suite is retained, with no skips or assertion changes. Remote check
+status must still be confirmed by GitHub after the follow-up push.
+
+Follow-up validation: the CI-stage container's real decoder preflight passed and
+pytest completed273passed,0failed,0skipped in56.36seconds with read-only root,
+cap-drop ALL, no-new-privileges and the scoped seccomp profile. Ruff, formatting,
+workflow YAML parsing and git diff whitespace checks also passed.
