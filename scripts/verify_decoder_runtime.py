@@ -77,4 +77,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        # This helper processes only its own synthetic fixture, never user media.
+        # The production worker continues to keep raw decoder output private.
+        detail = (error.stderr or b"")[:4096].decode("utf-8", errors="replace")
+        print(
+            f"Decoder runtime preflight failed (exit {error.returncode}): {detail}", file=sys.stderr
+        )
+        raise SystemExit(1) from None
