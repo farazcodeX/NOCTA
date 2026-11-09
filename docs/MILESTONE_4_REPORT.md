@@ -143,3 +143,20 @@ Follow-up validation: the CI-stage container's real decoder preflight passed and
 pytest completed273passed,0failed,0skipped in56.36seconds with read-only root,
 cap-drop ALL, no-new-privileges and the scoped seccomp profile. Ruff, formatting,
 workflow YAML parsing and git diff whitespace checks also passed.
+
+### AppArmor failure identified from the subsequent CI log
+
+The diagnostic run reported `bwrap: Failed to make / slave: Permission denied`
+before pytest. Docker's default AppArmor template explicitly denies mount,
+independently of seccomp. The earlier local environment has no AppArmor security
+option, explaining why its passing container tests did not establish runner
+compatibility. CI is pinned to Ubuntu24.04 and now loads/selects a dedicated
+AppArmor profile derived from the Moby default, preserving proc/sys denials and
+signal/ptrace confinement while permitting Bubblewrap's namespace/mount setup.
+All prior container restrictions and the real fail-closed preflight remain.
+This is a runner policy correction, not an application/test assertion change.
+Remote execution is required to confirm enforcement on GitHub's AppArmor host.
+The profile compiled successfully with Ubuntu24.04's AppArmor parser using
+`apparmor_parser -Q -K` (no host policy load). Workflow YAML parsing and whitespace
+checks passed. The complete273-test pass from the prior container run remains
+application regression evidence; it is not claimed as AppArmor enforcement proof.
