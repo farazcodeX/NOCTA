@@ -95,3 +95,7 @@ The three report-target relations are an exclusive OR, not three simultaneous ta
 ## Migration sequencing
 
 Retain current fields first. Add nullable metadata/check constraints and indexes in reviewed migrations, backfill in bounded batches, validate, then tighten nullability. Convert tags/credits using dual-read compatibility with counts and rollback checkpoints. Build large indexes concurrently in non-atomic migrations when necessary. Database/media reconciliation and restore drills must validate foreign keys, reservation totals, ready assets and legal evidence together; no migration is executed by Milestone 0.
+
+## Milestone 2 implemented addition
+
+`accounts.AuthSession` is now implemented by additive migration0002_authsession: UUID PK, User FK/CASCADE, token_version snapshot, refresh jti SHA-256 digest, created_at/updated_at, last_used_at, absolute expires_at and nullable revoked_at. Index `(user,-created_at)` and CHECK expires_at>created_at. No User field/history changes or migration reset. Session contains no raw JWT, password, IP or device fingerprint. Access/refresh check owned active session; User→Session row locks serialize refresh/logout. Existing AccountChallenge columns are unchanged; resend invalidation and consistent User→Challenge locks are service-level changes. See [authentication](AUTHENTICATION.md) for lifecycle and retention limits.

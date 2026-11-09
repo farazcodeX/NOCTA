@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -109,6 +110,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticatedOrReadOnly"],
     "DEFAULT_PAGINATION_CLASS": "nocta.api.Pagination",
     "PAGE_SIZE": 20,
+    "NUM_PROXIES": env_int("NOCTA_NUM_PROXIES", 0),
     "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.URLPathVersioning",
     "DEFAULT_VERSION": "v1",
     "ALLOWED_VERSIONS": ["v1"],
@@ -131,12 +133,27 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "nocta.api.exception_handler",
 }
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=10),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ACCESS_TOKEN_LIFETIME": timedelta(
+        minutes=env_int("NOCTA_JWT_ACCESS_MINUTES", 10, minimum=1, maximum=15)
+    ),
+    "REFRESH_TOKEN_LIFETIME": timedelta(
+        days=env_int("NOCTA_JWT_SESSION_DAYS", 7, minimum=1, maximum=30)
+    ),
+    "ALGORITHM": "HS256",
+    "SIGNING_KEY": os.getenv("NOCTA_JWT_SIGNING_KEY") or SECRET_KEY,
+    "ISSUER": "nocta",
+    "AUDIENCE": "nocta-api",
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "CHECK_REVOKE_TOKEN": True,
 }
+if os.getenv("NOCTA_JWT_SIGNING_KEY") and (
+    len(SIMPLE_JWT["SIGNING_KEY"]) < 32 or len(set(SIMPLE_JWT["SIGNING_KEY"])) < 5
+):
+    raise ImproperlyConfigured(
+        "NOCTA_JWT_SIGNING_KEY must be a strong random key of at least 32 characters"
+    )
+
 SPECTACULAR_SETTINGS = {
     "TITLE": "NOCTA API",
     "VERSION": "1.0.0",
@@ -180,3 +197,23 @@ LOGGING = {
         "django.server": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
     },
 }
+
+NOCTA_CHALLENGE_TTL_SECONDS = env_int(
+    "NOCTA_CHALLENGE_TTL_SECONDS", 3600, minimum=60, maximum=86400
+)
+EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", 5, minimum=1, maximum=30)
+# Keep the existing shared auth budget; add operation and hashed-identity limits.
+
+for scope, default in {
+    "auth": "20/hour",
+    "account_register": "10/hour",
+    "account_login": "20/hour",
+    "account_refresh": "120/hour",
+    "account_reset": "5/hour",
+    "account_verify": "5/hour",
+    "account_security": "60/hour",
+}.items():
+    rate = os.getenv("NOCTA_RATE_" + scope.upper(), default)
+    if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
+        raise ImproperlyConfigured("Invalid account throttle rate for " + scope)
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate
