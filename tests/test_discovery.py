@@ -1,0 +1,498 @@
+from datetime import timedelta
+import pytest
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from rest_framework.test import APIClient
+from apps.accounts.serializers import LoginSerializer
+from apps.accounts.models import AuthSession
+from apps.audio.models import AudioAsset
+from apps.catalog.models import Track, Playlist, PlaylistItem
+from apps.discovery.models import PlaybackSession, PlayCredit, TrackDailyStats
+from apps.discovery import events, queries
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def catalog(tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path
+    (tmp_path / "playback").mkdir()
+    (tmp_path / "playback/test.mp3").write_bytes(b"x" * 100)
+    User = get_user_model()
+    owner = User.objects.create_user(
+        username="composer",
+        email="owner@example.com",
+        verified=True,
+        biography="Ambient piano artist",
+    )
+    listener = User.objects.create_user(username="listener", email="listener@example.com")
+    track = Track.objects.create(
+        owner=owner,
+        title="Moonlight Piano",
+        description="gentle nocturnal music",
+        genre="ambient",
+        tags=["piano", "night"],
+        visibility="public",
+        status="published",
+        published_at=timezone.now(),
+    )
+    AudioAsset.objects.create(
+        track=track,
+        original_key="original",
+        playback_key="playback/test.mp3",
+        original_bytes=1,
+        reserved_bytes=1,
+        duration=100,
+        codec="mp3",
+        sample_rate=44100,
+        state="ready",
+    )
+    playlist = Playlist.objects.create(
+        owner=owner, title="Evening Collection", description="quiet nights", visibility="public"
+    )
+    PlaylistItem.objects.create(playlist=playlist, track=track, position=0)
+    client = APIClient()
+    return client, owner, listener, track, playlist
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Moonlight Piano",
+        "moon",
+        "MOONLIGHT",
+        "light",
+        "gentle nocturnal",
+        "ambient",
+        "night",
+        "moonlght",
+    ],
+)
+def test_indexed_track_matching(catalog, q):
+    c, _, _, t, _ = catalog
+    response = c.get("/api/v1/search/", {"q": q, "type": "track"})
+    assert response.status_code == 200, response.data
+    assert response.data["results"][0]["entity_id"] == str(t.pk)
+
+
+@pytest.mark.parametrize(
+    "kind,q", [("profile", "composer"), ("artist", "composer"), ("playlist", "evening")]
+)
+def test_entities(catalog, kind, q):
+    c, _, _, _, _ = catalog
+    r = c.get("/api/v1/search/", {"q": q, "type": kind})
+    assert r.status_code == 200, r.data
+    assert r.data["count"] == 1
+    assert r.data["results"][0]["kind"] == kind
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("visibility", "private"), ("status", "draft"), ("deleted", True), ("taken_down", True)],
+)
+def test_public_privacy_including_owner(catalog, field, value):
+    c, owner, _, t, _ = catalog
+    setattr(t, field, value)
+    t.save()
+    c.force_authenticate(owner)
+    assert c.get("/api/v1/search/", {"q": "moon", "type": "track"}).data["count"] == 0
+    assert c.get("/api/v1/discovery/tracks/").data["count"] == 0
+    assert c.get("/api/v1/discovery/taxonomy/").data["count"] == 0
+
+
+@pytest.mark.parametrize("change", ["inactive", "private", "unready"])
+def test_account_media_privacy(catalog, change):
+    c, owner, _, t, _ = catalog
+    if change == "unready":
+        AudioAsset.objects.filter(track=t).update(state="failed")
+    else:
+        setattr(
+            owner,
+            "is_active" if change == "inactive" else "private",
+            False if change == "inactive" else True,
+        )
+        owner.save()
+    assert c.get("/api/v1/search/", {"q": "moon", "type": "track"}).data["count"] == 0
+
+
+def test_private_playlist_content_is_not_indexed(catalog):
+    c, owner, _, _, p = catalog
+    secret = Track.objects.create(owner=owner, title="secret pineapple", visibility="private")
+    PlaylistItem.objects.create(playlist=p, track=secret, position=1)
+    assert c.get("/api/v1/search/", {"q": "pineapple", "type": "playlist"}).data["count"] == 0
+    p.visibility = "private"
+    p.save()
+    assert c.get("/api/v1/search/", {"q": "evening", "type": "playlist"}).data["count"] == 0
+
+
+@pytest.mark.parametrize("q", ["a", "x" * 201, " ".join(["word"] * 13), "abc\x00def", "㍿" * 60])
+def test_invalid_queries(catalog, q):
+    assert catalog[0].get("/api/v1/search/", {"q": q}).status_code == 400
+
+
+def test_empty_unicode_filters_ranking_and_pages(catalog):
+    c, owner, _, t, _ = catalog
+    assert c.get("/api/v1/search/").data["count"] == 0
+    t.title = "آرامش شب"
+    t.save()
+    assert c.get("/api/v1/search/", {"q": "آرامش", "type": "track"}).data["count"] == 1
+    t.title = "Moonlight Piano"
+    t.save()
+    assert (
+        c.get("/api/v1/search/", {"q": "moon", "type": "track", "genre": "jazz"}).data["count"] == 0
+    )
+    assert (
+        c.get("/api/v1/search/", {"q": "moon", "type": "track", "duration_min": 101}).data["count"]
+        == 0
+    )
+    assert (
+        c.get("/api/v1/search/", {"q": "moon", "type": "track", "artist": "invalid"}).status_code
+        == 400
+    )
+    t.artists.add(owner)
+    assert c.get("/api/v1/search/", {"q": "composer", "type": "track"}).data["count"] == 1
+    first = c.get("/api/v1/search/", {"q": "moon", "page_size": 1}).data
+    assert first == c.get("/api/v1/search/", {"q": "moon", "page_size": 1}).data
+    assert c.get("/api/v1/search/", {"q": "moon", "page": 999}).status_code == 404
+
+
+@pytest.mark.parametrize("kind,name", [("genre", "ambient"), ("tag", "night")])
+def test_taxonomy(catalog, kind, name):
+    c = catalog[0]
+    r = c.get("/api/v1/discovery/taxonomy/", {"kind": kind, "name": name})
+    assert r.status_code == 200, r.data
+    assert r.data["results"] == [{"name": name, "tracks": 1}]
+    assert (
+        c.get("/api/v1/discovery/taxonomy/", {"kind": kind, "q": "%' OR TRUE --"}).data["count"]
+        == 0
+    )
+
+
+def test_recent_and_metrics_window(catalog):
+    c, owner, _, t, _ = catalog
+    other = Track.objects.create(
+        owner=owner,
+        title="other",
+        visibility="public",
+        status="published",
+        published_at=timezone.now() - timedelta(days=5),
+    )
+    AudioAsset.objects.create(
+        track=other,
+        original_key="o",
+        original_bytes=1,
+        reserved_bytes=1,
+        duration=100,
+        codec="mp3",
+        sample_rate=44100,
+        state="ready",
+    )
+    today = timezone.now().date()
+    TrackDailyStats.objects.create(track=other, day=today - timedelta(days=7), plays=50)
+    TrackDailyStats.objects.create(track=t, day=today - timedelta(days=6), plays=1)
+    assert c.get("/api/v1/discovery/tracks/").data["results"][0]["id"] == str(t.pk)
+    assert c.get("/api/v1/discovery/tracks/", {"mode": "trending"}).data["results"][0]["id"] == str(
+        t.pk
+    )
+    assert c.get("/api/v1/discovery/tracks/", {"mode": "popular"}).data["results"][0]["id"] == str(
+        other.pk
+    )
+    assert c.get("/api/v1/discovery/tracks/", {"mode": "oldest"}).data["results"][0]["id"] == str(
+        other.pk
+    )
+
+
+def test_related_deterministic_and_private_seed(catalog):
+    c, owner, _, t, _ = catalog
+    peer = Track.objects.create(
+        owner=owner, title="peer", genre="ambient", visibility="public", status="published"
+    )
+    AudioAsset.objects.create(
+        track=peer,
+        original_key="o",
+        original_bytes=1,
+        reserved_bytes=1,
+        duration=100,
+        codec="mp3",
+        sample_rate=44100,
+        state="ready",
+    )
+    url = "/api/v1/discovery/tracks/"
+    assert c.get(url, {"mode": "related", "track": t.pk}).data["results"][0]["id"] == str(peer.pk)
+    peer.visibility = "private"
+    peer.save()
+    assert c.get(url, {"mode": "related", "track": t.pk}).data["count"] == 0
+    assert c.get(url, {"mode": "related", "track": peer.pk}).status_code == 404
+    assert c.get(url, {"mode": "related", "track": "bad"}).status_code == 400
+
+
+def jwt(c, user):
+    token = LoginSerializer.get_token(user).access_token
+    c.credentials(HTTP_AUTHORIZATION="Bearer " + str(token))
+    return token
+
+
+def attempt(catalog):
+    c, _, listener, t, _ = catalog
+    token = jwt(c, listener)
+    r = c.post(f"/api/v1/tracks/{t.pk}/playback-sessions/")
+    assert r.status_code == 201, r.data
+    return c, token, PlaybackSession.objects.get(pk=r.data["id"])
+
+
+def test_real_stream_handoff_elapsed_credit_and_idempotency(catalog):
+    c, token, s = attempt(catalog)
+    url = f"/api/v1/playback-sessions/{s.pk}/complete/"
+    assert c.post(url, {"seconds": 30}).status_code == 400
+    assert (
+        c.get(f"/api/v1/tracks/{s.track_id}/stream/", {"playback_session": str(s.pk)}).status_code
+        == 200
+    )
+    assert c.post(url, {"seconds": 30}).status_code == 400
+    PlaybackSession.objects.filter(pk=s.pk).update(
+        delivered_at=timezone.now() - timedelta(seconds=31)
+    )
+    assert c.post(url, {"seconds": 30}).data == {"credited": True}
+    assert c.post(url, {"seconds": 30}).data == {"credited": False}
+    assert TrackDailyStats.objects.get().plays == 1
+    s2 = events.start(s.user, token, s.track_id)
+    PlaybackSession.objects.filter(pk=s2.pk).update(
+        delivered_at=timezone.now() - timedelta(seconds=31)
+    )
+    assert not events.complete(s.user, token, s2.pk, 30)
+    assert PlayCredit.objects.count() == 1
+
+
+@pytest.mark.parametrize("reason", ["expired", "revoked", "wrong_user", "too_long", "no_handoff"])
+def test_invalid_playback(catalog, reason):
+    c, token, s = attempt(catalog)
+    PlaybackSession.objects.filter(pk=s.pk).update(
+        delivered_at=timezone.now() - timedelta(seconds=31)
+    )
+    if reason == "expired":
+        PlaybackSession.objects.filter(pk=s.pk).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+    if reason == "revoked":
+        AuthSession.objects.filter(pk=s.auth_session_id).update(revoked_at=timezone.now())
+    if reason == "wrong_user":
+        jwt(c, catalog[1])
+    if reason == "no_handoff":
+        PlaybackSession.objects.filter(pk=s.pk).update(delivered_at=None)
+    response = c.post(
+        f"/api/v1/playback-sessions/{s.pk}/complete/",
+        {"seconds": 1010 if reason == "too_long" else 30},
+    )
+    assert response.status_code in {400, 401, 404}, response.data
+    assert PlayCredit.objects.count() == 0
+
+
+def test_hard_start_budget(catalog, settings):
+    settings.NOCTA_PLAYBACK_START_LIMIT = 1
+    c, _, _ = attempt(catalog)
+    assert c.post(f"/api/v1/tracks/{catalog[3].pk}/playback-sessions/").status_code == 400
+
+
+def test_indexes_and_bounded_query_count(catalog):
+    c, owner, _, t, _ = catalog
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT indexname FROM pg_indexes WHERE indexname LIKE '%fts_gin' OR indexname LIKE '%heading_trgm'"
+        )
+        assert len(cursor.fetchall()) == 6
+    with CaptureQueriesContext(connection) as captured:
+        response = c.get("/api/v1/search/", {"q": "moon"})
+    assert response.status_code == 200, response.data
+    assert len(captured) <= 5
+    assert "to_tsvector" in str(queries.search("moon", "track").query)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_completion_counts_once(catalog):
+    from concurrent.futures import ThreadPoolExecutor
+    from django.db import close_old_connections
+
+    c, token, s = attempt(catalog)
+    PlaybackSession.objects.filter(pk=s.pk).update(
+        delivered_at=timezone.now() - timedelta(seconds=31)
+    )
+
+    def finish():
+        close_old_connections()
+        try:
+            user = get_user_model().objects.get(pk=s.user_id)
+            return events.complete(user, token, s.pk, 30)
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: finish(), range(2)))
+    assert sorted(results) == [False, True]
+    assert PlayCredit.objects.count() == 1
+    assert TrackDailyStats.objects.get().plays == 1
+
+
+def test_rate_limiting_and_cache_privacy(catalog):
+    from unittest.mock import patch
+    from django.core.cache import cache
+
+    cache.clear()
+    c = catalog[0]
+    with patch("rest_framework.throttling.ScopedRateThrottle.get_rate", return_value="1/hour"):
+        r = c.get("/api/v1/search/", {"q": "moon"})
+        assert r.status_code == 200
+        assert r["Cache-Control"] == "private, no-store"
+        assert c.get("/api/v1/search/", {"q": "moon"}).status_code == 429
+    cache.clear()
+
+
+def test_retention_dry_run_and_counter_consistency(catalog):
+    from django.core.management import call_command
+    from io import StringIO
+
+    c, token, s = attempt(catalog)
+    day = timezone.now().date() - timedelta(days=91)
+    PlayCredit.objects.create(user=s.user, track=s.track, day=day)
+    TrackDailyStats.objects.create(track=s.track, day=day, plays=1)
+    PlaybackSession.objects.filter(pk=s.pk).update(expires_at=timezone.now() - timedelta(days=1))
+    call_command("cleanup_discovery", dry_run=True, stdout=StringIO())
+    assert PlayCredit.objects.count() == 1
+    call_command("cleanup_discovery", stdout=StringIO())
+    assert PlayCredit.objects.count() == 0 and TrackDailyStats.objects.count() == 0
+    assert not PlaybackSession.objects.exists()
+
+
+def test_search_sort_modes_and_publication(catalog):
+    c, owner, _, t, p = catalog
+    for order in ["relevance", "recent", "oldest", "popular", "trending"]:
+        r = c.get("/api/v1/search/", {"q": "moon", "type": "track", "ordering": order})
+        assert r.status_code == 200, r.data
+        assert r.data["count"] == 1
+    assert c.get("/api/v1/search/", {"q": "moon", "ordering": "popular"}).status_code == 400
+    assert c.get("/api/v1/search/", {"q": "moon", "ordering": "email"}).status_code == 400
+    c.force_authenticate(owner)
+    r = c.post("/api/v1/playlists/", {"title": "Public new playlist", "visibility": "public"})
+    assert r.status_code == 201, r.data
+    created = Playlist.objects.get(pk=r.data["id"])
+    assert created.published_at is not None
+    before = created.published_at
+    assert c.patch(f"/api/v1/playlists/{created.pk}/", {"title": "Updated"}).status_code == 200
+    created.refresh_from_db()
+    assert created.published_at == before
+
+
+def test_read_time_credit_privacy_and_live_metadata_update(catalog):
+    c, owner, _, t, p = catalog
+    credit = get_user_model().objects.create_user(
+        username="secretperformer", email="secret@example.com", private=True
+    )
+    t.artists.add(credit)
+    assert c.get("/api/v1/search/", {"q": "secretperformer", "type": "track"}).data["count"] == 0
+    credit.private = False
+    credit.save()
+    assert c.get("/api/v1/search/", {"q": "secretperformer", "type": "track"}).data["count"] == 1
+    t.title = "Brand New Symphony"
+    t.save()
+    assert c.get("/api/v1/search/", {"q": "brand new", "type": "track"}).data["count"] == 1
+
+
+def test_invalid_ticket_and_cross_track_handoff(catalog):
+    c, token, s = attempt(catalog)
+    path = f"/api/v1/tracks/{s.track_id}/stream/"
+    assert c.get(path, {"ticket": "invalid", "playback_session": s.pk}).status_code == 401
+    assert c.get(path, {"playback_session": "bad"}).status_code == 400
+    other = Track.objects.create(
+        owner=catalog[1], title="another", status="published", visibility="public"
+    )
+    AudioAsset.objects.create(
+        track=other,
+        original_key="o",
+        playback_key="playback/test.mp3",
+        original_bytes=1,
+        reserved_bytes=1,
+        duration=100,
+        codec="mp3",
+        sample_rate=44100,
+        state="ready",
+    )
+    assert (
+        c.get(f"/api/v1/tracks/{other.pk}/stream/", {"playback_session": s.pk}).status_code == 404
+    )
+    assert PlayCredit.objects.count() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_m4_upgrade_preserves_active_version_and_session():
+    from django.db.migrations.executor import MigrationExecutor
+
+    executor = MigrationExecutor(connection)
+    latest = executor.loader.graph.leaf_nodes()
+    executor.migrate([("discovery", None), ("catalog", "0003_track_published_at_and_more")])
+    executor = MigrationExecutor(connection)
+    old = executor.loader.project_state(list(executor.loader.applied_migrations)).apps
+    try:
+        user = old.get_model("accounts", "User").objects.create(
+            username="m4-upgrade", email="m4@example.com", used_bytes=321
+        )
+        track = old.get_model("catalog", "Track").objects.create(
+            owner=user,
+            title="Unchanged music",
+            tags=["original"],
+            genre="ambient",
+            status="published",
+            visibility="public",
+            published_at=timezone.now(),
+        )
+        version = old.get_model("audio", "MediaVersion").objects.create(
+            track=track,
+            original_key="original",
+            original_bytes=100,
+            reserved_bytes=321,
+            playback_key="ready.mp3",
+            state="ready",
+            duration=100,
+            waveform=[0.1, 0.7],
+            sha256="a" * 64,
+            profile="mp3-v1-encoded",
+        )
+        asset = old.get_model("audio", "AudioAsset").objects.create(
+            track=track,
+            active_version=version,
+            original_key="original",
+            original_bytes=100,
+            reserved_bytes=321,
+            playback_key="ready.mp3",
+            state="ready",
+            duration=100,
+            waveform=[0.1, 0.7],
+        )
+        session = old.get_model("accounts", "AuthSession").objects.create(
+            user=user,
+            token_version=0,
+            refresh_digest="b" * 64,
+            expires_at=timezone.now() + timedelta(days=1),
+            last_used_at=timezone.now(),
+        )
+        playlist = old.get_model("catalog", "Playlist").objects.create(
+            owner=user, title="Preserved playlist", revision=4, visibility="public"
+        )
+        old.get_model("catalog", "PlaylistItem").objects.create(
+            playlist=playlist, track=track, position=0
+        )
+        executor = MigrationExecutor(connection)
+        executor.migrate(latest)
+        from apps.audio.models import MediaVersion
+
+        active = AudioAsset.objects.get(pk=asset.pk)
+        assert active.active_version_id == version.pk and active.waveform == [0.1, 0.7]
+        assert MediaVersion.objects.get(pk=version.pk).sha256 == "a" * 64
+        assert get_user_model().objects.get(pk=user.pk).used_bytes == 321
+        assert AuthSession.objects.get(pk=session.pk).refresh_digest == "b" * 64
+        preserved = Playlist.objects.get(pk=playlist.pk)
+        assert preserved.revision == 4 and preserved.published_at is None
+        assert preserved.items.get().track_id == track.pk
+        assert not PlaybackSession.objects.exists()
+    finally:
+        MigrationExecutor(connection).migrate(latest)

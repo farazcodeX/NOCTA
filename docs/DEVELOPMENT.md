@@ -121,3 +121,7 @@ PostgreSQL is reached through the service container's network namespace. No test
 are skipped and no host AppArmor/sysctl protections are disabled.
 The Docker `ci` stage additionally installs python3-minimal for the sandbox
 isolation regression. The default `production` stage retains the original runtime.
+
+## Milestone 5 implementation update
+
+M5 adds pg_trgm and functional indexes; migration role must have CREATE EXTENSION privileges or pg_trgm must be provisioned by the DBA. Apply migrations before serving the new routes. Run scripts/verify_search_plans.py against local PostgreSQL to inspect synthetic3000-track EXPLAIN ANALYZE/BUFFERS plans; inserted fixtures roll back. This is query-plan evidence, not load testing. Schedule cleanup_discovery daily after inspecting --dry-run. NOCTA_RATE_DISCOVERY and NOCTA_RATE_PLAYBACK_EVENT tune approximate DRF throttles; hard playback budgets are separate. See SEARCH_API.md.

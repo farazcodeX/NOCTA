@@ -91,7 +91,12 @@ def update_track(user, pk, serializer):
 @transaction.atomic
 def create_playlist(user, serializer):
     actor = lock_actor(user)
-    serializer.save(owner=actor)
+    serializer.save(
+        owner=actor,
+        published_at=timezone.now()
+        if serializer.validated_data.get("visibility") == "public"
+        else None,
+    )
 
 
 @transaction.atomic
@@ -104,7 +109,13 @@ def update_playlist(user, pk, serializer):
     if playlist.taken_down:
         raise PermissionDenied("Playlist is under moderation")
     serializer.instance = playlist
-    serializer.save()
+    if (
+        playlist.published_at is None
+        and serializer.validated_data.get("visibility", playlist.visibility) == "public"
+    ):
+        serializer.save(published_at=timezone.now())
+    else:
+        serializer.save()
 
 
 def compact_items(playlist, ids):

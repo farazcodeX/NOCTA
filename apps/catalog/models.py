@@ -54,6 +54,7 @@ class Playlist(Entity):
     collaborators = models.ManyToManyField(
         settings.AUTH_USER_MODEL, related_name="collaborations", blank=True
     )
+    published_at = models.DateTimeField(null=True, blank=True, editable=False)
     revision = models.PositiveIntegerField(default=0)
     taken_down = models.BooleanField(default=False)
     deleted = models.BooleanField(default=False)

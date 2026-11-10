@@ -1,84 +1,77 @@
-from datetime import timedelta
+"""Compatibility discovery routes; indexed services own matching and public policy."""
 
-from django.contrib.auth import get_user_model
-from django.db.models import Count, F, Q
-from django.shortcuts import get_object_or_404
-from django.utils import timezone
+from django.db.models import Exists, OuterRef, Q, F, Prefetch
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
-
+from rest_framework.throttling import ScopedRateThrottle
 from apps.accounts.serializers import ProfileSerializer
+from apps.discovery import queries
+from apps.discovery.views import Browse
+from .models import PlaylistItem
+from .serializers import PlaylistSerializer
 
-from .policy import tracks_for
-from .serializers import TrackSerializer
-from .views import PlaylistViewSet
-
-
-class Discovery(generics.ListAPIView):
-    serializer_class = TrackSerializer
-    search_fields = ["title", "description", "owner__username"]
-    ordering_fields = ["created_at", "score"]
-
-    def get_queryset(self):
-        mode = self.request.query_params.get("mode", "recent")
-        if mode not in {"recent", "popular", "trending", "related"}:
-            raise ValidationError("Unknown discovery mode")
-        qs = tracks_for(self.request.user).filter(
-            visibility="public",
-            status="published",
-            taken_down=False,
-            owner__is_active=True,
-            audio__state="ready",
-        )
-        if mode == "related":
-            seed = get_object_or_404(
-                tracks_for(self.request.user), pk=self.request.query_params.get("track")
-            )
-            qs = qs.filter(genre=seed.genre).exclude(pk=seed.pk)
-        if self.request.query_params.get("genre"):
-            qs = qs.filter(genre=self.request.query_params["genre"])
-        if self.request.query_params.get("tag"):
-            qs = qs.filter(tags__contains=[self.request.query_params["tag"].lower()])
-        if mode in {"popular", "trending"}:
-            cutoff = timezone.now() - timedelta(days=7)
-            likes = Q(like__created_at__gte=cutoff) if mode == "trending" else Q()
-            reposts = Q(repost__created_at__gte=cutoff) if mode == "trending" else Q()
-            qs = qs.annotate(
-                likes=Count("like", filter=likes, distinct=True),
-                reposts=Count("repost", filter=reposts, distinct=True),
-            )
-            return qs.annotate(score=F("likes") + 2 * F("reposts")).order_by(
-                "-score", "-created_at", "id"
-            )
-        return qs.order_by("-created_at", "id")
+Discovery = Browse
 
 
 class ArtistDiscovery(generics.ListAPIView):
     serializer_class = ProfileSerializer
-    search_fields = ["username", "biography"]
-    ordering_fields = ["username"]
+    filter_backends = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "discovery"
 
     def get_queryset(self):
-        return (
-            get_user_model()
-            .objects.filter(
-                private=False,
-                is_active=True,
-                tracks__in=tracks_for(self.request.user).filter(
-                    visibility="public", status="published", audio__state="ready", taken_down=False
-                ),
+        text = queries.query_text(self.request.query_params.get("search", ""))
+        qs = (
+            queries.search(text, "artist")
+            if text
+            else queries.public_profiles().filter(
+                Exists(
+                    queries.public_tracks().filter(
+                        Q(owner_id=OuterRef("pk")) | Q(artists=OuterRef("pk"))
+                    )
+                )
             )
-            .distinct()
-            .order_by("username")
         )
+        return qs.order_by("username", "id")
 
 
 class PlaylistDiscovery(generics.ListAPIView):
-    serializer_class = PlaylistViewSet.serializer_class
-    search_fields = ["title", "description"]
-    ordering_fields = ["created_at", "title"]
+    serializer_class = PlaylistSerializer
+    filter_backends = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "discovery"
 
     def get_queryset(self):
-        return PlaylistViewSet.get_queryset(self).filter(
-            visibility="public", taken_down=False, owner__is_active=True
+        text = queries.query_text(self.request.query_params.get("search", ""))
+        qs = queries.search(text, "playlist") if text else queries.public_playlists()
+        creator = self.request.query_params.get("creator")
+        if creator:
+            from rest_framework import serializers
+
+            qs = qs.filter(owner_id=serializers.UUIDField().run_validation(creator))
+        genre = self.request.query_params.get("genre")
+        if genre:
+            qs = qs.filter(
+                Exists(
+                    queries.public_tracks().filter(
+                        playlistitem__playlist=OuterRef("pk"), genre=queries.normalize(genre)
+                    )
+                )
+            )
+        order = self.request.query_params.get("ordering", "recent")
+        if order not in {"recent", "oldest", "title", "-title", "-created_at", "created_at"}:
+            raise ValidationError("Unsupported playlist ordering")
+        expression = (
+            F("published_at").asc(nulls_last=True)
+            if order in {"oldest", "created_at"}
+            else F("published_at").desc(nulls_last=True)
+        )
+        return qs.order_by(
+            order if order in {"title", "-title"} else expression, "id"
+        ).prefetch_related(
+            Prefetch(
+                "items",
+                queryset=PlaylistItem.objects.filter(track__in=queries.public_tracks()),
+                to_attr="visible_items",
+            )
         )

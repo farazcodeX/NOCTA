@@ -107,3 +107,7 @@ M3 metadata/library/publication/playlist/order work is implemented on the M2 bas
 Two original test fixtures assumed metadata-only publication/public visibility; their cases and existing assertions remain, with a stronger rejection assertion and ready-asset metadata fixtures for successful published scenarios. No fake audio bytes or new pipeline code was introduced. The existing end-to-end media smoke script now creates a draft and publishes only after its already-existing worker reports ready.
 
 Next milestone requires explicit approval. M4 work remains upload isolation/staging, validated probing/processing, actual-byte accounting, storage/delivery correctness, recovery/cleanup and operational evidence. Existing legacy media code is preserved, not described as newly implemented by M3. No M4 or later feature was started here.
+
+## Milestone 5 implementation update
+
+M5 implements native PostgreSQL indexed search, taxonomy discovery, first-public playlist timestamps, qualified engagement daily counters and explainable metadata-related music. Existing social features are preserved from the original repository, not extended. No M6 work is authorized or started. Remaining optimizations include measured taxonomy projections, relevance/language tuning, cursor snapshots and multi-account abuse analysis. External search infrastructure, AI/personalized/social features remain deferred.

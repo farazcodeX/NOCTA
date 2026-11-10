@@ -78,3 +78,7 @@ Item revisions protect against lost reorder updates; appends/removes/moves are a
 ## Milestone 4 implementation update
 
 The current media security contract is in [uploads](AUDIO_UPLOADS.md), [processing](AUDIO_PROCESSING.md) and [streaming](AUDIO_STREAMING.md). Decoder isolation is now enforced with Bubblewrap namespaces and resource limits, rather than an architectural target. Session-bound v2 tickets check the live AuthSession on every new stream request; earlier statements that tickets survive individual logout are historical and superseded. Active bytes cannot be recalled. Whole-file staged uploads count actual bytes/checksums and lock the account ledger; candidate activation is fenced and preserves working versions. Shared DRF throttles remain approximate, while PostgreSQL quotas and pending-upload constraints are hard limits. Private responses are no-store and query strings must be excluded from all ingress logs.
+
+## Milestone 5 implementation update
+
+M5 public search applies public eligibility in SQL even for the owner; credit/profile joins exclude private/inactive identities. No shared result caching is used. Bound queries use plain tsquery and parameterized ORM/SQL. Qualified engagement needs live JWT session, authorized handoff, elapsed time and hard account/day caps, with transactional deduplication. This does not prove human listening or resist coordinated multi-account attacks. Schedule metric retention; no IP/device fingerprints or raw credentials are stored. Details: PLAYBACK_EVENTS.md.

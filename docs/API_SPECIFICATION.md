@@ -273,3 +273,7 @@ Publication is now a real readiness gate on existing PATCH/PUT too: absent/queue
 ## Milestone 4 implemented media API
 
 [Audio uploads](AUDIO_UPLOADS.md) lists methods, bodies, ownership, responses, errors, retries and throttles for the new session API and retained audio endpoint. [Audio streaming](AUDIO_STREAMING.md) specifies JWT/session-bound tickets, GET/HEAD/ranges, waveform retrieval and caching. New staff-only GET `/api/v1/media/health/` exposes queue counts and heartbeat. Generate the authoritative OpenAPI with `python manage.py spectacular --file openapi.yaml --validate --fail-on-warn`. New upload status includes safe candidate metadata; existing audio DTO duration/sample_rate can be null while asynchronous validation is pending. This replaces synchronous request-time probe behavior without removing M3 routes.
+
+## Milestone 5 implementation update
+
+M5 implemented contracts are authoritative in SEARCH_API.md, DISCOVERY.md and PLAYBACK_EVENTS.md. The existing discovery route now uses genuine publication dates and qualified playback activity rather than social scoring. Legacy search/library APIs remain. New endpoints: GET search/, GET discovery/tracks/, GET discovery/taxonomy/, POST tracks/{id}/playback-sessions/, POST playback-sessions/{id}/complete/. Playlist responses add read-only published_at. Stream accepts optional playback_session; authorization/ranges and media storage stay unchanged.
