@@ -59,3 +59,5 @@ urlpatterns += [
     path("api/v1/me/playlists/", MyPlaylists.as_view()),
     path("api/v1/users/<str:username>/tracks/", ProfileTracks.as_view()),
 ]
+
+urlpatterns += [path("api/v1/", include("apps.discovery.urls"))]

@@ -105,11 +105,12 @@ class PlaylistSerializer(serializers.ModelSerializer):
             "artwork",
             "artwork_url",
             "revision",
+            "published_at",
             "tracks",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "revision", "created_at", "updated_at"]
+        read_only_fields = ["id", "revision", "created_at", "updated_at", "published_at"]
 
     def get_artwork_url(self, obj) -> str | None:
         return f"/api/v1/playlists/{obj.pk}/artwork/" if obj.artwork else None

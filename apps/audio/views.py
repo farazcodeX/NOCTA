@@ -127,6 +127,9 @@ class Stream(generics.GenericAPIView):
                 return response
             status = 206
 
+        from apps.discovery.events import delivered
+
+        delivered(request, asset)
         if settings.NOCTA_DELIVERY == "nginx":
             response = HttpResponse(content_type="audio/mpeg")
             prefix = "/_protected_head/" if request.method == "HEAD" else "/_protected/"
@@ -199,6 +202,7 @@ Stream = extend_schema_view(
         parameters=[
             OpenApiParameter("Range", str, OpenApiParameter.HEADER),
             OpenApiParameter("If-Range", str, OpenApiParameter.HEADER),
+            OpenApiParameter("playback_session", str, OpenApiParameter.QUERY),
         ],
     ),
     head=extend_schema(responses=stream_responses),

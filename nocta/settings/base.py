@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
@@ -30,6 +31,7 @@ INSTALLED_APPS = [
     "apps.audio",
     "apps.social",
     "apps.moderation",
+    "apps.discovery",
 ]
 MIDDLEWARE = [
     "nocta.observability.RequestLoggingMiddleware",
@@ -238,4 +240,14 @@ for scope in ("upload", "media", "upload_complete", "media_retry", "playback_tic
     rate = os.getenv("NOCTA_RATE_" + scope.upper(), "30/hour" if scope != "media" else "2000/hour")
     if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
         raise ImproperlyConfigured("Invalid media throttle rate for " + scope)
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate
+
+NOCTA_TRENDING_DAYS = env_int("NOCTA_TRENDING_DAYS", 7, minimum=1, maximum=30)
+NOCTA_METRIC_RETENTION_DAYS = env_int("NOCTA_METRIC_RETENTION_DAYS", 90, minimum=30, maximum=365)
+NOCTA_PLAYBACK_START_LIMIT = env_int("NOCTA_PLAYBACK_START_LIMIT", 60, minimum=1)
+NOCTA_PLAYBACK_DAILY_LIMIT = env_int("NOCTA_PLAYBACK_DAILY_LIMIT", 200, minimum=1)
+for scope, default in {"discovery": "120/minute", "playback_event": "120/hour"}.items():
+    rate = os.getenv("NOCTA_RATE_" + scope.upper(), default)
+    if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
+        raise ImproperlyConfigured("Invalid discovery rate")
     REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate

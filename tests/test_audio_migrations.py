@@ -14,8 +14,9 @@ def test_m3_media_upgrade_preserves_accounts_catalog_and_ledger():
     latest = executor.loader.graph.leaf_nodes()
     previous = ("audio", "0002_storagegarbage")
     executor.migrate([previous])
-    targets = [node for node in latest if node[0] != "audio"] + [previous]
-    old = executor.loader.project_state(targets).apps
+    # Descendant apps also roll back when audio rolls back; use the applied graph.
+    executor = MigrationExecutor(connection)
+    old = executor.loader.project_state(list(executor.loader.applied_migrations)).apps
     try:
         User = old.get_model("accounts", "User")
         owner = User.objects.create(
