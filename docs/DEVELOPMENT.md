@@ -125,3 +125,7 @@ isolation regression. The default `production` stage retains the original runtim
 ## Milestone 5 implementation update
 
 M5 adds pg_trgm and functional indexes; migration role must have CREATE EXTENSION privileges or pg_trgm must be provisioned by the DBA. Apply migrations before serving the new routes. Run scripts/verify_search_plans.py against local PostgreSQL to inspect synthetic3000-track EXPLAIN ANALYZE/BUFFERS plans; inserted fixtures roll back. This is query-plan evidence, not load testing. Schedule cleanup_discovery daily after inspecting --dry-run. NOCTA_RATE_DISCOVERY and NOCTA_RATE_PLAYBACK_EVENT tune approximate DRF throttles; hard playback budgets are separate. See SEARCH_API.md.
+
+## Milestone 6 implementation update
+
+M6 adds social migrations and safe canonical-offset backfill. Run bootstrap/migrate before serving new endpoints. Existing Python/PostgreSQL stack and CI decoder policies remain. Review NOCTA_RATE_SOCIAL_* variables in .env.example. Notifications/activity have no new worker/scheduler; they commit transactionally. Historical notifications have no automatic deletion policy. Follow the complete native check, CI-stage container and real Nginx checks documented in MILESTONE_6_REPORT.md.

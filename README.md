@@ -84,3 +84,5 @@ The existing `accounts.User` and migration history are preserved. No dependencie
 Milestone 4: [audio upload API](docs/AUDIO_UPLOADS.md), [worker operation](docs/AUDIO_PROCESSING.md), [authorized streaming](docs/AUDIO_STREAMING.md), and [implementation report](docs/MILESTONE_4_REPORT.md).
 
 Milestone 5: [search API](docs/SEARCH_API.md), [discovery](docs/DISCOVERY.md), [qualified playback events](docs/PLAYBACK_EVENTS.md), [handoff report](docs/MILESTONE_5_REPORT.md).
+
+Milestone 6: [social architecture](docs/SOCIAL_ARCHITECTURE.md), [notifications](docs/NOTIFICATIONS.md), [activity feed](docs/ACTIVITY_FEED.md), [handoff report](docs/MILESTONE_6_REPORT.md).

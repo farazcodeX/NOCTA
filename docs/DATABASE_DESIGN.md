@@ -119,3 +119,7 @@ The data migration backfills every legacy AudioAsset into a version, links ready
 ## Milestone 5 implementation update
 
 M5 adds discovery PlaybackSession (live AuthSession/track/version binding), PlayCredit (unique user/track/day, user SET_NULL), and TrackDailyStats (unique track/day counter). Playlist gains nullable first-public published_at; historical dates remain unknown/null. Functional GIN FTS/trigram indexes cover tracks/playlists/public profiles, JSONB tags and publication ordering. pg_trgm requires extension-creation privilege for the migration role; provision it before migration when the application role lacks that permission. Historical migrations are retained. See SEARCH_ARCHITECTURE.md and PLAYBACK_EVENTS.md for indexing, transactions and retention.
+
+## Milestone 6 implementation update
+
+M6 extends the existing social models additively: Activity explicit playlist/comment links and unique source_key; exactly-one track/playlist constraint; Comment canonical offset_ms and optional actor/idempotency uniqueness; Notification recipient/actor/track/comment FKs, unique event_key, no-self and kind/target constraints. Historical finite comment seconds are backfilled to ms without changing seconds/text/UUID. Existing relationships and activity remain. Actor/time/UUID and recipient/time/UUID indexes support feed and notifications. Actor/track row locks plus existing unique relationship keys make actions safe under concurrency. See SOCIAL_ARCHITECTURE.md.

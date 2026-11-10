@@ -277,3 +277,7 @@ Publication is now a real readiness gate on existing PATCH/PUT too: absent/queue
 ## Milestone 5 implementation update
 
 M5 implemented contracts are authoritative in SEARCH_API.md, DISCOVERY.md and PLAYBACK_EVENTS.md. The existing discovery route now uses genuine publication dates and qualified playback activity rather than social scoring. Legacy search/library APIs remain. New endpoints: GET search/, GET discovery/tracks/, GET discovery/taxonomy/, POST tracks/{id}/playback-sessions/, POST playback-sessions/{id}/complete/. Playlist responses add read-only published_at. Stream accepts optional playback_session; authorization/ranges and media storage stay unchanged.
+
+## Milestone 6 implementation update
+
+M6 retains all existing routes and adds comment GET/PUT/PATCH plus notifications list/unread/read/bulk/dismiss operations. Profiles and tracks gain read-only nested social summaries. Endpoint methods, complete JSON examples, errors, permissions, pagination and limits: FOLLOWING.md, LIKES_AND_REPOSTS.md, COMMENTS.md, ACTIVITY_FEED.md and NOTIFICATIONS.md. Feed opt-in cursors supplement existing pages; legacy user activity remains track-only. No new private-profile access grant or private-follow approval lifecycle exists.
