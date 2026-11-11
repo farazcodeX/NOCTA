@@ -1,5 +1,32 @@
 # NOCTA frontend reset and clean JavaScript rebuild
 
+## PR #12 integration correction
+
+Inspection of the actual `main` history established that PR #11 had already merged
+`e910d4a` into `main` at `5fd501eef5a277e72f90b6a8fdf962d3ab040827`.
+Earlier statements describing the previous frontend as unmerged were incorrect.
+Deleting its branch did not remove the implementation already on `main`.
+
+The JavaScript feature branch now merges that `main` commit to resolve the add/add
+conflicts. The complete JavaScript frontend tree is retained; the superseded
+TypeScript tree and `.github/workflows/frontend.yml` are removed from the merge
+result. No TypeScript source/configuration is reintroduced, and backend file
+contents remain identical to `3bab5fd`. This merge updates the feature branch only;
+`main` and the completed backend branches are not changed.
+
+CI's failure occurred before browser testing, during Playwright's APT dependency
+installation: Ubuntu mirror DNS failed. The workflow now uses the Chrome executable
+already provided by the Ubuntu hosted runner. It reports the browser version and
+runs all browser tests, with no APT update and no skipped tests. Missing Chrome
+fails explicitly. Local installation instructions remain available for machines
+without a browser.
+
+Follow-up validation passed: the full frontend check (22 Vitest tests, lint,
+formatting, language/contract checks and production build) and all 10 Playwright
+tests with `CI=true` using local Chromium. The runner-image software inventory
+confirms preinstalled Google Chrome. These local results do not establish a
+successful remote Actions rerun.
+
 ## Repository reset
 
 The verified backend starting point is `feat/milestone-8-production-readiness` at **`3bab5fd234cad72013300608038cddf5db861778`**. The working tree was clean before reset work.
@@ -8,17 +35,17 @@ The discarded branch was `feat/frontend-m1-foundation`, exact local/remote HEAD 
 
 All ten original design PNGs, original names and SHA-256 references were preserved first. The previous design notes were also preserved as historical material. The old development process was stopped; after switching to the verified backend baseline, only the old ignored frontend artifacts were removed. No frontend source or build setup was used as the new application's starting point.
 
-| Action                                               | Result                                                                                                                           |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Old local frontend branch                            | Deleted                                                                                                                          |
-| Old remote frontend branch                           | Deleted; absence verified with `git ls-remote`                                                                                   |
-| New branch                                           | `feat/nocta-react-javascript`, created directly from the backend commit                                                          |
-| Old frontend ancestry                                | Not merged, cherry-picked or used as the new branch base                                                                         |
-| Backend branch/history and all historical local refs | Preserved unchanged                                                                                                              |
-| `main`                                               | No merge, reset or update performed                                                                                              |
-| PR #11                                               | Matching old head found through Git pull refs; API view/close attempts returned `Post https://api.github.com/graphql: Forbidden` |
+| Action                                               | Result                                                                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Old local frontend branch                            | Deleted                                                                                                                                                 |
+| Old remote frontend branch                           | Deleted; absence verified with `git ls-remote`                                                                                                          |
+| New branch                                           | `feat/nocta-react-javascript`, created directly from the backend commit                                                                                 |
+| Old frontend ancestry                                | Fresh source initially based on the backend; subsequent main merge reconciles already-merged history while retaining only the JavaScript implementation |
+| Backend branch/history and all historical local refs | Preserved unchanged                                                                                                                                     |
+| `main`                                               | No merge, reset or update performed                                                                                                                     |
+| PR #11                                               | Already merged into main; established subsequently through fetched Git history                                                                          |
 
-PR #11's final open/closed state cannot be verified or changed through the available API access. Remote branch deletion succeeded independently. No claim is made that the PR was closed. The final new commit identifier is supplied with the delivery message; this report is included in that commit.
+The API remains inaccessible, but fetched Git history establishes that PR #11 was merged before the reset. Remote branch deletion succeeded independently. The final new commit identifier is supplied with the delivery message; this report is included in that commit.
 
 ## JavaScript-only implementation
 
@@ -116,7 +143,7 @@ Actual evidence lives under `docs/screenshots/`: live and approved views at all 
 
 ## Known limitations and stopping point
 
-- GitHub API policy prevents confirming/closing associated PR #11; the old branch itself is deleted locally and remotely.
+- GitHub API access remains forbidden; PR #11 merge status is established from Git history. The old branch itself is deleted locally and remotely.
 - The three exact gallery pages remain network-blocked; no original font/vector/icon masters were supplied.
 - CSS glass approximates the material and cannot guarantee native refraction or universal propagation of OS Reduce Transparency, particularly in Safari. Physical iPhone/WebKit testing remains necessary.
 - No feature-specific API integration, working audio, authentication UI, multi-detent queue sheet or live catalog is included.

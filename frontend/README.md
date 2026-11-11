@@ -1,6 +1,6 @@
 # NOCTA — React JavaScript foundation
 
-A clean React.js + JavaScript + JSX rebuild from backend Milestone 8. This directory was created from scratch after removing the unmerged frontend branch; no previous frontend components, configuration or application architecture were copied.
+A clean React.js + JavaScript + JSX rebuild from backend Milestone 8. This directory was created from scratch after removing the previous frontend branch; no previous frontend components, configuration or application architecture were copied.
 
 ## Start
 
@@ -58,3 +58,17 @@ No TypeScript compiler, types generator, TypeScript syntax or configuration is u
 - [Actual browser screenshots](docs/screenshots)
 
 Production static hosting needs SPA fallback handling, HTTPS and an appropriate exact API CORS origin or same-origin reverse proxy. This task does not change the completed backend or its deployment.
+
+## Continuous integration
+
+The Ubuntu 24.04 GitHub-hosted runner already supplies Google Chrome and its system
+libraries. CI selects that executable through `CHROMIUM_EXECUTABLE_PATH` and runs the
+full Playwright suite. It does not invoke `playwright install --with-deps`, which
+previously stalled on Ubuntu mirror DNS failures. A missing browser fails the job;
+browser tests are never skipped. Local machines without a browser can still use the
+installation command documented above.
+
+The feature branch includes a merge of `main` to reconcile PR #12. `main` had already
+received the discarded TypeScript frontend through PR #11. The merge retains the
+JavaScript rebuild and removes the superseded TypeScript tree and workflow; no
+backend file or backend milestone branch is changed.
