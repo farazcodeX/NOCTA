@@ -1,7 +1,9 @@
-from django.db.models import Q
+from django.contrib.auth import get_user_model
+from django.db.models import Prefetch, Q
 from rest_framework.exceptions import PermissionDenied
 
 from .models import Playlist, Track
+from apps.moderation.policy import visible, restricted_accounts
 
 
 def tracks_for(user):
@@ -15,9 +17,13 @@ def tracks_for(user):
     if user.is_authenticated:
         public |= Q(owner=user)
     return (
-        Track.objects.filter(public, deleted=False)
+        visible(Track.objects.filter(public, deleted=False), "track")
         .select_related("owner", "audio")
-        .prefetch_related("artists")
+        .prefetch_related(
+            Prefetch(
+                "artists", queryset=get_user_model().objects.exclude(pk__in=restricted_accounts())
+            )
+        )
     )
 
 
@@ -25,7 +31,11 @@ def playlists_for(user):
     public = Q(visibility="public", taken_down=False, owner__is_active=True)
     if user.is_authenticated:
         public |= Q(owner=user) | Q(collaborators=user, taken_down=False, owner__is_active=True)
-    return Playlist.objects.filter(public, deleted=False).distinct().select_related("owner")
+    return (
+        visible(Playlist.objects.filter(public, deleted=False), "playlist")
+        .distinct()
+        .select_related("owner")
+    )
 
 
 def require_owner(user, obj):

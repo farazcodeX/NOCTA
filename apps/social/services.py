@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.catalog.models import Track
 from apps.catalog.services import lock_actor
+from apps.moderation.policy import require_capability, require_content
 from apps.discovery.queries import public_tracks, public_playlists
 from .models import Follow, Like, Repost, Comment, Activity, Notification
 
@@ -52,6 +53,8 @@ def follow(actor, username, remove=False):
     target = locked[target.pk]
     if not actor.is_active:
         raise PermissionDenied("Account inactive")
+    require_capability(actor, "interaction")
+    require_capability(target, "suspend")
     if not target.is_active or target.private:
         get_object_or_404(User.objects.none())
     if target.pk == actor.pk:
@@ -66,6 +69,13 @@ def track_action(actor, pk, kind, remove=False):
     actor = lock_actor(actor)
     model = Like if kind == "like" else Repost
     if remove:
+        from apps.moderation.models import Case
+
+        if (
+            kind == "repost"
+            and Case.objects.filter(repost__user=actor, repost__track_id=pk).exists()
+        ):
+            raise PermissionDenied("Repost retained for review")
         model.objects.filter(user=actor, track_id=pk).delete()
         Activity.objects.filter(actor=actor, track_id=pk, kind=kind).delete()
         return
@@ -85,6 +95,8 @@ def create_comment(actor, pk, data, key=None):
     actor = lock_actor(actor)
     Track.objects.select_for_update(no_key=True).filter(pk=pk).first()
     track = get_object_or_404(public_tracks(), pk=pk)
+    require_capability(actor, "comment")
+    require_content(track, "comments")
     if key:
         previous = Comment.objects.filter(user=actor, idempotency_key=key).first()
         if previous:
@@ -128,12 +140,18 @@ def edit_comment(actor, pk, data=None):
     obj = get_object_or_404(Comment, pk=pk)
     if obj.user_id != actor.pk:
         raise PermissionDenied("Only the comment author may change it")
+    from apps.moderation.models import Case
+
+    if Case.objects.filter(comment=obj).exists():
+        raise PermissionDenied("Comment retained for review")
     if data is None:
         obj.delete()
         return
     Track.objects.select_for_update(no_key=True).filter(pk=obj.track_id).first()
     track = get_object_or_404(public_tracks(), pk=obj.track_id)
     obj = Comment.objects.select_for_update().get(pk=pk)
+    require_capability(actor, "comment")
+    require_content(track, "comments")
     validate_offset(track, data.get("offset_ms", obj.offset_ms))
     for name, value in data.items():
         setattr(obj, name, value)

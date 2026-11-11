@@ -115,3 +115,8 @@ M5 implements native PostgreSQL indexed search, taxonomy discovery, first-public
 ## Milestone 6 implementation update
 
 M6 social interactions, comment editing/millisecond offsets, publication activity, optional feed keysets and transactional in-app notifications are implemented on existing models. Private-follow approvals and comment replies remain absent because existing profile privacy/flat comments do not require them. Legacy activity/API behavior is retained where compatible, including track-only public user activity. No M7 moderation/copyright feature, messaging, real-time transport, frontend or social-based playback ranking is started.
+
+
+## Milestone 7
+
+Milestone 7 moderation/security implementation is recorded in MILESTONE_7_REPORT.md. Milestone 8 remains unstarted and requires explicit approval.

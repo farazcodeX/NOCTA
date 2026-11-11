@@ -1,3 +1,18 @@
+from apps.moderation.api import CaseHistory
+from apps.moderation.api import CaseLink
+from apps.moderation.api import ContentNotices
+from apps.moderation.api import ReviewAccess, StaffRoles
+from apps.moderation.api import (
+    CaseViewSet,
+    CopyrightViewSet,
+    CopyrightReviewViewSet,
+    AppealViewSet,
+    AppealReviewViewSet,
+    AuditViewSet,
+    StaffMFA,
+    Notices,
+)
+
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
@@ -61,3 +76,31 @@ urlpatterns += [
 ]
 
 urlpatterns += [path("api/v1/", include("apps.discovery.urls"))]
+
+
+security_router = DefaultRouter()
+for prefix, view, basename in [
+    ("copyright-complaints", CopyrightViewSet, "copyright"),
+    ("appeals", AppealViewSet, "appeal"),
+    ("staff/cases", CaseViewSet, "moderation-case"),
+    ("staff/copyright", CopyrightReviewViewSet, "copyright-review"),
+    ("staff/appeals", AppealReviewViewSet, "appeal-review"),
+    ("staff/audit", AuditViewSet, "moderation-audit"),
+]:
+    security_router.register(prefix, view, basename=basename)
+urlpatterns += [
+    path("api/v1/", include(security_router.urls)),
+    path("api/v1/staff/mfa/", StaffMFA.as_view()),
+    path("api/v1/me/restrictions/", Notices.as_view()),
+]
+
+urlpatterns += [
+    path("api/v1/review-access/", ReviewAccess.as_view()),
+    path("api/v1/staff/roles/", StaffRoles.as_view()),
+]
+
+urlpatterns += [path("api/v1/me/content-restrictions/", ContentNotices.as_view())]
+
+urlpatterns += [path("api/v1/staff/cases/<uuid:pk>/link-report/", CaseLink.as_view())]
+
+urlpatterns += [path("api/v1/staff/cases/<uuid:pk>/history/", CaseHistory.as_view())]

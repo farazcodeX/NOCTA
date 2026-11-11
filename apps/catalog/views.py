@@ -191,7 +191,11 @@ class ProfileTracks(MyTracks):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return tracks_for(self.request.user).none()
-        users = get_user_model().objects.filter(is_active=True)
+        from apps.moderation.policy import restricted_accounts
+
+        users = (
+            get_user_model().objects.filter(is_active=True).exclude(pk__in=restricted_accounts())
+        )
         if (
             not self.request.user.is_authenticated
             or self.request.user.username != self.kwargs["username"]

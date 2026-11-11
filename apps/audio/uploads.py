@@ -29,6 +29,10 @@ def locked_owner(user, track_id):
     )
     if track.owner_id != owner.pk or not owner.is_active or not owner.verified or track.taken_down:
         raise PermissionDenied("Upload is not permitted")
+    from apps.moderation.policy import require_capability, require_content
+
+    require_capability(owner, "upload")
+    require_content(track, "hide")
     return owner, track
 
 

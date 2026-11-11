@@ -66,14 +66,21 @@ class Me(AccountResponseMixin, generics.RetrieveUpdateAPIView):
         return self.request.user
 
 
-class Users(generics.ListAPIView):
+class PublicUsers:
+    def get_queryset(self):
+        from apps.discovery.queries import public_profiles
+
+        return public_profiles().order_by("username")
+
+
+class Users(PublicUsers, generics.ListAPIView):
     serializer_class = ProfileSerializer
     queryset = User.objects.filter(is_active=True, private=False).order_by("username")
     search_fields = ["username", "first_name", "biography"]
     ordering_fields = ["username", "date_joined"]
 
 
-class UserDetail(generics.RetrieveAPIView):
+class UserDetail(PublicUsers, generics.RetrieveAPIView):
     serializer_class = ProfileSerializer
     lookup_field = "username"
     queryset = User.objects.filter(is_active=True, private=False)

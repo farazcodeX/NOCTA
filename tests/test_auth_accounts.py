@@ -592,6 +592,15 @@ def test_admin_hides_raw_tokens_and_revokes_on_status_change(user):
     )
     client = APIClient()
     client.force_login(superuser)
+    # Preserve the admin regression under the now-required OTP-verified session.
+    from django_otp.plugins.otp_totp.models import TOTPDevice
+    from django_otp.oath import totp
+
+    device = TOTPDevice.objects.create(user=superuser, confirmed=True)
+    assert device.verify_token(str(totp(device.bin_key)))
+    session = client.session
+    session["otp_device_id"] = device.persistent_id
+    session.save()
     response = client.get(f"/admin/token_blacklist/outstandingtoken/{token.pk}/change/")
     assert response.status_code == 200
     assert b"legacy-private-token" not in response.content

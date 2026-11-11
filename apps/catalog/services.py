@@ -13,6 +13,12 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from .models import Playlist, PlaylistItem, Track
+from apps.moderation.policy import (
+    require_capability,
+    require_content,
+    require_no_hold,
+    restricted_accounts,
+)
 from .policy import playlists_for, require_editor, require_owner, tracks_for
 
 
@@ -25,6 +31,7 @@ def lock_actor(user):
     actor = get_object_or_404(get_user_model().objects.select_for_update(no_key=True), pk=user.pk)
     if not actor.is_active:
         raise PermissionDenied("Account is inactive")
+    require_capability(actor, "interaction")
     return actor
 
 
@@ -34,6 +41,7 @@ def check_artists(user, artists):
         eligible = (
             get_user_model()
             .objects.filter(pk__in=ids, is_active=True)
+            .exclude(pk__in=restricted_accounts())
             .filter(
                 # Credit is attribution, never a permission or ownership grant.
                 models.Q(private=False) | models.Q(pk=user.pk)
@@ -45,6 +53,8 @@ def check_artists(user, artists):
 
 def check_publication(user, data, instance=None):
     status = data.get("status", instance.status if instance else "draft")
+    if status == "published":
+        require_capability(user, "publish")
     if status != "published":
         return
     if not user.verified:
@@ -66,6 +76,7 @@ def check_publication(user, data, instance=None):
 @transaction.atomic
 def create_track(user, serializer):
     actor = lock_actor(user)
+    require_capability(actor, "upload")
     # Preserve the established verified-creator rule from M0/M2.
     if not actor.verified:
         raise PermissionDenied("Verify your email before uploading or publishing")
@@ -79,6 +90,7 @@ def update_track(user, pk, serializer):
     actor = lock_actor(user)
     track = get_object_or_404(Track.objects.select_for_update(no_key=True), pk=pk, deleted=False)
     require_owner(actor, track)
+    require_content(track, "hide")
     if track.taken_down:
         raise PermissionDenied("Track is under moderation")
     was_public = track.status == "published" and track.visibility == "public"
@@ -96,6 +108,8 @@ def update_track(user, pk, serializer):
 @transaction.atomic
 def create_playlist(user, serializer):
     actor = lock_actor(user)
+    if serializer.validated_data.get("visibility") == "public":
+        require_capability(actor, "publish")
     created = serializer.save(
         owner=actor,
         published_at=timezone.now()
@@ -114,9 +128,12 @@ def update_playlist(user, pk, serializer):
         Playlist.objects.select_for_update(no_key=True), pk=pk, deleted=False
     )
     require_owner(actor, playlist)
+    require_content(playlist, "hide")
     if playlist.taken_down:
         raise PermissionDenied("Playlist is under moderation")
     was_public = playlist.visibility == "public"
+    if not was_public and serializer.validated_data.get("visibility") == "public":
+        require_capability(actor, "publish")
     serializer.instance = playlist
     if (
         playlist.published_at is None
@@ -173,6 +190,7 @@ def edit_items(user, pk, data, operation):
     )
     get_object_or_404(playlists_for(actor), pk=pk)
     require_editor(actor, playlist)
+    require_content(playlist, "hide")
     if playlist.deleted or playlist.taken_down or not playlist.owner.is_active:
         raise PermissionDenied("Playlist is unavailable for editing")
     if playlist.revision != data["revision"]:
@@ -220,6 +238,7 @@ def change_collaborator(user, pk, target_id, *, remove=False):
         Playlist.objects.select_for_update(no_key=True), pk=pk, deleted=False
     )
     require_owner(actor, playlist)
+    require_content(playlist, "hide")
     if playlist.taken_down:
         raise PermissionDenied("Playlist is under moderation")
     target = get_user_model().objects.filter(pk=target_id).first()
@@ -259,6 +278,7 @@ def delete_track(user, pk):
     actor = lock_actor(user)
     track = get_object_or_404(Track.objects.select_for_update(no_key=True), pk=pk, deleted=False)
     require_owner(actor, track)
+    require_content(track, "hide")
     affected = list(PlaylistItem.objects.filter(track=track).values_list("playlist_id", flat=True))
     for playlist in (
         Playlist.objects.select_for_update(no_key=True).filter(pk__in=affected).order_by("pk")
@@ -267,6 +287,7 @@ def delete_track(user, pk):
     track.deleted = True
     track.save(update_fields=["deleted", "updated_at"])
     # Retain existing cleanup/retention behavior; no audio pipeline changes.
+    require_no_hold(track)
     if hasattr(track, "audio"):
         track.audio.delete()
 
@@ -278,6 +299,7 @@ def delete_playlist(user, pk):
         Playlist.objects.select_for_update(no_key=True), pk=pk, deleted=False
     )
     require_owner(actor, playlist)
+    require_content(playlist, "hide")
     playlist.deleted = True
     playlist.revision += 1
     playlist.save(update_fields=["deleted", "revision", "updated_at"])

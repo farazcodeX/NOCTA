@@ -285,6 +285,76 @@ http {
                 == 200
             )
             assert call(path + "stream/", headers={"Range": "bytes=0-99"})[0] == 206
+            # M7: every fresh HTTP request must recheck live enforcement, including an issued ticket.
+            from apps.moderation.models import Case
+            from apps.moderation import services as moderation
+            from django.contrib.auth.models import Permission
+
+            reviewer = User.objects.create_user(
+                username="review" + uuid.uuid4().hex[:10],
+                email=uuid.uuid4().hex + "@example.com",
+                is_staff=True,
+            )
+            reviewer.user_permissions.set(
+                Permission.objects.filter(content_type__app_label="moderation")
+            )
+            case = Case.objects.create(track_id=t["id"], category="abuse")
+            live_ticket = call(path + "playback-ticket/", {}, second["access"])[1][
+                "url"
+            ].removeprefix("/api/v1/")
+            restriction = moderation.enforce(
+                reviewer,
+                case.pk,
+                {
+                    "revision": 0,
+                    "scope": "content",
+                    "kind": "quarantine",
+                    "reason": "Synthetic delivery verification",
+                    "confirm": True,
+                },
+            )
+            for restricted_path in [path, path + "stream/", path + "waveform/", live_ticket]:
+                assert call(restricted_path, access=second["access"])[0] == 404
+            assert call(path + "stream/", headers={"Range": "bytes=0-99"})[0] == 404
+            assert call(path + "playback-ticket/", {}, second["access"])[0] == 404
+            moderation.restore(
+                reviewer,
+                case.pk,
+                {
+                    "revision": 1,
+                    "scope": "content",
+                    "action": restriction.pk,
+                    "confirm": True,
+                    "reason": "Synthetic restoration",
+                },
+            )
+            assert call(path + "stream/", headers={"Range": "bytes=0-99"})[0] == 206
+            suspended_case = Case.objects.create(account=user, category="abuse")
+            suspension = moderation.enforce(
+                reviewer,
+                suspended_case.pk,
+                {
+                    "revision": 0,
+                    "scope": "account",
+                    "kind": "suspend",
+                    "reason": "Synthetic account verification",
+                    "confirm": True,
+                },
+            )
+            assert call(path + "stream/", access=second["access"])[0] in {401, 403}
+            assert call(path + "stream/")[0] == 404
+            moderation.restore(
+                reviewer,
+                suspended_case.pk,
+                {
+                    "revision": 1,
+                    "scope": "account",
+                    "action": suspension.pk,
+                    "confirm": True,
+                    "reason": "Synthetic reinstatement",
+                },
+            )
+            second = call("auth/login/", {"username": name, "password": password})[1]
             # Direct internal URI is rejected by Nginx, not a Django mock.
             try:
                 urllib.request.urlopen(
@@ -293,7 +363,8 @@ http {
                 raise AssertionError("Internal media route exposed")
             except urllib.error.HTTPError as e:
                 assert e.code == 404
-            assert call(path, access=second["access"], method="DELETE")[0] == 204
+            # Evidence-hold deletion is intentionally forbidden after the synthetic moderation review.
+            assert call(path, access=second["access"], method="DELETE")[0] == 403
             assert call("auth/deactivate/", {"password": password}, second["access"])[0] == 204
             print(
                 "PASS real Nginx: upload -> separate isolated worker -> ready draft -> full GET/HEAD -> exact 206 slices/suffix/seeks -> 416 -> If-Range -> private no-store -> ticket session revocation/expiry -> public publish -> direct internal denial."

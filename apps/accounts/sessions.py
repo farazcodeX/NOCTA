@@ -53,7 +53,13 @@ def session_id(token):
         raise AuthenticationFailed("Invalid session") from None
 
 
-def valid_session(token, user, *, lock=False):
+def valid_session(token, user, *, lock=False, allow_restricted=False):
+    from apps.moderation.policy import require_capability
+
+    if token.get("moderation_only") and not allow_restricted:
+        raise AuthenticationFailed("Restricted session")
+    if not allow_restricted:
+        require_capability(user, "suspend")
     if not user.is_active or token.get("version") != user.token_version:
         raise AuthenticationFailed("Session revoked")
     sessions = AuthSession.objects.select_for_update() if lock else AuthSession.objects
@@ -70,12 +76,18 @@ def valid_session(token, user, *, lock=False):
 
 
 @transaction.atomic
-def issue_session(user):
+def issue_session(user, *, restricted=False):
     locked = get_user_model().objects.select_for_update().get(pk=user.pk)
     # A password/status change after authentication must not issue a fresh session.
     if not locked.is_active or locked.password != user.password:
         raise AuthenticationFailed("No active account found with the given credentials")
+    from apps.moderation.policy import require_capability
+
+    if not restricted:
+        require_capability(locked, "suspend")
     token = SessionRefreshToken.for_user(locked)
+    if restricted:
+        token["moderation_only"] = True
     token["version"] = locked.token_version
     session = AuthSession.objects.create(
         user=locked,

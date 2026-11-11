@@ -14,7 +14,9 @@ if not SECRET_KEY.strip():
 DEBUG = False
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "apps.moderation.admin_config.ModerationAdminConfig",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -41,6 +43,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -263,3 +266,53 @@ for scope, default in {
     if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
         raise ImproperlyConfigured("Invalid social throttle rate")
     REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate
+
+# M7 staff step-up and intake budgets. No secrets belong in policy settings.
+NOCTA_STAFF_MFA_SECONDS = env_int("NOCTA_STAFF_MFA_SECONDS", 300, minimum=30, maximum=600)
+NOCTA_APPEAL_DAYS = env_int("NOCTA_APPEAL_DAYS", 30, minimum=1, maximum=365)
+NOCTA_COPYRIGHT_DECLARATIONS = env_list("NOCTA_COPYRIGHT_DECLARATIONS", "authority,good_faith")
+for scope, default in {"moderation": "30/hour", "staff_mfa": "5/minute"}.items():
+    rate = os.getenv("NOCTA_RATE_" + scope.upper(), default)
+    if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
+        raise ImproperlyConfigured("Invalid moderation throttle rate")
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate
+SPECTACULAR_SETTINGS["ENUM_NAME_OVERRIDES"].update(
+    {
+        "ModerationCaseStateEnum": ["open", "investigating", "escalated", "resolved", "dismissed"],
+        "ModerationCaseTransitionEnum": ["investigating", "escalated", "resolved", "dismissed"],
+        "CopyrightStateEnum": [
+            "submitted",
+            "review",
+            "information",
+            "accepted",
+            "rejected",
+            "restricted",
+            "resolved",
+        ],
+        "CopyrightDecisionEnum": ["review", "information", "accepted", "rejected", "resolved"],
+        "AppealStateEnum": ["pending", "upheld", "reversed", "referred", "modified"],
+        "AppealDecisionEnum": ["upheld", "reversed", "modified", "referred"],
+    }
+)
+
+SPECTACULAR_SETTINGS["ENUM_NAME_OVERRIDES"]["ReportStatusEnum"] = [
+    "open",
+    "investigating",
+    "resolved",
+    "dismissed",
+    "withdrawn",
+]
+
+NOCTA_COPYRIGHT_REQUIRED_FIELDS = env_list(
+    "NOCTA_COPYRIGHT_REQUIRED_FIELDS",
+    "contact_email,claimant_name,rights_holder,work,description,signature",
+)
+if not set(NOCTA_COPYRIGHT_REQUIRED_FIELDS) <= {
+    "contact_email",
+    "claimant_name",
+    "rights_holder",
+    "work",
+    "description",
+    "signature",
+}:
+    raise ImproperlyConfigured("Invalid copyright intake field policy")

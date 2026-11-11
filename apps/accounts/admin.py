@@ -15,11 +15,28 @@ class NoctaUserAdmin(UserAdmin):
     readonly_fields = ("used_bytes",)
     list_display = UserAdmin.list_display + ("verified", "is_active")
 
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser and super().has_change_permission(request, obj)
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
     def save_model(self, request, obj, form, change):
         previous = User.objects.get(pk=obj.pk) if change else None
         if previous and previous.email != obj.email:
             obj.verified = False
         super().save_model(request, obj, form, change)
+        from apps.moderation.services import audit
+
+        audit(
+            request.user,
+            "staff.account.changed",
+            obj,
+            request=request,
+            staff=obj.is_staff,
+            superuser=obj.is_superuser,
+            groups=list(obj.groups.values_list("name", flat=True)),
+        )
         if previous and (
             (previous.is_active and not obj.is_active)
             or previous.email != obj.email
@@ -27,6 +44,21 @@ class NoctaUserAdmin(UserAdmin):
         ):
             revoke_all_sessions(obj)
             AccountChallenge.objects.filter(user=obj, consumed=False).update(consumed=True)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        if set(form.changed_data) & {"groups", "user_permissions", "is_staff", "is_superuser"}:
+            revoke_all_sessions(form.instance)
+        from apps.moderation.services import audit
+
+        audit(
+            request.user,
+            "staff.roles.admin",
+            form.instance,
+            request=request,
+            groups=list(form.instance.groups.values_list("name", flat=True)),
+            permissions=list(form.instance.user_permissions.values_list("codename", flat=True)),
+        )
 
 
 @admin.register(AuthSession)

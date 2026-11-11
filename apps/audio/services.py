@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError, PermissionDenied
 
 from apps.catalog.models import Track
 from .decoder import InvalidMedia, inspect, peaks, run
@@ -86,6 +86,10 @@ def lock_work(job):
 @transaction.atomic
 def reserve_work(job, metadata):
     owner, track, current = lock_work(job)
+    from apps.moderation.policy import require_capability, require_content
+
+    require_capability(owner, "upload")
+    require_content(track, "hide")
     if not current or track.deleted or track.taken_down or not owner.is_active:
         raise InvalidMedia("Upload is no longer eligible")
     version = MediaVersion.objects.select_for_update().get(pk=job.version_id)
@@ -104,6 +108,10 @@ def reserve_work(job, metadata):
 @transaction.atomic
 def activate(job, metadata, key, waveform, playback_bytes, checksum, profile, rendition):
     owner, track, current = lock_work(job)
+    from apps.moderation.policy import require_capability, require_content
+
+    require_capability(owner, "upload")
+    require_content(track, "hide")
     if not current or track.deleted or track.taken_down or not owner.is_active:
         return False
     version = MediaVersion.objects.select_for_update().get(pk=job.version_id)
@@ -301,6 +309,9 @@ def process_one():
                 verified,
             ):
                 store.delete(key)
+    except PermissionDenied:
+        store.delete(key)
+        fail(job)
     except InvalidMedia:
         store.delete(key)
         fail(job, permanent=True)
