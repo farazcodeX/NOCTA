@@ -13,6 +13,14 @@ class InvalidMedia(ValueError):
 
 
 def run(binary, arguments, source, workspace, *, timeout):
+    # Codec output threads alone do not constrain FFmpeg's filter pools. Automatic
+    # pools scale with visible CPUs, even under Docker CPU quotas, and their stacks
+    # can exhaust the decoder address-space bound before processing any audio.
+    if binary in {"ffmpeg", "ffprobe"}:
+        arguments = ["-threads", "1", *arguments]  # input/probe codec context
+    if binary == "ffmpeg":
+        arguments = ["-filter_threads", "1", "-filter_complex_threads", "1", *arguments]
+
     command = [
         "bwrap",
         "--unshare-all",

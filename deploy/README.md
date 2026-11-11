@@ -27,3 +27,20 @@ no unconfined profile, privileged container or host sysctl change is used.
 Deployments with AppArmor must install/select an equivalent audited worker
 profile and run the decoder smoke check. Compose does not automatically load
 host policies or enable a profile on hosts without AppArmor.
+
+## FFmpeg thread budgets
+
+The decoder bounds input/probe codec threads and simple/complex filter pools to one.
+Worker output codec threads remain explicitly one; the standalone runtime preflight
+now applies the same output budget for both MP3 and PCM generation. Docker CPU quota
+alone does not constrain the CPU count visible to FFmpeg's automatic thread pools.
+This prevents unnecessary thread-stack allocation competing with the unchanged
+512MiB decoder address-space limit (`pthread_create: Resource temporarily unavailable`).
+No namespace, AppArmor, seccomp, capability or process-resource protection is relaxed.
+
+The wide-CPU synthetic regression exercises real filtering with a simulated64-core
+CPU count inside the existing sandbox. Local probes of the previous code did not
+reproduce the supplied runner-specific allocation failure; local passing tests do
+not establish a successful remote Actions run. The older Bubblewrap mount-denial
+log concerns host AppArmor policy; the current workflow still explicitly loads and
+selects nocta-media-ci. Keep that profile and the fail-closed decoder preflight.
