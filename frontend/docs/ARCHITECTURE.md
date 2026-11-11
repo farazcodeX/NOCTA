@@ -1,0 +1,43 @@
+# Clean JavaScript application structure
+
+This implementation was written from a clean backend checkout. It is not a TypeScript conversion or a copy of the discarded application's components/configuration.
+
+- `src/application`: React root, provider composition and QueryClient policy.
+- `src/routes`: registered routes, error/not-found boundaries and tests.
+- `src/layouts`: desktop rail, shell frame, mobile tabs and persistent player position.
+- `src/components`: actions, SVG symbols, fields, media rows/cards, status/empty/error/loading/toast states, segmented tabs, action menu and one presentation foundation for modal/drawer/sheet.
+- `src/design-system` and `src/styles`: semantic CSS variables, material/accessibility rules and responsive composition.
+- `src/services`: plain-fetch transport, origin validation, normalized failures and JSON operation metadata.
+- `src/authentication`: atomic memory-only credential pair and a protected-outlet boundary.
+- `src/features`: live empty Home plus lazy, development-only visual review/style-guide modules.
+- `src/hooks`: measured mobile tab height; `src/utils`: trusted cursor pagination handling.
+- `src/assets`: newly redrawn geometric reference artwork, imported only by review modules.
+- `tests`: DOM setup and real-browser verification; `scripts`: source-language audit and JSON contract synchronization.
+
+## Routing
+
+Production enables `/` and a real fallback. Future navigation entries are unavailable spans, with accessible descriptions and explicit future-state copy, rather than links to empty feature pages. Development adds `/design-review` and `/style-guide`. Their imports are behind Vite's development flag and disappear from production code, including sample music titles and reference artwork. No fake auth, account, upload, search, discovery, playlist or track feature pages are registered.
+
+The protected outlet is prepared and tested in an isolated router; no nonexistent login endpoint/page is invented. Presence of an access token is only a UI condition; the backend remains authoritative for every request.
+
+## Actual backend contract
+
+The Milestone 8 integration guide, API reference and canonical OpenAPI were read. The source schema defines 126 operations over 96 paths. `scripts/api-contract.mjs` extracts operation identifiers, methods, path templates, parameters and security metadata into plain JSON, including a SHA-256 fingerprint of the canonical schema. `contract:check` detects drift. This is a runtime operation catalog, not generated TypeScript definitions or a new endpoint specification.
+
+`makeApi` accepts an operation identifier from that catalog, encoded path parameters, allowlisted query keys, a JSON/FormData payload, AbortSignal and optional Idempotency-Key. Requests stay on the trusted API origin under `/api/v1/`, omit cookies and use an access bearer token from memory. Placeholder path parameters are required and encoded; unknown operations/query keys are refused. Multipart content boundaries are left to the browser. Empty 204 responses are preserved. The JSON client does not implement audio transport or media tickets.
+
+Errors retain HTTP status, machine code, safe message, field details, X-Request-ID and numeric/HTTP-date Retry-After. Proxy HTML is never used as trusted UI content. Network/abort failures remain native exceptions. Pagination preserves opaque server cursors and checks the trusted API origin and prefix. Operation names/methods are checked at runtime; there is no static typing or full client-side schema validator. The backend validates domain input and authorizes access.
+
+Query defaults use a 20-second stale window, 5-minute inactive cache, no focus refetch and at most one retry for transient 500/502/503/504 replies without a server Retry-After. Auth/permission/conflict/rate-limit failures and mutations are not automatically retried. Session changes cancel and clear cached work. The shell makes no API requests in this milestone.
+
+## Authentication and media boundaries
+
+Access/refresh tokens are replaced together in memory and never written to localStorage, sessionStorage, cookies or URLs. Reload loses them. No login, rotation, refresh races, revocation UI or persistent session flow is implemented. Later auth work must serialize the backend's single-use refresh rotation and respect absolute session expiry.
+
+The player is a presentational placement foundation. There is no Audio element, advancing time, working queue, waveform simulation or stream completion credit. Future media work must use the actual short-lived ticket response, trusted URL resolution, native GET/HEAD/Range 200/206/416/If-Range behavior, private no-store handling and live session/content authorization. It must not synthesize public storage paths.
+
+## Stack and deployment
+
+Runtime dependencies are React, React DOM, React Router DOM and TanStack Query. No UI framework, icon package, external state library, typed client, TypeScript compiler or generator is used. ESLint 9 is pinned to the compatible peer range of the React JSX lint plugin; dependencies install without peer overrides. Vite handles JSX with the React plugin. `package-lock.json` and npm 11.9 provide reproducible installs. Ordinary library declaration metadata can exist in dependencies; it is not source or a TypeScript build step.
+
+Static production hosting requires HTTPS, SPA fallback and an exact allowed API origin or same-origin reverse proxy. CSP and deployed CORS verification belong to deployment integration. Vite dev/preview are local tools. Existing Django code, migrations, schema, backend documentation and deployment files are untouched. A new standalone frontend workflow runs this application's validation and browser checks.
