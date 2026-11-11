@@ -70,7 +70,6 @@ class StaffMFA(PrivateResponse, generics.GenericAPIView):
             fields={
                 "detail": serializers.CharField(),
                 "device": serializers.CharField(required=False),
-                "configuration_url": serializers.CharField(required=False),
             },
         )
     )
@@ -94,20 +93,8 @@ class StaffMFA(PrivateResponse, generics.GenericAPIView):
         key = mfa_key(request)
         get_user_model().objects.select_for_update().get(pk=request.user.pk)
         if not data.get("token"):
-            if TOTPDevice.objects.filter(user=request.user, confirmed=True).exists():
-                raise PermissionDenied(
-                    "Use an existing device; recovery requires a separate administrator"
-                )
-            device, _ = TOTPDevice.objects.get_or_create(
-                user=request.user, name="staff", confirmed=False
-            )
-            services.audit(request.user, "mfa.enrollment", device, request=request)
-            return Response(
-                {
-                    "detail": "Verify a token to confirm enrollment",
-                    "device": device.persistent_id,
-                    "configuration_url": device.config_url,
-                }
+            raise PermissionDenied(
+                "Offline staff enrollment is required; this API only verifies existing devices"
             )
         import re
 

@@ -19,7 +19,7 @@ class SafeJSONFormatter(logging.Formatter):
             "logger": record.name,
             "event": "http_request" if record.name == "nocta.request" else "application_log",
         }
-        for field in ("request_id", "method", "status_code", "duration_ms"):
+        for field in ("request_id", "method", "status_code", "duration_ms", "operation"):
             if hasattr(record, field):
                 payload[field] = getattr(record, field)
         if record.exc_info and record.exc_info[0]:
@@ -43,6 +43,9 @@ class RequestLoggingMiddleware:
             "http_request",
             extra={
                 "request_id": request.request_id,
+                "operation": getattr(
+                    getattr(request, "resolver_match", None), "view_name", "unmatched"
+                ),
                 "method": request.method,
                 "status_code": status,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2),

@@ -3,6 +3,8 @@
 Uses disposable private files/accounts; does not reset the database or print tokens.
 """
 
+import argparse
+import ssl
 import hashlib
 import json
 import os
@@ -24,7 +26,15 @@ def verify():
     from nocta.config import load_local_env
 
     load_local_env(ROOT / ".env")
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "nocta.settings.development")
+    tls = os.environ.get("NOCTA_VERIFY_TLS") == "1"
+    if tls:
+        os.environ.update(
+            DJANGO_SETTINGS_MODULE="nocta.settings.production",
+            NOCTA_TRUST_PROXY="true",
+            NOCTA_NUM_PROXIES="1",
+        )
+    else:
+        os.environ.setdefault("DJANGO_SETTINGS_MODULE", "nocta.settings.development")
     (ROOT / "var").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="media-http-", dir=ROOT / "var") as directory:
         root = Path(directory)
@@ -69,6 +79,59 @@ http {
  }
 }
 """)
+        extra_mounts = []
+        context = None
+        if tls:
+            tls_dir = root / "tls"
+            tls_dir.mkdir(mode=0o700)
+            cert = tls_dir / "fullchain.pem"
+            key = tls_dir / "privkey.pem"
+            subprocess.run(
+                [
+                    "openssl",
+                    "req",
+                    "-x509",
+                    "-newkey",
+                    "rsa:2048",
+                    "-nodes",
+                    "-days",
+                    "1",
+                    "-subj",
+                    "/CN=localhost",
+                    "-addext",
+                    "subjectAltName=IP:127.0.0.1,DNS:localhost",
+                    "-keyout",
+                    str(key),
+                    "-out",
+                    str(cert),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            os.chmod(key, 0o600)
+            config.write_text((ROOT / "deploy/nginx.production.conf").read_text())
+            upstream = root / "upstream.conf"
+            upstream.write_text("upstream nocta_api { server unix:/verify/upstream.sock; }\n")
+            extra_mounts = [
+                "--mount",
+                f"type=bind,src={host_path(tls_dir)},dst=/run/tls,readonly",
+                "--mount",
+                f"type=bind,src={host_path(upstream)},dst=/etc/nginx/upstream.conf,readonly",
+            ]
+            context = ssl.create_default_context(cafile=str(cert))
+        opener = (
+            urllib.request.build_opener(urllib.request.HTTPSHandler(context=context))
+            if tls
+            else urllib.request.build_opener()
+        )
+        secrets_in_requests = []
+        shared_network = os.environ.get("NOCTA_TEST_NETWORK_CONTAINER")
+        network_args = (
+            ["--network", "container:" + shared_network]
+            if shared_network
+            else ["-p", "127.0.0.1::8443" if tls else "127.0.0.1::8080"]
+        )
         name_container = "nocta-media-http-" + uuid.uuid4().hex[:8]
         server = None
         created = False
@@ -76,7 +139,11 @@ http {
         try:
             server = subprocess.Popen(
                 [
-                    str(ROOT / ".venv/bin/gunicorn"),
+                    sys.executable,
+                    "-m",
+                    "gunicorn",
+                    "-c",
+                    "deploy/gunicorn.conf.py",
                     "nocta.wsgi:application",
                     "--bind",
                     "unix:" + str(root / "upstream.sock"),
@@ -102,14 +169,18 @@ http {
                     "--read-only",
                     "--tmpfs",
                     "/tmp:mode=1777",
-                    "-p",
-                    "127.0.0.1::8080",
+                    *network_args,
+                    "--cap-drop",
+                    "ALL",
+                    "--security-opt",
+                    "no-new-privileges:true",
+                    *extra_mounts,
                     "--mount",
-                    f"type=bind,src={media},dst=/srv/nocta/media,readonly",
+                    f"type=bind,src={host_path(media)},dst=/srv/nocta/media,readonly",
                     "--mount",
-                    f"type=bind,src={config},dst=/etc/nginx/nocta.conf,readonly",
+                    f"type=bind,src={host_path(config)},dst=/etc/nginx/nocta.conf,readonly",
                     "--mount",
-                    f"type=bind,src={root},dst=/verify,readonly",
+                    f"type=bind,src={host_path(root)},dst=/verify,readonly",
                     "--entrypoint",
                     "nginx",
                     "nginx:stable-alpine",
@@ -122,10 +193,15 @@ http {
                 capture_output=True,
             )
             created = True
-            mapping = subprocess.check_output(
-                ["docker", "port", name_container, "8080/tcp"], text=True
-            ).strip()
-            base = "http://" + mapping + "/api/v1/"
+            mapping = (
+                ("127.0.0.1:8443" if tls else "127.0.0.1:8080")
+                if shared_network
+                else subprocess.check_output(
+                    ["docker", "port", name_container, "8443/tcp" if tls else "8080/tcp"], text=True
+                ).strip()
+            )
+            scheme = "https://" if tls else "http://"
+            base = scheme + mapping + "/api/v1/"
             print("Integration ingress started", flush=True)
 
             def call(path, data=None, access=None, method=None, headers=None, raw=None):
@@ -141,8 +217,16 @@ http {
                     method=method,
                 )
                 try:
-                    with urllib.request.urlopen(req, timeout=20) as r:
+                    with opener.open(req, timeout=20) as r:
                         body = r.read()
+                        if body and "application/json" in r.headers.get("Content-Type", ""):
+                            parsed = json.loads(body)
+                            if isinstance(parsed, dict):
+                                secrets_in_requests.extend(
+                                    parsed[k] for k in ["access", "refresh"] if k in parsed
+                                )
+                                if "url" in parsed and "ticket=" in parsed["url"]:
+                                    secrets_in_requests.append(parsed["url"].split("ticket=", 1)[1])
                         return (
                             r.status,
                             json.loads(body)
@@ -357,15 +441,27 @@ http {
             second = call("auth/login/", {"username": name, "password": password})[1]
             # Direct internal URI is rejected by Nginx, not a Django mock.
             try:
-                urllib.request.urlopen(
-                    "http://" + mapping + "/_protected/" + asset.playback_key, timeout=5
-                )
+                opener.open(scheme + mapping + "/_protected/" + asset.playback_key, timeout=5)
                 raise AssertionError("Internal media route exposed")
             except urllib.error.HTTPError as e:
                 assert e.code == 404
             # Evidence-hold deletion is intentionally forbidden after the synthetic moderation review.
             assert call(path, access=second["access"], method="DELETE")[0] == 403
             assert call("auth/deactivate/", {"password": password}, second["access"])[0] == 204
+            log.flush()
+            emitted = (
+                subprocess.check_output(
+                    ["docker", "logs", name_container], stderr=subprocess.STDOUT
+                )
+                + (root / "process.log").read_bytes()
+            )
+            assert b"ticket=" not in emitted
+            assert all(value.encode() not in emitted for value in secrets_in_requests)
+            if tls:
+                print(
+                    "PASS production Nginx configuration: verified local TLS chain/hostname, safe logs, proxy headers, protected media and live enforcement",
+                    flush=True,
+                )
             print(
                 "PASS real Nginx: upload -> separate isolated worker -> ready draft -> full GET/HEAD -> exact 206 slices/suffix/seeks -> 416 -> If-Range -> private no-store -> ticket session revocation/expiry -> public publish -> direct internal denial."
             )
@@ -388,7 +484,20 @@ http {
             User.objects.filter(pk=user.pk).update(is_active=False)
 
 
+def host_path(path):
+    outer = os.environ.get("NOCTA_DOCKER_HOST_ROOT")
+    return Path(outer) / Path(path).relative_to(ROOT) if outer else Path(path)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tls", action="store_true")
+    parser.add_argument("--docker-host-root")
+    args = parser.parse_args()
+    if args.tls:
+        os.environ["NOCTA_VERIFY_TLS"] = "1"
+    if args.docker_host_root:
+        os.environ["NOCTA_DOCKER_HOST_ROOT"] = args.docker_host_root
     import psycopg
     from psycopg import sql
     from nocta.config import load_local_env

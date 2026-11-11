@@ -111,6 +111,8 @@ def submit_report(user, data, request=None):
 
 @transaction.atomic
 def withdraw(user, report, request=None):
+    if report.case_id:
+        Case.objects.select_for_update(no_key=True).get(pk=report.case_id)
     report = Report.objects.select_for_update().get(pk=report.pk, reporter=user)
     if report.status == "withdrawn":
         return report
@@ -151,7 +153,7 @@ def submit_copyright(user, data, request=None):
 
 def locked_case(actor, pk, revision, permission):
     authorize(actor, permission)
-    case = get_object_or_404(Case.objects.select_for_update(), pk=pk)
+    case = get_object_or_404(Case.objects.select_for_update(no_key=True), pk=pk)
     if case.revision != revision:
         raise Conflict("Case revision changed; reload and retry")
     return case

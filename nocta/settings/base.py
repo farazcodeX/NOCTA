@@ -316,3 +316,26 @@ if not set(NOCTA_COPYRIGHT_REQUIRED_FIELDS) <= {
     "signature",
 }:
     raise ImproperlyConfigured("Invalid copyright intake field policy")
+
+# Browser clients need retry idempotency and response metadata without cookie grants.
+from corsheaders.defaults import default_headers
+
+CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key")
+CORS_EXPOSE_HEADERS = ["Content-Range", "Accept-Ranges", "ETag", "X-Request-ID", "Retry-After"]
+
+# Private operations-command alert thresholds; no external alert destination implied.
+NOCTA_BACKUP_STATUS_FILE = os.getenv("NOCTA_BACKUP_STATUS_FILE", "")
+NOCTA_ALERT_FREE_BYTES = env_int("NOCTA_ALERT_FREE_BYTES", 1073741824, minimum=1)
+NOCTA_ALERT_FREE_PERCENT = env_int("NOCTA_ALERT_FREE_PERCENT", 20, minimum=1, maximum=99)
+NOCTA_ALERT_QUEUE_SECONDS = env_int("NOCTA_ALERT_QUEUE_SECONDS", 300, minimum=1)
+NOCTA_ALERT_WORKER_SECONDS = env_int("NOCTA_ALERT_WORKER_SECONDS", 1200, minimum=30)
+NOCTA_ALERT_FAILED_JOBS = env_int("NOCTA_ALERT_FAILED_JOBS", 5, minimum=1)
+NOCTA_ALERT_MODERATION_CASES = env_int("NOCTA_ALERT_MODERATION_CASES", 100, minimum=1)
+NOCTA_ALERT_BACKUP_SECONDS = env_int("NOCTA_ALERT_BACKUP_SECONDS", 90000, minimum=60)
+SPECTACULAR_SETTINGS["POSTPROCESSING_HOOKS"] = [
+    "drf_spectacular.hooks.postprocess_schema_enums",
+    "nocta.schema.document_errors",
+]
+
+for name in ("gunicorn.error", "gunicorn.access"):
+    LOGGING["loggers"][name] = {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False}

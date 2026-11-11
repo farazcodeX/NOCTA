@@ -286,3 +286,14 @@ M6 retains all existing routes and adds comment GET/PUT/PATCH plus notifications
 ## Milestone 7
 
 Milestone 7 adds reporting withdrawal; copyright intake/status; appeals/status; staff cases/transitions/enforce/restore/link-report; copyright/appeal review; audit reads; staff MFA/roles; review-access and owned account/content notices. See [moderation API](MODERATION_API.md) for request, permission, validation and response contracts.
+
+
+## Final Milestone 8 integration
+
+The final architecture, production/recovery/security status and external launch gates are
+recorded in FINAL_MILESTONE_8_REPORT.md and PRODUCTION_RELEASE_CHECKLIST.md.
+The generated FINAL_API_REFERENCE.md/openapi.json and REACT_INTEGRATION_GUIDE.md are the
+current contract; earlier milestone reports remain historical evidence. M8 adds restricted
+DB roles, encrypted recovery, offline MFA provisioning, private operations checks and
+ordered moderation/audit indexes without replacing prior application functionality.
+No React/frontend development is included.

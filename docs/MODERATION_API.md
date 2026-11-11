@@ -27,7 +27,7 @@ rate429. No anonymous copyright or public evidence endpoint is created.
 | GET staff/appeals/, staff/appeals/{id}/ | MFA + review_appeals | paging | Appeal status/action references |
 | POST staff/appeals/{id}/decide/ | independent MFA reviewer + review_appeals + enforcement (+copyright where needed) | revision, state, note, expires_at for modification | Appeal; appeal.reviewed |
 | GET staff/audit/, staff/audit/{id}/ | MFA + read_audit | paging | immutable event DTO, including internal notes |
-| POST staff/mfa/ | live staff JWT + password | password; enrollment or device/token verification | private configuration URL/device or detail; MFA audit |
+| POST staff/mfa/ | live staff JWT + password | password plus offline-provisioned device/token | verification detail only; no seed; MFA audit |
 | POST staff/roles/ | MFA superuser + manage_staff | staff account, roles, reason, confirm=true | detail; role audit and session revocation |
 | POST review-access/ | existing active account credentials | username/password | restricted access token; review.access |
 | GET me/restrictions/ | owner, normal/restricted session | paging | own account action IDs/kinds/timing |

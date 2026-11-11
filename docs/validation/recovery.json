@@ -1,0 +1,15 @@
+{
+  "backup_write_denials": true,
+  "corruption_rejected": true,
+  "encrypted_backup": true,
+  "restored_database_and_media": true,
+  "restored_sessions_revoked": true,
+  "runtime_privilege_denials": true,
+  "source_and_target": "isolated disposable PostgreSQL databases",
+  "worker_queue": {
+    "after": 0,
+    "before": 1,
+    "processing_seconds": 0.2747,
+    "synthetic_audio_seconds": 1
+  }
+}

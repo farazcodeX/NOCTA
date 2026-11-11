@@ -24,6 +24,8 @@ def main():
             ["manage.py", "check", "--database", "default"],
             ["-m", "pytest", "--ds=nocta.settings.test", "-q"],
             ["manage.py", "makemigrations", "--check", "--dry-run"],
+            ["scripts/export_openapi.py", "--check"],
+            ["scripts/export_api_reference.py", "--check"],
             [
                 "manage.py",
                 "spectacular",

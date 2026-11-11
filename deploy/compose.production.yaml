@@ -1,0 +1,121 @@
+# Single-host deployment. Supply private env files and immutable release images.
+name: nocta-production
+services:
+  db:
+    image: ${NOCTA_POSTGRES_IMAGE:-postgres:17-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac}
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [db_admin_password]
+    networks: [backend]
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 2.0
+    security_opt: [no-new-privileges:true]
+  release:
+    image: ${NOCTA_IMAGE:?Select an immutable built NOCTA image}
+    profiles: [release]
+    env_file: ${NOCTA_MIGRATION_ENV_FILE:?Provide the private migration env file}
+    environment:
+      DJANGO_SETTINGS_MODULE: nocta.settings.production
+      NOCTA_MEDIA_ROOT: /app/var/media
+      NOCTA_STATIC_ROOT: /app/var/static
+    command: [sh, -ec, "python scripts/bootstrap.py && python manage.py collectstatic --noinput && python manage.py setup_moderation_roles"]
+    user: "1000:1000"
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=128m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [backend]
+    volumes:
+      - ${NOCTA_MEDIA_DIR:?Provision private media directory}:/app/var/media
+      - ${NOCTA_STATIC_DIR:?Provision static directory}:/app/var/static
+    depends_on:
+      db: {condition: service_healthy}
+  web:
+    image: ${NOCTA_IMAGE:?Select an immutable built NOCTA image}
+    env_file: ${NOCTA_RUNTIME_ENV_FILE:?Provide the private runtime env file}
+    environment:
+      DJANGO_SETTINGS_MODULE: nocta.settings.production
+      NOCTA_MEDIA_ROOT: /app/var/media
+      NOCTA_STATIC_ROOT: /app/var/static
+    user: "1000:1000"
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=128m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    cpus: 2.0
+    restart: unless-stopped
+    networks: [backend,edge]
+    volumes:
+      - ${NOCTA_MEDIA_DIR}:/app/var/media
+      - ${NOCTA_STATIC_DIR}:/app/var/static:ro
+    healthcheck:
+      test: [CMD, python, scripts/healthcheck.py]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      db: {condition: service_healthy}
+  worker:
+    image: ${NOCTA_IMAGE:?Select an immutable built NOCTA image}
+    env_file: ${NOCTA_RUNTIME_ENV_FILE:?Provide the private runtime env file}
+    environment:
+      DJANGO_SETTINGS_MODULE: nocta.settings.production
+      NOCTA_MEDIA_ROOT: /app/var/media
+      NOCTA_STATIC_ROOT: /app/var/static
+    user: "1000:1000"
+    command: [python, manage.py, process_audio]
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./media-worker-seccomp.json
+    mem_limit: 768m
+    cpus: 1.0
+    restart: unless-stopped
+    networks: [backend]
+    volumes:
+      - ${NOCTA_MEDIA_DIR}:/app/var/media
+    depends_on:
+      db: {condition: service_healthy}
+  nginx:
+    image: ${NOCTA_NGINX_IMAGE:-nginx:stable-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311}
+    entrypoint: [nginx, -c, /etc/nginx/nginx.conf, -g, "daemon off;"]
+    user: "1000:1000"
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=128m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 1.0
+    restart: unless-stopped
+    ports: ["${NOCTA_BIND_ADDRESS:-127.0.0.1}:${NOCTA_HTTPS_PORT:-443}:8443"]
+    networks: [edge]
+    volumes:
+      - ./nginx.production.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx.upstream.conf:/etc/nginx/upstream.conf:ro
+      - ${NOCTA_TLS_DIR:?Provision certificate directory}:/run/tls:ro
+      - ${NOCTA_MEDIA_DIR}:/srv/nocta/media:ro
+      - ${NOCTA_STATIC_DIR}:/srv/nocta/static:ro
+    depends_on: [web]
+networks:
+  backend: {internal: true}
+  edge: {}
+volumes:
+  database: {}
+secrets:
+  db_admin_password:
+    file: ${NOCTA_DB_ADMIN_PASSWORD_FILE:?Provision the private administrator password file}

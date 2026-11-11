@@ -128,3 +128,14 @@ M6 extends the existing social models additively: Activity explicit playlist/com
 ## Milestone 7
 
 Milestone 7 adds Case, CopyrightComplaint, ContentRestriction, AccountEnforcement, Appeal, Evidence and AuditEvent in the existing moderation app. Report gains nullable case/comment/repost relationships; all previous records and UUIDs survive. Explicit target CHECKs, claimant/key and case/kind uniqueness, PROTECT provenance and revision locks preserve integrity. PostgreSQL append-only triggers protect new and historical audits. See MODERATION_ARCHITECTURE.md and AUDIT_LOGGING.md.
+
+
+## Final Milestone 8 integration
+
+The final architecture, production/recovery/security status and external launch gates are
+recorded in FINAL_MILESTONE_8_REPORT.md and PRODUCTION_RELEASE_CHECKLIST.md.
+The generated FINAL_API_REFERENCE.md/openapi.json and REACT_INTEGRATION_GUIDE.md are the
+current contract; earlier milestone reports remain historical evidence. M8 adds restricted
+DB roles, encrypted recovery, offline MFA provisioning, private operations checks and
+ordered moderation/audit indexes without replacing prior application functionality.
+No React/frontend development is included.

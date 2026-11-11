@@ -13,6 +13,14 @@ class InvalidMedia(ValueError):
 
 
 def run(binary, arguments, source, workspace, *, timeout):
+    # Codec output threads alone do not constrain FFmpeg's filter pools. Automatic
+    # pools scale with visible CPUs, even under Docker CPU quotas, and their stacks
+    # can exhaust the decoder address-space bound before processing any audio.
+    if binary in {"ffmpeg", "ffprobe"}:
+        arguments = ["-threads", "1", *arguments]  # input/probe codec context
+    if binary == "ffmpeg":
+        arguments = ["-filter_threads", "1", "-filter_complex_threads", "1", *arguments]
+
     command = [
         "bwrap",
         "--unshare-all",
@@ -62,6 +70,10 @@ def run(binary, arguments, source, workspace, *, timeout):
         "--",
         "/usr/bin/prlimit",
         f"--as={settings.NOCTA_MEDIA_MEMORY}",
+        # glibc sizes new pthread stacks from the limit at process startup.
+        # Large host defaults (e.g. 64MiB) exhaust our 512MiB address space
+        # even with single-thread codecs: FFmpeg also needs pipeline threads.
+        "--stack=8388608",
         "--cpu=600",
         f"--fsize={settings.NOCTA_MEDIA_SCRATCH}",
         "--nofile=64",
