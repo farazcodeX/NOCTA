@@ -50,3 +50,23 @@ def test_wide_cpu_filtering_under_existing_address_space_limit(tmp_path, setting
         timeout=20,
     )
     assert (tmp_path / "waveform.pcm").stat().st_size > 0
+
+
+def test_runtime_with_large_inherited_thread_stacks():
+    """Host stack defaults must not exhaust the fixed decoder address-space budget."""
+    import sys
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import resource; "
+            "soft, hard = resource.getrlimit(resource.RLIMIT_STACK); "
+            "resource.setrlimit(resource.RLIMIT_STACK, (64 * 1024 * 1024, hard)); "
+            "import runpy; "
+            "runpy.run_path('scripts/verify_decoder_runtime.py', run_name='__main__')",
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    assert result.returncode == 0, result.stderr.decode(errors="replace")

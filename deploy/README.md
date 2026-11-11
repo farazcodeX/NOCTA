@@ -34,13 +34,22 @@ The decoder bounds input/probe codec threads and simple/complex filter pools to 
 Worker output codec threads remain explicitly one; the standalone runtime preflight
 now applies the same output budget for both MP3 and PCM generation. Docker CPU quota
 alone does not constrain the CPU count visible to FFmpeg's automatic thread pools.
-This prevents unnecessary thread-stack allocation competing with the unchanged
-512MiB decoder address-space limit (`pthread_create: Resource temporarily unavailable`).
-No namespace, AppArmor, seccomp, capability or process-resource protection is relaxed.
+These thread counts bound automatic pools, but FFmpeg also creates pipeline threads
+independently of codec settings.
 
-The wide-CPU synthetic regression exercises real filtering with a simulated64-core
-CPU count inside the existing sandbox. Local probes of the previous code did not
-reproduce the supplied runner-specific allocation failure; local passing tests do
-not establish a successful remote Actions run. The older Bubblewrap mount-denial
-log concerns host AppArmor policy; the current workflow still explicitly loads and
-selects nocta-media-ci. Keep that profile and the fail-closed decoder preflight.
+The decoder explicitly sets `RLIMIT_STACK` to 8MiB before executing FFmpeg/FFprobe.
+glibc uses the inherited soft stack limit at process startup to size new thread
+stacks. With a 64MiB host/container default, even the bounded pipeline exhausts
+the existing 512MiB address-space budget. A local container with
+`--ulimit stack=67108864:67108864` reproduces the reported MP3 `pthread_create`
+failure before this stack bound; the same smoke check passes after it. The
+regression launches the full decoder preflight with an inherited 64MiB stack
+limit, including MP3 encoding and PCM waveform output. The decoder address-space,
+CPU, file-size and descriptor limits remain unchanged, as do namespace, AppArmor,
+seccomp and capability protections.
+
+The wide-CPU synthetic regression separately exercises real filtering with a
+simulated 64-core CPU count. Local passes do not establish a successful remote
+Actions run. The older Bubblewrap mount-denial log concerns host AppArmor policy;
+the current workflow explicitly loads and selects `nocta-media-ci`. Keep that
+profile and the fail-closed decoder preflight.

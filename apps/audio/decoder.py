@@ -70,6 +70,10 @@ def run(binary, arguments, source, workspace, *, timeout):
         "--",
         "/usr/bin/prlimit",
         f"--as={settings.NOCTA_MEDIA_MEMORY}",
+        # glibc sizes new pthread stacks from the limit at process startup.
+        # Large host defaults (e.g. 64MiB) exhaust our 512MiB address space
+        # even with single-thread codecs: FFmpeg also needs pipeline threads.
+        "--stack=8388608",
         "--cpu=600",
         f"--fsize={settings.NOCTA_MEDIA_SCRATCH}",
         "--nofile=64",
