@@ -167,7 +167,10 @@ class Case(Target):
             ("read_audit", "Inspect audit history"),
             ("manage_staff", "Manage staff roles"),
         ]
-        indexes = [models.Index(fields=["state", "created_at"])]
+        indexes = [
+            models.Index(fields=["state", "created_at"]),
+            models.Index(fields=["created_at", "id"], name="moderation_queue_order"),
+        ]
 
 
 class CopyrightComplaint(Entity):
@@ -283,6 +286,12 @@ class AuditEvent(Entity):
     target = models.CharField(max_length=100)
     request_id = models.CharField(max_length=64, blank=True)
     detail = models.JSONField(default=dict)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["case", "created_at", "id"], name="moderation_case_history"),
+            models.Index(fields=["-created_at", "id"], name="moderation_audit_recent"),
+        ]
 
     def save(self, *args, **kwargs):
         if not self._state.adding:

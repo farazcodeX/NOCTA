@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.12-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg bubblewrap util-linux && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg bubblewrap util-linux openssl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .
 RUN --mount=type=secret,id=proxy_ca \
@@ -12,12 +12,12 @@ RUN useradd --uid 1000 --create-home nocta && mkdir -p /app/var/media /app/var/s
 COPY --chown=nocta:nocta . .
 USER nocta
 EXPOSE 8000
-CMD ["gunicorn", "nocta.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--timeout", "60"]
+CMD ["gunicorn", "-c", "deploy/gunicorn.conf.py", "nocta.wsgi:application"]
 
 # The isolation regression executes a system interpreter inside the decoder jail.
 FROM runtime AS ci
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends python3-minimal && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends python3-minimal time && rm -rf /var/lib/apt/lists/*
 USER nocta
 
 FROM runtime AS production

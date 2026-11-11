@@ -120,3 +120,14 @@ M6 social interactions, comment editing/millisecond offsets, publication activit
 ## Milestone 7
 
 Milestone 7 moderation/security implementation is recorded in MILESTONE_7_REPORT.md. Milestone 8 remains unstarted and requires explicit approval.
+
+
+## Final Milestone 8 integration
+
+The final architecture, production/recovery/security status and external launch gates are
+recorded in FINAL_MILESTONE_8_REPORT.md and PRODUCTION_RELEASE_CHECKLIST.md.
+The generated FINAL_API_REFERENCE.md/openapi.json and REACT_INTEGRATION_GUIDE.md are the
+current contract; earlier milestone reports remain historical evidence. M8 adds restricted
+DB roles, encrypted recovery, offline MFA provisioning, private operations checks and
+ordered moderation/audit indexes without replacing prior application functionality.
+No React/frontend development is included.

@@ -1,0 +1,24 @@
+{
+  "image": {
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffmpeg_package": "7:7.1.5-0+deb13u1",
+    "libc": [
+      "glibc",
+      "2.41"
+    ],
+    "python": "3.12.16"
+  },
+  "native": {
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "libc": [
+      "glibc",
+      "2.41"
+    ],
+    "python": "3.12.14"
+  },
+  "review_date": "2026-11-11",
+  "security_advisory_pages": "ffmpeg.org and www.debian.org denied by managed egress policy; final advisory review remains a deployment prerequisite",
+  "upstream_branch_commit": "f9db090b14c255a8f1c5f8f41a4c92b723228763",
+  "upstream_release_7_1": "7.1.5",
+  "upstream_source": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/release/7.1/RELEASE"
+}

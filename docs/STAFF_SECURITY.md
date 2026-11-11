@@ -11,9 +11,10 @@ sessions; no user-supplied superuser flag is accepted.
 
 Dependency: django-otp (locked version in uv.lock), using its TOTPDevice verifier,
 replay counter and throttling. No custom OTP cryptography. Staff API first requires
-a normal live JWT session. POST staff/mfa/ with password starts enrollment and
-returns a private no-store configuration_url and device ID. POST with password,
-device, token verifies and confirms it. Never log/forward the URL or token. A
+a normal live JWT session. Enrollment now uses the protected offline command in
+STAFF_ONBOARDING.md; no API returns a provisioning URL or seed. POST staff/mfa/
+with password, device and token only verifies/confirm an existing provisioned device.
+Never log/forward a code. A
 confirmed device prevents password-only re-enrollment. TOTP verification is required
 per JWT session, cached for NOCTA_STAFF_MFA_SECONDS (default 300, max 600). Cache
 loss fails closed; session/password/version revocation invalidates access. OTP
@@ -37,6 +38,6 @@ custom recovery codes or unimplemented phishing-resistant passkey claim.
 
 Raw TOTP device forms are disabled even in Admin: metadata inspection is limited
 to superusers and seeds are omitted. All device mutations use the audited
-password/token enrollment path or offline recovery command. Group edits are
+offline provisioning, password/token verification or offline recovery command. Group edits are
 administrator-only and audited. Existing staff/admin tests were strengthened with
 actual django-otp verification/session state; their original assertions remain.

@@ -90,3 +90,17 @@ Milestone 6: [social architecture](docs/SOCIAL_ARCHITECTURE.md), [notifications]
 ## Milestone 7 moderation and staff security
 
 [Architecture](docs/MODERATION_ARCHITECTURE.md), [API](docs/MODERATION_API.md), [staff MFA](docs/STAFF_SECURITY.md), [security assessment](docs/SECURITY_ASSESSMENT.md) and [handoff](docs/MILESTONE_7_REPORT.md). After migrations run `uv run python manage.py setup_moderation_roles`; assign roles only to independently verified staff. Run `uv run python manage.py expire_enforcement` regularly for expiry audit events.
+
+## Final backend handoff (Milestone 8)
+
+[Final architecture](docs/FINAL_SYSTEM_ARCHITECTURE.md), [deployment](docs/PRODUCTION_DEPLOYMENT.md),
+[database roles](docs/DATABASE_OPERATIONS.md), [encrypted recovery](docs/BACKUP_AND_RESTORE.md),
+[staff onboarding](docs/STAFF_ONBOARDING.md), [release gates](docs/PRODUCTION_RELEASE_CHECKLIST.md),
+[API inventory](docs/FINAL_API_REFERENCE.md), [OpenAPI JSON](docs/openapi.json),
+[React integration guide](docs/REACT_INTEGRATION_GUIDE.md) and [final report](docs/FINAL_MILESTONE_8_REPORT.md).
+No frontend is included. Public production launch remains subject to the explicit infrastructure/legal gates.
+
+`uv run python scripts/check_backend.py` runs all native checks plus generated API drift checks.
+Regenerate the contract with `uv run python scripts/export_openapi.py` then
+`uv run python scripts/export_api_reference.py`. Control-plane recovery/TLS tools also require
+OpenSSL and Docker/PostgreSQL17 clients as documented; the CI image supplies GNU time for bounded measurements.

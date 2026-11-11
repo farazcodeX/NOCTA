@@ -1,0 +1,114 @@
+{
+  "note": "Natural plans include sequential scans on the bounded synthetic dataset. Forced-index diagnostic is separate and is not a natural index-use claim.",
+  "queries": {
+    "audit_history": {
+      "execution_ms": 0.02,
+      "indexes": [
+        "moderation_case_history"
+      ],
+      "root_plan": "Limit"
+    },
+    "feed": {
+      "execution_ms": 6.56,
+      "indexes": [
+        "accounts_user_pkey",
+        "catalog_track_pkey",
+        "content_case_kind",
+        "moderation__account_ac205d_idx",
+        "playlist_owner_created_id",
+        "social_activity_actor_id_f8b2971a",
+        "social_repost_pkey",
+        "unique_follow"
+      ],
+      "root_plan": "Limit"
+    },
+    "forced_index_diagnostic": {
+      "execution_ms": 3.821,
+      "indexes": [
+        "track_fts_gin",
+        "track_heading_trgm"
+      ],
+      "root_plan": "Bitmap Heap Scan"
+    },
+    "job_claim": {
+      "execution_ms": 0.058,
+      "indexes": [],
+      "root_plan": "Limit"
+    },
+    "moderation_queue": {
+      "execution_ms": 0.028,
+      "indexes": [
+        "moderation_queue_order"
+      ],
+      "root_plan": "Limit"
+    },
+    "notifications": {
+      "execution_ms": 3.456,
+      "indexes": [
+        "catalog_track_pkey",
+        "moderation__account_ac205d_idx",
+        "notification_recipient_time",
+        "social_comment_pkey",
+        "social_follow_followee_id_f37e3ad7"
+      ],
+      "root_plan": "Limit"
+    },
+    "playlist": {
+      "execution_ms": 3.449,
+      "indexes": [
+        "moderation__account_ac205d_idx"
+      ],
+      "root_plan": "Limit"
+    },
+    "profile": {
+      "execution_ms": 0.008,
+      "indexes": [],
+      "root_plan": "Seq Scan"
+    },
+    "recent": {
+      "execution_ms": 0.152,
+      "indexes": [
+        "audio_audioasset_track_id_key",
+        "discovery_publication",
+        "moderation__account_ac205d_idx"
+      ],
+      "root_plan": "Limit"
+    },
+    "search": {
+      "execution_ms": 21.539,
+      "indexes": [
+        "audio_audioasset_track_id_key",
+        "catalog_track_artists_user_id_73243b98",
+        "moderation__account_ac205d_idx"
+      ],
+      "root_plan": "Nested Loop"
+    },
+    "text_index_probe": {
+      "execution_ms": 18.214,
+      "indexes": [],
+      "root_plan": "Seq Scan"
+    },
+    "track_detail": {
+      "execution_ms": 0.096,
+      "indexes": [
+        "audio_audioasset_track_id_key",
+        "catalog_track_pkey",
+        "moderation__account_ac205d_idx"
+      ],
+      "root_plan": "Nested Loop"
+    },
+    "trending": {
+      "execution_ms": 10.792,
+      "indexes": [
+        "moderation__account_ac205d_idx"
+      ],
+      "root_plan": "Limit"
+    },
+    "uploads": {
+      "execution_ms": 0.066,
+      "indexes": [],
+      "root_plan": "Limit"
+    }
+  },
+  "synthetic_tracks": 3000
+}

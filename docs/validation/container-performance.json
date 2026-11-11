@@ -1,0 +1,26 @@
+{
+  "concurrency": 4,
+  "database_observed": {
+    "blocks_hit": 1235386,
+    "blocks_read": 153,
+    "commits": 664,
+    "connections": 0,
+    "rollbacks": 1
+  },
+  "errors": 0,
+  "gunicorn_workers": 1,
+  "p50_ms": 104.442,
+  "p95_ms": 149.85,
+  "p99_ms": 160.665,
+  "queue_behavior": "No processing jobs in metadata benchmark; real worker and lease/concurrency behavior tested separately in workflow/native/container suites",
+  "requests": 180,
+  "requests_per_second": 37.93,
+  "scope": "Controlled local metadata measurement, not production capacity",
+  "seconds": 4.746,
+  "server_cpu_scope": "GNU time process family, including startup/shutdown",
+  "server_cpu_seconds_observed": 3.53,
+  "server_max_rss_bytes_reported": 77938688,
+  "server_rss_bytes_observed": 32403456,
+  "synthetic_tracks": 500,
+  "throttle_override": "discovery=1000/minute in disposable test settings only"
+}

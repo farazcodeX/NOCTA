@@ -27,3 +27,14 @@ hold release/retention, MFA enrollment/recovery ceremony, restricted DB roles,
 patching, AppArmor enforcement on the actual host, capacity/abuse monitoring,
 security log retention and backups. These remain deployment requirements; no
 Milestone 8 implementation or frontend is started.
+
+
+## Final Milestone 8 integration
+
+The final architecture, production/recovery/security status and external launch gates are
+recorded in FINAL_MILESTONE_8_REPORT.md and PRODUCTION_RELEASE_CHECKLIST.md.
+The generated FINAL_API_REFERENCE.md/openapi.json and REACT_INTEGRATION_GUIDE.md are the
+current contract; earlier milestone reports remain historical evidence. M8 adds restricted
+DB roles, encrypted recovery, offline MFA provisioning, private operations checks and
+ordered moderation/audit indexes without replacing prior application functionality.
+No React/frontend development is included.

@@ -178,7 +178,7 @@ def test_staff_flag_alone_never_grants_permission(world, permission):
         services.authorize(staff, permission)
 
 
-def test_staff_mfa_enrollment_replay_and_session_binding(world):
+def test_staff_mfa_enrollment_replay_and_session_binding(world, tmp_path):
     staff = world[2]
     staff.set_password(PASSWORD)
     staff.save()
@@ -187,7 +187,23 @@ def test_staff_mfa_enrollment_replay_and_session_binding(world):
     c.force_authenticate(staff, token.access_token)
     assert c.get("/api/v1/staff/cases/").status_code == 403
     response = c.post("/api/v1/staff/mfa/", {"password": PASSWORD})
-    assert response.status_code == 200 and "configuration_url" in response.data
+    assert response.status_code == 403 and "configuration_url" not in response.data
+    from django.core.management import call_command
+
+    admin = get_user_model().objects.create_superuser(
+        username="enrollment-admin", email="enrollment-admin@mod.test", password=PASSWORD
+    )
+    output = tmp_path / "totp-provisioning.txt"
+    call_command(
+        "enroll_staff_mfa",
+        actor=admin.username,
+        target=staff.username,
+        output=str(output),
+        reason="Verified staff identity",
+        confirm=True,
+    )
+    assert output.stat().st_mode & 0o077 == 0
+    assert output.read_text().startswith("otpauth://")
     device = TOTPDevice.objects.get(user=staff)
     data = {
         "password": PASSWORD,

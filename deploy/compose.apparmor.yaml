@@ -1,0 +1,7 @@
+# Apply only after the host has loaded the audited profile. Never use unconfined.
+services:
+  worker:
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./media-worker-seccomp.json
+      - apparmor=nocta-media-ci
