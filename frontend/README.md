@@ -1,10 +1,10 @@
-# NOCTA frontend
+# NOCTA — React JavaScript foundation
 
-React foundation for the approved NOCTA Web and iPhone-inspired responsive web designs. This is Frontend Milestone 1: design system, shell, routing and transport foundations. Discovery, search, sign-in, upload, social and audio playback are not implemented here.
+A clean React.js + JavaScript + JSX rebuild from backend Milestone 8. This directory was created from scratch after removing the previous frontend branch; no previous frontend components, configuration or application architecture were copied.
 
-## Run locally
+## Start
 
-Use Node 24 LTS (minimum 24.15) and npm 11.9.0. From the repository:
+Node 24 LTS, minimum 24.15; npm 11.9.0. From the repository root:
 
 ```sh
 cd frontend
@@ -12,43 +12,63 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. The shell runs independently of Django and makes no API requests. `VITE_API_ORIGIN` is optional: an empty value uses the frontend origin. For future local API work copy `.env.example` to `.env.local` and set `VITE_API_ORIGIN=http://127.0.0.1:8000`. All `VITE_` values are public build configuration. Never put secrets or JWTs there.
+Open <http://localhost:5173>. No backend service is required to render the shell. Discovery, sign-in, search, uploading, social features and playback belong to later milestones.
 
-Production API origins require HTTPS; HTTP is limited to loopback development/preview. The origin must have no path, credentials, query or fragment. The backend paths already include `/api/v1/`. Production hosting must serve `index.html` for client-side routes and proxy `/api/v1/` to the backend or configure the exact backend CORS origin. This milestone does not change backend CORS, Nginx or deployment behavior.
+The real `/` route presents honest empty/unavailable states. Development-only visual destinations:
+
+- `/design-review` shows the populated approved desktop/iPhone Home compositions with a visible sample notice. Sample music and geometric artwork never appear in the production application.
+- `/style-guide` demonstrates reusable components, modal/drawer/sheet presentations and material/accessibility fallbacks.
+
+The browser application remains responsive web, not native iOS. The linked Apple design principles inform web-safe controls, layout, focus and materials.
+
+## Commands
 
 ```sh
+npm run check
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e
 npm run build
 npm run preview
 ```
 
-Open <http://localhost:4173>. Vite's preview server is for local build review, not production hosting.
+`check` validates JavaScript-only sources and dependencies, plain-JS syntax, JSX/ESLint, formatting, the backend contract, Vitest and production bundling. Browser tests start both local servers, so build before running them. Without a system Chromium, use `npx playwright install chromium` and omit `CHROMIUM_EXECUTABLE_PATH`.
 
-## Design review
+Preview serves the production build on <http://localhost:4173>. Vite dev/preview are local development tools, not production hosting.
 
-Development-only destinations:
+## Backend configuration
 
-- `/design-preview`: approved desktop and iPhone Home sample composition, with an explicit preview notice. No audio or sample API responses.
-- `/design-system`: reusable components, keyboard interactions, all three overlays, feedback and glass fallback controls.
+`.env.example` contains public build-time configuration only. Copy it to `.env.local` when API integration is needed. `VITE_API_ORIGIN` is an origin, without `/api/v1/`, credentials, query or fragment. Empty uses the frontend origin. HTTPS is required except for loopback frontend-to-loopback backend development.
 
-Both routes, their fixture data and geometric sample SVGs are excluded from the production JavaScript build. The live `/` shell uses honest unavailable/empty states and never presents the design samples as real catalog content. Future navigation remains visibly unavailable, with accessible explanations; no fake feature pages are registered.
+No secrets or JWTs belong in environment variables, URLs or storage. Access/refresh tokens are held as an atomic in-memory pair; reload loses them. The foundation does not implement login or refresh behavior. Future features must follow `../docs/REACT_INTEGRATION_GUIDE.md`.
 
-The ten source PNGs are retained in [docs/design-reference](docs/design-reference), with original filenames and SHA-256 hashes in its manifest. See [design decisions](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md) and the [milestone report](docs/MILESTONE_1_REPORT.md).
-
-## Verification
+The backend OpenAPI file produces a plain JSON operation catalog:
 
 ```sh
-npm run check
-npx playwright install chromium
-npm run test:e2e
+npm run contract:update
+npm run contract:check
 ```
 
-`check` runs TypeScript, ESLint, Prettier, component/routing/API tests, generated-schema drift checking and the production build. Browser tests start both dev and production-preview servers; run `npm run build` before browser tests. For a preinstalled browser: `CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e`. Browser coverage includes five viewport sizes, keyboard focus, overlays, enlarged text, accessibility scans, motion/contrast fallbacks, no accidental API requests, and production exclusion of development routes. Screenshots are saved in `docs/verification/`; Playwright traces and its HTML report are ignored by Git.
+No TypeScript compiler, types generator, TypeScript syntax or configuration is used. Installed third-party libraries can ship their own declaration metadata; those files are not application sources or a TypeScript build requirement.
 
-Regenerate API types after approved backend schema changes:
+## Sources and handoff
 
-```sh
-npm run api:generate
-npm run api:check
-```
+- [Original PNGs and hash manifest](design/manifest.json)
+- [Design specification and comparison](design/SPECIFICATION.md)
+- [Architecture and integration boundary](docs/ARCHITECTURE.md)
+- [Reset and rebuild report](docs/REBUILD_REPORT.md)
+- [Actual browser screenshots](docs/screenshots)
 
-Commit `package-lock.json` and use `npm ci`; dependencies have exact versions. TypeScript 5.9.3 satisfies the OpenAPI generator's supported `^5.x` peer range. No state library or large UI framework is needed; local component state, an in-memory session store and TanStack Query cover the foundation.
+Production static hosting needs SPA fallback handling, HTTPS and an appropriate exact API CORS origin or same-origin reverse proxy. This task does not change the completed backend or its deployment.
+
+## Continuous integration
+
+The Ubuntu 24.04 GitHub-hosted runner already supplies Google Chrome and its system
+libraries. CI selects that executable through `CHROMIUM_EXECUTABLE_PATH` and runs the
+full Playwright suite. It does not invoke `playwright install --with-deps`, which
+previously stalled on Ubuntu mirror DNS failures. A missing browser fails the job;
+browser tests are never skipped. Local machines without a browser can still use the
+installation command documented above.
+
+The feature branch includes a merge of `main` to reconcile PR #12. `main` had already
+received the discarded TypeScript frontend through PR #11. The merge retains the
+JavaScript rebuild and removes the superseded TypeScript tree and workflow; no
+backend file or backend milestone branch is changed.

@@ -1,0 +1,52 @@
+[
+  {
+    "file": "Home.png",
+    "sha256": "aa10c7ed22bd0fc2f6caebdf844df875159babc302cb569b0c1d556f69837c37",
+    "previous_reference_filename": "00.png"
+  },
+  {
+    "file": "Playlist.png",
+    "sha256": "d30d63687abaf458e95689f1b41ca1b7dce4931fb6f22f3eb4ba133fc6ef57c0",
+    "previous_reference_filename": "01.png"
+  },
+  {
+    "file": "Track detail.png",
+    "sha256": "7ac7b4d1fdf8cc784bf6c9c6f917f53b5e55169702c1f8ad98bf3dc81269adbe",
+    "previous_reference_filename": "02.png"
+  },
+  {
+    "file": "Foundations.png",
+    "sha256": "7988ee3c32eaf275c2b27906cd202adc44a1ed9b147010d1c41e64830a07bc5f",
+    "previous_reference_filename": "03.png"
+  },
+  {
+    "file": "Mobile web – Home.png",
+    "sha256": "35f6987e9d1b970cd4a7d5d18cabb6cab49eabd7f50eb48b7cb5dad5925505cf",
+    "previous_reference_filename": "04.png"
+  },
+  {
+    "file": "Mobile web – Now Playing.png",
+    "sha256": "c1148727f77f0ae91fbf08d3061fce7eca2aa0511e88c4ea079c4ad9ddff5914",
+    "previous_reference_filename": "05.png"
+  },
+  {
+    "file": "iPhone – Home.png",
+    "sha256": "855be0038ec8f24ee24beb8a5bb687d37507d98679e97b1b4fed699857d04710",
+    "previous_reference_filename": "06.png"
+  },
+  {
+    "file": "iPhone – Now Playing.png",
+    "sha256": "fb1c40d11dfb009213ddc162f477529080a9099361165cc5bbb42ee28c8929f8",
+    "previous_reference_filename": "07.png"
+  },
+  {
+    "file": "iPhone – Queue sheet.png",
+    "sha256": "2071aef3105d73d2d4c456c94f2b1b2e526becf0c5269bc06d430f2337cf0ffc",
+    "previous_reference_filename": "08.png"
+  },
+  {
+    "file": "iPhone – Search.png",
+    "sha256": "32a39066b0b64904565db843611a96d623783786acf2c933793b907d3ef89de3",
+    "previous_reference_filename": "09.png"
+  }
+]

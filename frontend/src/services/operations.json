@@ -1,0 +1,2610 @@
+{
+  "source": "docs/openapi.json",
+  "sha256": "365f6641fd1275c97c18502fd2d2f0728b943ef72b45dcda5c390eb32e3780de",
+  "operations": {
+    "appeals_list": {
+      "method": "GET",
+      "path": "/api/v1/appeals/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "reviewJwtAuth": []
+        }
+      ]
+    },
+    "appeals_create": {
+      "method": "POST",
+      "path": "/api/v1/appeals/",
+      "parameters": [],
+      "security": [
+        {
+          "reviewJwtAuth": []
+        }
+      ]
+    },
+    "appeals_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/appeals/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "reviewJwtAuth": []
+        }
+      ]
+    },
+    "auth_deactivate_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/deactivate/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "auth_login_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/login/",
+      "parameters": [],
+      "security": [
+        {}
+      ]
+    },
+    "auth_logout_all_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/logout-all/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "auth_logout_current_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/logout-current/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "auth_logout_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/logout/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "auth_password_reset_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/password-reset/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "auth_password_reset_confirm_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/password-reset/confirm/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "auth_refresh_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/refresh/",
+      "parameters": [],
+      "security": [
+        {}
+      ]
+    },
+    "auth_register_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/register/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "auth_verification_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/verification/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "auth_verification_confirm_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/verification/confirm/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "auth_verification_resend_create": {
+      "method": "POST",
+      "path": "/api/v1/auth/verification/resend/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "comments_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/comments/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "comments_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/comments/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "comments_partial_update": {
+      "method": "PATCH",
+      "path": "/api/v1/comments/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "comments_update": {
+      "method": "PUT",
+      "path": "/api/v1/comments/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "copyright_complaints_list": {
+      "method": "GET",
+      "path": "/api/v1/copyright-complaints/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "copyright_complaints_create": {
+      "method": "POST",
+      "path": "/api/v1/copyright-complaints/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "copyright_complaints_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/copyright-complaints/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "discovery_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/discovery/",
+      "parameters": [
+        {
+          "name": "artist",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "creator",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "duration_max",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "duration_min",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "genre",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "mode",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "published_after",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "published_before",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "q",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "tag",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "title",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "track",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "discovery_artists_list": {
+      "method": "GET",
+      "path": "/api/v1/discovery/artists/",
+      "parameters": [
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "discovery_playlists_list": {
+      "method": "GET",
+      "path": "/api/v1/discovery/playlists/",
+      "parameters": [
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "discovery_taxonomy_list": {
+      "method": "GET",
+      "path": "/api/v1/discovery/taxonomy/",
+      "parameters": [
+        {
+          "name": "kind",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "name",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "q",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "discovery_tracks_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/discovery/tracks/",
+      "parameters": [
+        {
+          "name": "artist",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "creator",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "duration_max",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "duration_min",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "genre",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "mode",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "published_after",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "published_before",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "q",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "tag",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "title",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "track",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "feed_list": {
+      "method": "GET",
+      "path": "/api/v1/feed/",
+      "parameters": [
+        {
+          "name": "cursor",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "pagination",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "health_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/health/",
+      "parameters": [],
+      "security": [
+        {}
+      ]
+    },
+    "health_live_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/health/live/",
+      "parameters": [],
+      "security": [
+        {}
+      ]
+    },
+    "health_ready_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/health/ready/",
+      "parameters": [],
+      "security": [
+        {}
+      ]
+    },
+    "me_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/me/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_partial_update": {
+      "method": "PATCH",
+      "path": "/api/v1/me/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_update": {
+      "method": "PUT",
+      "path": "/api/v1/me/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_content_restrictions_list": {
+      "method": "GET",
+      "path": "/api/v1/me/content-restrictions/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "reviewJwtAuth": []
+        }
+      ]
+    },
+    "me_likes_list": {
+      "method": "GET",
+      "path": "/api/v1/me/likes/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_playlists_list": {
+      "method": "GET",
+      "path": "/api/v1/me/playlists/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "owner",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "visibility",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_reposts_list": {
+      "method": "GET",
+      "path": "/api/v1/me/reposts/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_restrictions_list": {
+      "method": "GET",
+      "path": "/api/v1/me/restrictions/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "reviewJwtAuth": []
+        }
+      ]
+    },
+    "me_sessions_list": {
+      "method": "GET",
+      "path": "/api/v1/me/sessions/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_sessions_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/me/sessions/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_tracks_list": {
+      "method": "GET",
+      "path": "/api/v1/me/tracks/",
+      "parameters": [
+        {
+          "name": "artists",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "genre",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "owner",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "status",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "visibility",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "media_health_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/media/health/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "notifications_list": {
+      "method": "GET",
+      "path": "/api/v1/notifications/",
+      "parameters": [
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "notifications_read_create": {
+      "method": "POST",
+      "path": "/api/v1/notifications/read/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "notifications_unread_count_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/notifications/unread-count/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "notifications_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/notifications/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "notifications_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/notifications/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "notifications_create": {
+      "method": "POST",
+      "path": "/api/v1/notifications/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playback_sessions_complete_create": {
+      "method": "POST",
+      "path": "/api/v1/playback-sessions/{id}/complete/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_list": {
+      "method": "GET",
+      "path": "/api/v1/playlists/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "owner",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "visibility",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "playlists_create": {
+      "method": "POST",
+      "path": "/api/v1/playlists/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/playlists/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/playlists/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "playlists_partial_update": {
+      "method": "PATCH",
+      "path": "/api/v1/playlists/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_update": {
+      "method": "PUT",
+      "path": "/api/v1/playlists/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_artwork_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/playlists/{id}/artwork/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "playlists_collaborators_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/playlists/{id}/collaborators/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_collaborators_update": {
+      "method": "PUT",
+      "path": "/api/v1/playlists/{id}/collaborators/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_items_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/playlists/{id}/items/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_items_list": {
+      "method": "GET",
+      "path": "/api/v1/playlists/{id}/items/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "owner",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "visibility",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "playlists_items_partial_update": {
+      "method": "PATCH",
+      "path": "/api/v1/playlists/{id}/items/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_items_create": {
+      "method": "POST",
+      "path": "/api/v1/playlists/{id}/items/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_items_update": {
+      "method": "PUT",
+      "path": "/api/v1/playlists/{id}/items/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_share_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/playlists/{id}/share/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "reports_list": {
+      "method": "GET",
+      "path": "/api/v1/reports/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "reports_create": {
+      "method": "POST",
+      "path": "/api/v1/reports/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "reports_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/reports/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "reports_resolve_create": {
+      "method": "POST",
+      "path": "/api/v1/reports/{id}/resolve/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "reports_withdraw_create": {
+      "method": "POST",
+      "path": "/api/v1/reports/{id}/withdraw/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "review_access_create": {
+      "method": "POST",
+      "path": "/api/v1/review-access/",
+      "parameters": [],
+      "security": [
+        {}
+      ]
+    },
+    "search_list": {
+      "method": "GET",
+      "path": "/api/v1/search/",
+      "parameters": [
+        {
+          "name": "artist",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "creator",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "duration_max",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "duration_min",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "genre",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "published_after",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "published_before",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "q",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "tag",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "title",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "type",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "staff_appeals_list": {
+      "method": "GET",
+      "path": "/api/v1/staff/appeals/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_appeals_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/staff/appeals/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_appeals_decide_create": {
+      "method": "POST",
+      "path": "/api/v1/staff/appeals/{id}/decide/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_audit_list": {
+      "method": "GET",
+      "path": "/api/v1/staff/audit/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_audit_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/staff/audit/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_cases_list": {
+      "method": "GET",
+      "path": "/api/v1/staff/cases/",
+      "parameters": [
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_cases_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/staff/cases/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_cases_enforce_create": {
+      "method": "POST",
+      "path": "/api/v1/staff/cases/{id}/enforce/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_cases_history_list": {
+      "method": "GET",
+      "path": "/api/v1/staff/cases/{id}/history/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_cases_link_report_create": {
+      "method": "POST",
+      "path": "/api/v1/staff/cases/{id}/link-report/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_cases_restore_create": {
+      "method": "POST",
+      "path": "/api/v1/staff/cases/{id}/restore/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_cases_transition_create": {
+      "method": "POST",
+      "path": "/api/v1/staff/cases/{id}/transition/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_copyright_list": {
+      "method": "GET",
+      "path": "/api/v1/staff/copyright/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_copyright_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/staff/copyright/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_copyright_decide_create": {
+      "method": "POST",
+      "path": "/api/v1/staff/copyright/{id}/decide/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_mfa_create": {
+      "method": "POST",
+      "path": "/api/v1/staff/mfa/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_roles_create": {
+      "method": "POST",
+      "path": "/api/v1/staff/roles/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_list": {
+      "method": "GET",
+      "path": "/api/v1/tracks/",
+      "parameters": [
+        {
+          "name": "artists",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "genre",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "owner",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "status",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "visibility",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "tracks_create": {
+      "method": "POST",
+      "path": "/api/v1/tracks/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/tracks/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/tracks/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "tracks_partial_update": {
+      "method": "PATCH",
+      "path": "/api/v1/tracks/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_update": {
+      "method": "PUT",
+      "path": "/api/v1/tracks/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_artwork_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/tracks/{id}/artwork/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "tracks_audio_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/tracks/{id}/audio/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_audio_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/tracks/{id}/audio/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_audio_create": {
+      "method": "POST",
+      "path": "/api/v1/tracks/{id}/audio/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_comments_list": {
+      "method": "GET",
+      "path": "/api/v1/tracks/{id}/comments/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "tracks_comments_create": {
+      "method": "POST",
+      "path": "/api/v1/tracks/{id}/comments/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_like_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/tracks/{id}/like/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_like_update": {
+      "method": "PUT",
+      "path": "/api/v1/tracks/{id}/like/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_playback_sessions_create": {
+      "method": "POST",
+      "path": "/api/v1/tracks/{id}/playback-sessions/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_playback_ticket_create": {
+      "method": "POST",
+      "path": "/api/v1/tracks/{id}/playback-ticket/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_publication_create": {
+      "method": "POST",
+      "path": "/api/v1/tracks/{id}/publication/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_repost_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/tracks/{id}/repost/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_repost_update": {
+      "method": "PUT",
+      "path": "/api/v1/tracks/{id}/repost/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_share_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/tracks/{id}/share/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "tracks_stream_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/tracks/{id}/stream/",
+      "parameters": [
+        {
+          "name": "If-Range",
+          "location": "header",
+          "required": false
+        },
+        {
+          "name": "Range",
+          "location": "header",
+          "required": false
+        },
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "playback_session",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "playbackTicket": []
+        },
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "tracks_uploads_create": {
+      "method": "POST",
+      "path": "/api/v1/tracks/{id}/uploads/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_waveform_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/tracks/{id}/waveform/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "uploads_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/uploads/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "uploads_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/uploads/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "uploads_complete_create": {
+      "method": "POST",
+      "path": "/api/v1/uploads/{id}/complete/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "uploads_content_update": {
+      "method": "PUT",
+      "path": "/api/v1/uploads/{id}/content/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "uploads_retry_create": {
+      "method": "POST",
+      "path": "/api/v1/uploads/{id}/retry/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "users_list": {
+      "method": "GET",
+      "path": "/api/v1/users/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "users_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/users/{username}/",
+      "parameters": [
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "users_activity_list": {
+      "method": "GET",
+      "path": "/api/v1/users/{username}/activity/",
+      "parameters": [
+        {
+          "name": "cursor",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "kind",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "pagination",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "users_avatar_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/users/{username}/avatar/",
+      "parameters": [
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "users_follow_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/users/{username}/follow/",
+      "parameters": [
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "users_follow_update": {
+      "method": "PUT",
+      "path": "/api/v1/users/{username}/follow/",
+      "parameters": [
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "users_followers_list": {
+      "method": "GET",
+      "path": "/api/v1/users/{username}/followers/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "users_following_list": {
+      "method": "GET",
+      "path": "/api/v1/users/{username}/following/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "users_tracks_list": {
+      "method": "GET",
+      "path": "/api/v1/users/{username}/tracks/",
+      "parameters": [
+        {
+          "name": "artists",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "genre",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "owner",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "status",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "visibility",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    }
+  }
+}

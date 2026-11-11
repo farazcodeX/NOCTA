@@ -1,8 +1,12 @@
 name: NOCTA backend
 on: [push, pull_request]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17-alpine
@@ -21,7 +25,13 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install uv==0.13.5
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap util-linux
+      # FFmpeg, Bubblewrap and prlimit are installed in the Debian CI image.
+      # Host checks need only Docker and the Ubuntu runner's AppArmor parser.
+      - name: Verify preinstalled runner prerequisites
+        run: |
+          docker --version
+          test -x /usr/sbin/apparmor_parser
+          /usr/sbin/apparmor_parser --version
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run python manage.py check --database default
@@ -31,8 +41,7 @@ jobs:
         run: docker build --target ci -t nocta-ci .
       - name: Load scoped decoder AppArmor policy
         run: |
-          sudo apt-get install -y apparmor
-          sudo apparmor_parser -r deploy/media-ci.apparmor
+          sudo /usr/sbin/apparmor_parser -r deploy/media-ci.apparmor
       - run: uv run python scripts/init_env.py
       - name: Full hardened suite, encrypted restore, TLS Nginx and bounded performance
         run: bash scripts/ci_integration.sh

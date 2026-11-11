@@ -1,8 +1,9 @@
-node_modules
-dist
-coverage
-playwright-report
-test-results
-src/api/generated
-docs/design-reference
+node_modules/
+dist/
+playwright-report/
+test-results/
+coverage/
+design/originals/
+design/archive/
+src/services/operations.json
 package-lock.json

@@ -1,56 +1,46 @@
 {
-  "name": "@nocta/frontend",
-  "private": true,
+  "name": "nocta-react-javascript",
   "version": "0.1.0",
+  "private": true,
   "type": "module",
-  "engines": {
-    "node": "^24.15.0 || >=26.0.0",
-    "npm": ">=10"
-  },
   "packageManager": "npm@11.9.0",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "typecheck": "tsc -b",
-    "build": "npm run typecheck && vite build",
+    "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
+    "validate": "node scripts/verify-source.mjs && eslint src --max-warnings 0",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "api:generate": "openapi-typescript ../docs/openapi.json -o src/api/generated/schema.ts",
-    "api:check": "node scripts/check-api-types.mjs",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run api:check && npm run build"
+    "contract:update": "node scripts/api-contract.mjs --write",
+    "contract:check": "node scripts/api-contract.mjs",
+    "check": "npm run validate && npm run lint && npm run format:check && npm run contract:check && npm test && npm run build"
   },
   "dependencies": {
     "@tanstack/react-query": "5.107.1",
-    "lucide-react": "1.72.0",
-    "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router-dom": "7.18.5"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@eslint/js": "10.0.1",
+    "@eslint/js": "9.39.5",
     "@playwright/test": "1.65.0",
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.9",
-    "@types/node": "24.19.2",
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
-    "eslint": "10.14.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
-    "eslint-plugin-react-refresh": "0.5.7",
     "globals": "17.14.0",
     "jsdom": "31.0.0",
-    "openapi-typescript": "7.13.0",
     "prettier": "3.10.0",
-    "typescript": "5.9.3",
-    "typescript-eslint": "8.72.2",
     "vite": "8.3.8",
     "vitest": "5.1.0"
   }
