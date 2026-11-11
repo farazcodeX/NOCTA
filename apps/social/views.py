@@ -1,47 +1,48 @@
 from django.contrib.auth import get_user_model
-from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
+from drf_spectacular.utils import (
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+    OpenApiParameter,
+)
 from rest_framework import generics, permissions, serializers
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.catalog.policy import playlists_for, tracks_for
 
 from .models import Activity, Comment, Follow, Like, Repost
+from . import services, policy
+from .pagination import FeedPagination
+from rest_framework.throttling import ScopedRateThrottle
 from .serializers import ActivitySerializer, CommentSerializer
+
+
+class SocialResponseMixin:
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class EmptySerializer(serializers.Serializer):
     pass
 
 
-class TrackAction(generics.GenericAPIView):
+class TrackAction(SocialResponseMixin, generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = EmptySerializer
     model = Like
     kind = "like"
 
-    @transaction.atomic
     def put(self, request, pk):
-        track = get_object_or_404(
-            tracks_for(request.user),
-            pk=pk,
-            status="published",
-            taken_down=False,
-            owner__is_active=True,
-        )
-        _, created = self.model.objects.get_or_create(user=request.user, track=track)
-        if created:
-            Activity.objects.create(actor=request.user, track=track, kind=self.kind)
+        services.track_action(request.user, pk, self.kind)
         return Response(status=204)
 
-    @transaction.atomic
     def delete(self, request, pk):
-        # Users may remove their own association even if access has since changed.
-        self.model.objects.filter(user=request.user, track_id=pk).delete()
-        Activity.objects.filter(actor=request.user, track_id=pk, kind=self.kind).delete()
+        services.track_action(request.user, pk, self.kind, remove=True)
         return Response(status=204)
 
 
@@ -50,23 +51,21 @@ class RepostAction(TrackAction):
     kind = "repost"
 
 
-class FollowAction(generics.GenericAPIView):
+class FollowAction(SocialResponseMixin, generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = EmptySerializer
 
     def put(self, request, username):
-        user = get_object_or_404(get_user_model(), username=username, is_active=True, private=False)
-        if user.pk == request.user.pk:
-            raise ValidationError("Cannot follow yourself")
-        Follow.objects.get_or_create(follower=request.user, followee=user)
+        services.follow(request.user, username)
         return Response(status=204)
 
     def delete(self, request, username):
-        Follow.objects.filter(follower=request.user, followee__username=username).delete()
+        services.follow(request.user, username, remove=True)
         return Response(status=204)
 
 
-class Comments(generics.ListCreateAPIView):
+class Comments(SocialResponseMixin, generics.ListCreateAPIView):
+    filter_backends = []
     serializer_class = CommentSerializer
     ordering_fields = ["created_at", "timestamp"]
 
@@ -78,8 +77,27 @@ class Comments(generics.ListCreateAPIView):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Comment.objects.none()
-        return Comment.objects.filter(track=self.get_track(), user__is_active=True).order_by(
-            "created_at", "id"
+        ordering = self.request.query_params.get("ordering", "created_at")
+        fields = {
+            "created_at": "created_at",
+            "-created_at": "-created_at",
+            "timestamp": "offset_ms",
+            "-timestamp": "-offset_ms",
+            "timestamp_ms": "offset_ms",
+            "-timestamp_ms": "-offset_ms",
+        }
+        if ordering not in fields:
+            raise ValidationError("Unsupported comment ordering")
+        return (
+            Comment.objects.filter(
+                Q(user__private=False) | Q(user=self.request.user)
+                if self.request.user.is_authenticated
+                else Q(user__private=False),
+                track=self.get_track(),
+                user__is_active=True,
+            )
+            .select_related("user")
+            .order_by(fields[ordering], "id")
         )
 
     def get_serializer_context(self):
@@ -88,43 +106,49 @@ class Comments(generics.ListCreateAPIView):
             "track": None if getattr(self, "swagger_fake_view", False) else self.get_track(),
         }
 
-    @transaction.atomic
     def perform_create(self, serializer):
-        track = self.get_track()
-        serializer.save(user=self.request.user, track=track)
-        Activity.objects.create(actor=self.request.user, track=track, kind="comment")
+        key = self.request.headers.get("Idempotency-Key")
+        if key is not None and (not key.strip() or len(key) > 100):
+            raise ValidationError("Invalid Idempotency-Key")
+        serializer.instance = services.create_comment(
+            self.request.user, self.kwargs["pk"], serializer.validated_data, key
+        )
 
 
-class CommentDetail(generics.DestroyAPIView):
+class CommentDetail(SocialResponseMixin, generics.RetrieveUpdateDestroyAPIView):
     serializer_class = CommentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Comment.objects.filter(track__in=tracks_for(self.request.user))
+        return Comment.objects.filter(
+            Q(user=self.request.user)
+            | Q(track__in=tracks_for(self.request.user), user__is_active=True, user__private=False)
+        ).select_related("user")
+
+    def perform_update(self, serializer):
+        serializer.instance = services.edit_comment(
+            self.request.user, serializer.instance.pk, serializer.validated_data
+        )
 
     def perform_destroy(self, instance):
-        if instance.user_id != self.request.user.pk:
-            raise PermissionDenied("Only the comment author may delete it")
-        instance.delete()
+        services.edit_comment(self.request.user, instance.pk)
 
 
-class Feed(generics.ListAPIView):
+class Feed(SocialResponseMixin, generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = ActivitySerializer
+
+    pagination_class = FeedPagination
+    filter_backends = []
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Activity.objects.none()
         follows = Follow.objects.filter(follower=self.request.user).values("followee_id")
         return (
-            Activity.objects.filter(
-                Q(actor_id__in=follows) | Q(actor=self.request.user),
-                Q(actor__private=False) | Q(actor=self.request.user),
-                actor__is_active=True,
-                track__in=tracks_for(self.request.user),
-            )
-            .select_related("actor", "track")
-            .order_by("-created_at", "id")
+            policy.activities()
+            .filter(Q(actor_id__in=follows) | Q(actor=self.request.user))
+            .order_by("-created_at", "-id")
         )
 
 
@@ -180,14 +204,16 @@ class UserActivity(Feed):
         user = get_object_or_404(
             get_user_model(), username=self.kwargs["username"], private=False, is_active=True
         )
-        return (
-            Activity.objects.filter(actor=user, track__in=tracks_for(self.request.user))
-            .select_related("actor", "track")
-            .order_by("-created_at", "id")
-        )
+        qs = policy.activities().filter(actor=user, playlist__isnull=True)
+        kind = self.request.query_params.get("kind")
+        if kind:
+            if kind not in {"like", "repost", "comment", "publish_track"}:
+                raise ValidationError("Invalid activity kind")
+            qs = qs.filter(kind=kind)
+        return qs.order_by("-created_at", "-id")
 
 
-class MyLikes(generics.ListAPIView):
+class MyLikes(SocialResponseMixin, generics.ListAPIView):
     from apps.catalog.serializers import TrackSerializer
 
     serializer_class = TrackSerializer
@@ -208,7 +234,7 @@ class MyReposts(MyLikes):
     relation = "repost"
 
 
-class FollowList(generics.ListAPIView):
+class FollowList(SocialResponseMixin, generics.ListAPIView):
     from apps.accounts.serializers import ProfileSerializer
 
     serializer_class = ProfileSerializer
@@ -232,3 +258,45 @@ class FollowList(generics.ListAPIView):
 
 class FollowingList(FollowList):
     direction = "following"
+
+
+# Explicit scopes also apply when test settings disable default throttles.
+for cls, scope in [
+    (TrackAction, "social_interaction"),
+    (FollowAction, "social_follow"),
+    (Comments, "social_comment"),
+    (CommentDetail, "social_comment"),
+    (Feed, "social_read"),
+    (UserActivity, "social_read"),
+    (MyLikes, "social_read"),
+    (FollowList, "social_read"),
+]:
+    cls.throttle_classes = [ScopedRateThrottle]
+    cls.throttle_scope = scope
+
+
+Comments = extend_schema_view(
+    get=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "ordering",
+                str,
+                enum=[
+                    "created_at",
+                    "-created_at",
+                    "timestamp",
+                    "-timestamp",
+                    "timestamp_ms",
+                    "-timestamp_ms",
+                ],
+            )
+        ]
+    )
+)(Comments)
+UserActivity = extend_schema_view(
+    get=extend_schema(
+        parameters=[
+            OpenApiParameter("kind", str, enum=["like", "repost", "comment", "publish_track"])
+        ]
+    )
+)(UserActivity)

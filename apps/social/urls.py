@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views as v
+from . import notification_views as n
 
 urlpatterns = [
     path("tracks/<uuid:pk>/like/", v.TrackAction.as_view()),
@@ -19,4 +20,12 @@ urlpatterns += [
     path("users/<str:username>/following/", v.FollowingList.as_view()),
     path("me/likes/", v.MyLikes.as_view()),
     path("me/reposts/", v.MyReposts.as_view()),
+]
+
+
+urlpatterns += [
+    path("notifications/", n.NotificationList.as_view()),
+    path("notifications/unread-count/", n.UnreadCount.as_view()),
+    path("notifications/read/", n.BulkRead.as_view()),
+    path("notifications/<uuid:pk>/", n.ReadNotification.as_view()),
 ]

@@ -42,20 +42,79 @@ class Follow(Entity):
 class Comment(Interaction):
     body = models.TextField(max_length=2000)
     timestamp = models.FloatField(null=True, blank=True)
+    offset_ms = models.PositiveBigIntegerField(null=True, blank=True)
+    idempotency_key = models.CharField(max_length=100, null=True, blank=True)
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(
+                fields=["user", "idempotency_key"], name="comment_actor_idempotency"
+            ),
             models.CheckConstraint(
                 condition=models.Q(timestamp__isnull=True) | models.Q(timestamp__gte=0),
                 name="comment_timestamp_nonnegative",
-            )
+            ),
         ]
 
 
 class Activity(Entity):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    track = models.ForeignKey("catalog.Track", on_delete=models.CASCADE)
+    track = models.ForeignKey("catalog.Track", on_delete=models.CASCADE, null=True)
+    playlist = models.ForeignKey("catalog.Playlist", on_delete=models.CASCADE, null=True)
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True)
+    source_key = models.CharField(max_length=150, unique=True, null=True)
     kind = models.CharField(max_length=20)
 
     class Meta:
-        indexes = [models.Index(fields=["actor", "-created_at"])]
+        indexes = [
+            models.Index(fields=["actor", "-created_at"]),
+            models.Index(fields=["actor", "-created_at", "-id"], name="social_actor_feed"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(track__isnull=False, playlist__isnull=True)
+                    | models.Q(track__isnull=True, playlist__isnull=False)
+                ),
+                name="activity_one_target",
+            )
+        ]
+
+
+class Notification(Entity):
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_notifications"
+    )
+    kind = models.CharField(
+        max_length=20, choices=[(k, k) for k in ["follow", "like", "repost", "comment"]]
+    )
+    track = models.ForeignKey("catalog.Track", on_delete=models.CASCADE, null=True)
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True)
+    event_key = models.CharField(max_length=200, unique=True)
+    read_at = models.DateTimeField(null=True)
+    dismissed = models.BooleanField(default=False)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["recipient", "-created_at", "-id"], name="notification_recipient_time"
+            )
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(recipient=models.F("actor")), name="notification_not_self"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(kind="follow", track__isnull=True, comment__isnull=True)
+                    | models.Q(
+                        kind__in=["like", "repost"], track__isnull=False, comment__isnull=True
+                    )
+                    | models.Q(kind="comment", track__isnull=False, comment__isnull=False)
+                ),
+                name="notification_target_kind",
+            ),
+        ]

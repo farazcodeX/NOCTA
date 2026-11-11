@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from .models import Playlist, PlaylistItem, Track
+from apps.social.summary import TrackSummary, TrackList
 from .policy import tracks_for
 
 
@@ -14,6 +15,7 @@ def validate_image(value):
 
 
 class TrackSerializer(serializers.ModelSerializer):
+    social = TrackSummary(source="*", read_only=True)
     duration = serializers.FloatField(source="audio.duration", read_only=True, default=None)
     audio_state = serializers.CharField(source="audio.state", read_only=True, default=None)
     owner = serializers.UUIDField(source="owner_id", read_only=True)
@@ -25,7 +27,9 @@ class TrackSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Track
+        list_serializer_class = TrackList
         fields = [
+            "social",
             "id",
             "owner",
             "title",

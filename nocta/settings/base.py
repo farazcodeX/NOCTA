@@ -251,3 +251,15 @@ for scope, default in {"discovery": "120/minute", "playback_event": "120/hour"}.
     if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
         raise ImproperlyConfigured("Invalid discovery rate")
     REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate
+
+for scope, default in {
+    "social_follow": "60/hour",
+    "social_interaction": "120/hour",
+    "social_comment": "60/hour",
+    "social_notification": "300/hour",
+    "social_read": "300/hour",
+}.items():
+    rate = os.getenv("NOCTA_RATE_" + scope.upper(), default)
+    if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
+        raise ImproperlyConfigured("Invalid social throttle rate")
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate

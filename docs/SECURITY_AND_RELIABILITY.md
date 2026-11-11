@@ -82,3 +82,7 @@ The current media security contract is in [uploads](AUDIO_UPLOADS.md), [processi
 ## Milestone 5 implementation update
 
 M5 public search applies public eligibility in SQL even for the owner; credit/profile joins exclude private/inactive identities. No shared result caching is used. Bound queries use plain tsquery and parameterized ORM/SQL. Qualified engagement needs live JWT session, authorized handoff, elapsed time and hard account/day caps, with transactional deduplication. This does not prove human listening or resist coordinated multi-account attacks. Schedule metric retention; no IP/device fingerprints or raw credentials are stored. Details: PLAYBACK_EVENTS.md.
+
+## Milestone 6 implementation update
+
+M6 derives every actor/recipient from authentication and server ownership. Public feeds/notifications re-evaluate source/profile/media eligibility in SQL. Private profiles stay hidden and unfollow grants nothing. Transactional source keys, DB constraints and row locks prevent duplicate effects; no social writes affect playback metrics. Configurable approximate scoped throttles supplement integrity, not guarantee bot resistance. Comments are plain text and must be escaped by clients. No cached shared private response or raw authentication secret is added. See social policy documents.

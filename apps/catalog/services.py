@@ -81,22 +81,30 @@ def update_track(user, pk, serializer):
     require_owner(actor, track)
     if track.taken_down:
         raise PermissionDenied("Track is under moderation")
+    was_public = track.status == "published" and track.visibility == "public"
     check_artists(actor, serializer.validated_data.get("artists"))
     check_publication(actor, serializer.validated_data, track)
     # Rebind after the lock: PATCH must not save a stale pre-lock instance.
     serializer.instance = track
-    serializer.save()
+    updated = serializer.save()
+    if not was_public:
+        from apps.social.services import publication
+
+        publication(actor, updated)
 
 
 @transaction.atomic
 def create_playlist(user, serializer):
     actor = lock_actor(user)
-    serializer.save(
+    created = serializer.save(
         owner=actor,
         published_at=timezone.now()
         if serializer.validated_data.get("visibility") == "public"
         else None,
     )
+    from apps.social.services import publication
+
+    publication(actor, created)
 
 
 @transaction.atomic
@@ -108,6 +116,7 @@ def update_playlist(user, pk, serializer):
     require_owner(actor, playlist)
     if playlist.taken_down:
         raise PermissionDenied("Playlist is under moderation")
+    was_public = playlist.visibility == "public"
     serializer.instance = playlist
     if (
         playlist.published_at is None
@@ -116,6 +125,11 @@ def update_playlist(user, pk, serializer):
         serializer.save(published_at=timezone.now())
     else:
         serializer.save()
+
+    if not was_public:
+        from apps.social.services import publication
+
+        publication(actor, serializer.instance)
 
 
 def compact_items(playlist, ids):

@@ -5,18 +5,22 @@ from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 
 from .models import AuthSession
+from apps.social.summary import ProfileSummary, ProfileList
 from .sessions import issue_session, rotate_session
 
 User = get_user_model()
 
 
 class ProfileSerializer(serializers.ModelSerializer):
+    social = ProfileSummary(source="*", read_only=True)
     profile_url = serializers.SerializerMethodField()
     avatar_url = serializers.SerializerMethodField()
 
     class Meta:
         model = User
+        list_serializer_class = ProfileList
         fields = [
+            "social",
             "id",
             "username",
             "first_name",

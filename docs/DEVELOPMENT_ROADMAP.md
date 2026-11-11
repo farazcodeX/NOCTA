@@ -111,3 +111,7 @@ Next milestone requires explicit approval. M4 work remains upload isolation/stag
 ## Milestone 5 implementation update
 
 M5 implements native PostgreSQL indexed search, taxonomy discovery, first-public playlist timestamps, qualified engagement daily counters and explainable metadata-related music. Existing social features are preserved from the original repository, not extended. No M6 work is authorized or started. Remaining optimizations include measured taxonomy projections, relevance/language tuning, cursor snapshots and multi-account abuse analysis. External search infrastructure, AI/personalized/social features remain deferred.
+
+## Milestone 6 implementation update
+
+M6 social interactions, comment editing/millisecond offsets, publication activity, optional feed keysets and transactional in-app notifications are implemented on existing models. Private-follow approvals and comment replies remain absent because existing profile privacy/flat comments do not require them. Legacy activity/API behavior is retained where compatible, including track-only public user activity. No M7 moderation/copyright feature, messaging, real-time transport, frontend or social-based playback ranking is started.
