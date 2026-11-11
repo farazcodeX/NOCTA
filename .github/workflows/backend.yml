@@ -30,6 +30,13 @@ jobs:
       - name: Verify preinstalled runner prerequisites
         run: |
           docker --version
+          # Reach the daemon and reject runtimes that silently ignore AppArmor.
+          docker info --format '{{json .SecurityOptions}}' > "$RUNNER_TEMP/nocta-docker-security.json"
+          python -c 'import json, sys; options = json.load(open(sys.argv[1])); sys.exit(0 if "name=apparmor" in options else "Docker daemon does not advertise AppArmor support")' "$RUNNER_TEMP/nocta-docker-security.json"
+          test -r /sys/module/apparmor/parameters/enabled
+          grep -qx Y /sys/module/apparmor/parameters/enabled
+          sudo test -r /sys/kernel/security/apparmor/profiles
+          systemctl show apparmor.service --property=LoadState --property=ActiveState --property=SubState
           test -x /usr/sbin/apparmor_parser
           /usr/sbin/apparmor_parser --version
       - run: uv sync --frozen
@@ -42,6 +49,28 @@ jobs:
       - name: Load scoped decoder AppArmor policy
         run: |
           sudo /usr/sbin/apparmor_parser -r deploy/media-ci.apparmor
+          sudo grep -Fx 'nocta-media-ci (enforce)' /sys/kernel/security/apparmor/profiles
+      - name: Verify hardened runtime tools and actual AppArmor confinement
+        run: |
+          docker run --rm --read-only --tmpfs /tmp:mode=1777,size=512m \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --security-opt "seccomp=$GITHUB_WORKSPACE/deploy/media-worker-seccomp.json" \
+            --security-opt apparmor=nocta-media-ci --memory 1g --cpus 2 \
+            --network none --entrypoint /bin/sh nocta-ci -ec '
+              test "$(id -u)" = 1000
+              for tool in ffmpeg ffprobe bwrap prlimit; do
+                test -x "/usr/bin/$tool"
+              done
+              label="$(cat /proc/self/attr/current)"
+              if [ "$label" != "nocta-media-ci (enforce)" ]; then
+                echo "Required AppArmor profile is not enforced in the test container" >&2
+                exit 1
+              fi
+              grep -Eq "^CapEff:[[:space:]]+0+$" /proc/self/status
+              grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/self/status
+              grep -Eq "^Seccomp:[[:space:]]+2$" /proc/self/status
+              printf "PASS enforced AppArmor profile, non-root tools, dropped capabilities, no-new-privileges and seccomp\n"
+            '
       - run: uv run python scripts/init_env.py
       - name: Full hardened suite, encrypted restore, TLS Nginx and bounded performance
         run: bash scripts/ci_integration.sh
@@ -53,11 +82,13 @@ jobs:
         env:
           DJANGO_SETTINGS_MODULE: nocta.settings.test
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: local-performance-and-query-plans
           path: |
             var/ci-performance.json
             var/ci-query-plans.json
+            ${{ runner.temp }}/nocta-docker-security.json
 
       - run: uv run python manage.py makemigrations --check --dry-run
         env:
