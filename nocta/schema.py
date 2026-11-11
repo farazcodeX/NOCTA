@@ -20,3 +20,8 @@ class PlaybackTicketScheme(OpenApiAuthenticationExtension):
             "name": "ticket",
             "description": "Track-scoped playback capability, expires in 60 seconds; issued only after authorization.",
         }
+
+
+class RestrictedReviewScheme(JWTAuthenticationScheme):
+    name = "reviewJwtAuth"
+    target_class = "apps.moderation.api.RestrictedAuthentication"

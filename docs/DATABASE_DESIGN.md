@@ -123,3 +123,8 @@ M5 adds discovery PlaybackSession (live AuthSession/track/version binding), Play
 ## Milestone 6 implementation update
 
 M6 extends the existing social models additively: Activity explicit playlist/comment links and unique source_key; exactly-one track/playlist constraint; Comment canonical offset_ms and optional actor/idempotency uniqueness; Notification recipient/actor/track/comment FKs, unique event_key, no-self and kind/target constraints. Historical finite comment seconds are backfilled to ms without changing seconds/text/UUID. Existing relationships and activity remain. Actor/time/UUID and recipient/time/UUID indexes support feed and notifications. Actor/track row locks plus existing unique relationship keys make actions safe under concurrency. See SOCIAL_ARCHITECTURE.md.
+
+
+## Milestone 7
+
+Milestone 7 adds Case, CopyrightComplaint, ContentRestriction, AccountEnforcement, Appeal, Evidence and AuditEvent in the existing moderation app. Report gains nullable case/comment/repost relationships; all previous records and UUIDs survive. Explicit target CHECKs, claimant/key and case/kind uniqueness, PROTECT provenance and revision locks preserve integrity. PostgreSQL append-only triggers protect new and historical audits. See MODERATION_ARCHITECTURE.md and AUDIT_LOGGING.md.

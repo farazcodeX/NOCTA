@@ -68,9 +68,13 @@ class AudioView(generics.GenericAPIView):
     def delete(self, request, pk):
         track = get_object_or_404(tracks_for(request.user), pk=pk)
         require_owner(request.user, track)
+        from apps.moderation.policy import require_no_hold
+
+        require_no_hold(track)
         with transaction.atomic():
             get_user_model().objects.select_for_update(no_key=True).get(pk=request.user.pk)
             Track.objects.select_for_update(no_key=True).get(pk=track.pk)
+            require_no_hold(track)
             get_object_or_404(AudioAsset, track=track).delete()
         return Response(status=204)
 

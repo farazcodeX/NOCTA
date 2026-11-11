@@ -86,3 +86,8 @@ M5 public search applies public eligibility in SQL even for the owner; credit/pr
 ## Milestone 6 implementation update
 
 M6 derives every actor/recipient from authentication and server ownership. Public feeds/notifications re-evaluate source/profile/media eligibility in SQL. Private profiles stay hidden and unfollow grants nothing. Transactional source keys, DB constraints and row locks prevent duplicate effects; no social writes affect playback metrics. Configurable approximate scoped throttles supplement integrity, not guarantee bot resistance. Comments are plain text and must be escaped by clients. No cached shared private response or raw authentication secret is added. See social policy documents.
+
+
+## Milestone 7
+
+Milestone 7 integrates live moderation policy, session revocation, staff permission separation, django-otp staff verification and PostgreSQL append-only audit guards. See SECURITY_ASSESSMENT.md, STAFF_SECURITY.md and CONTENT_ENFORCEMENT.md for guarantees and deployment limits.

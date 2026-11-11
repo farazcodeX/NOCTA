@@ -129,3 +129,18 @@ M5 adds pg_trgm and functional indexes; migration role must have CREATE EXTENSIO
 ## Milestone 6 implementation update
 
 M6 adds social migrations and safe canonical-offset backfill. Run bootstrap/migrate before serving new endpoints. Existing Python/PostgreSQL stack and CI decoder policies remain. Review NOCTA_RATE_SOCIAL_* variables in .env.example. Notifications/activity have no new worker/scheduler; they commit transactionally. Historical notifications have no automatic deletion policy. Follow the complete native check, CI-stage container and real Nginx checks documented in MILESTONE_6_REPORT.md.
+
+## Moderation development (M7)
+
+Run `uv sync --frozen`, bootstrap normally, then
+`uv run python manage.py setup_moderation_roles`. No staff members are created or
+automatically promoted. See STAFF_SECURITY.md before granting staff access. Every
+staff session needs MFA, including Django Admin. Run
+`uv run python manage.py expire_enforcement` periodically to record elapsed actions;
+query-time expiry is immediate. Evidence holds have conservative retention: monitor
+capacity, preserve backups, and obtain legal approval for a release policy.
+
+The complete check workflow remains `uv run python scripts/check_backend.py`.
+Native decoder tests need execution outside the surrounding command sandbox so the
+application can establish its own Bubblewrap namespaces; never disable the decoder
+sandbox. The inherited hardened container and real Nginx helper remain supported.

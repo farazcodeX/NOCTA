@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 from apps.audio.models import AudioAsset
 from apps.catalog.models import Track
 from apps.moderation.models import ModerationAction
+from tests.moderation_helpers import authenticate_staff
 from apps.social.models import Comment, Follow, Like, Repost
 
 pytestmark = pytest.mark.django_db
@@ -92,7 +93,7 @@ def test_reports_moderation_and_suspension(community):
     assert r.status_code == 201, r.data
     url = f"/api/v1/reports/{r.data['id']}/resolve/"
     assert c.post(url, {"action": "takedown", "note": "confirmed"}).status_code == 403
-    c.force_authenticate(staff)
+    authenticate_staff(c, staff)
     assert c.post(url, {"action": "takedown", "note": "confirmed"}).status_code == 200
     assert ModerationAction.objects.count() == 1
     assert c.post(url, {"action": "resolve", "note": "again"}).status_code == 400
@@ -103,7 +104,7 @@ def test_reports_moderation_and_suspension(community):
         {"account": str(owner.pk), "reason": "abuse", "details": "Repeated abuse"},
     )
     assert r.status_code == 201
-    c.force_authenticate(staff)
+    authenticate_staff(c, staff)
     assert (
         c.post(
             f"/api/v1/reports/{r.data['id']}/resolve/", {"action": "suspend", "note": "reviewed"}

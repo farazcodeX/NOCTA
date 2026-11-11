@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.postgres.search import SearchVector, SearchQuery, SearchRank, TrigramSimilarity
 from django.db.models import (
+    Prefetch,
     Q,
     Value,
     F,
@@ -22,6 +23,7 @@ from django.db.models.functions import Lower, Cast, Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from apps.catalog.models import Track, Playlist
+from apps.moderation.policy import visible, restricted_accounts
 
 
 def normalize(value):
@@ -47,7 +49,8 @@ def query_text(raw):
 
 def public_tracks():
     return (
-        Track.objects.filter(
+        visible(Track.objects.all(), "track")
+        .filter(
             visibility="public",
             status="published",
             deleted=False,
@@ -57,22 +60,34 @@ def public_tracks():
             audio__state="ready",
         )
         .select_related("owner", "audio")
-        .prefetch_related("artists")
+        .prefetch_related(
+            Prefetch(
+                "artists", queryset=get_user_model().objects.exclude(pk__in=restricted_accounts())
+            )
+        )
     )
 
 
 def public_playlists():
-    return Playlist.objects.filter(
-        visibility="public",
-        deleted=False,
-        taken_down=False,
-        owner__is_active=True,
-        owner__private=False,
-    ).select_related("owner")
+    return (
+        visible(Playlist.objects.all(), "playlist")
+        .filter(
+            visibility="public",
+            deleted=False,
+            taken_down=False,
+            owner__is_active=True,
+            owner__private=False,
+        )
+        .select_related("owner")
+    )
 
 
 def public_profiles():
-    return get_user_model().objects.filter(private=False, is_active=True)
+    return (
+        get_user_model()
+        .objects.filter(private=False, is_active=True)
+        .exclude(pk__in=restricted_accounts())
+    )
 
 
 def matched(qs, text, fields, heading, extra=None, candidates=None):

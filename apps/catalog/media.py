@@ -13,6 +13,7 @@ from apps.audio.services import media_path
 from apps.audio.views import AudioSerializer
 
 from .policy import playlists_for, tracks_for
+from apps.moderation.policy import restricted_accounts
 
 
 class ImageView(generics.GenericAPIView):
@@ -22,7 +23,11 @@ class ImageView(generics.GenericAPIView):
 
     def get(self, request, pk=None, username=None):
         if self.kind == "user":
-            qs = get_user_model().objects.filter(is_active=True)
+            qs = (
+                get_user_model()
+                .objects.filter(is_active=True)
+                .exclude(pk__in=restricted_accounts())
+            )
             if not request.user.is_authenticated or request.user.username != username:
                 qs = qs.filter(private=False)
             field = get_object_or_404(qs, username=username).avatar

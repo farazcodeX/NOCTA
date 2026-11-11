@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from apps.catalog.policy import playlists_for, tracks_for
 
 from .models import Activity, Comment, Follow, Like, Repost
+from apps.moderation.policy import visible, restricted_accounts, content_ids
 from . import services, policy
 from .pagination import FeedPagination
 from rest_framework.throttling import ScopedRateThrottle
@@ -89,7 +90,8 @@ class Comments(SocialResponseMixin, generics.ListCreateAPIView):
         if ordering not in fields:
             raise ValidationError("Unsupported comment ordering")
         return (
-            Comment.objects.filter(
+            visible(Comment.objects.all(), "comment")
+            .filter(
                 Q(user__private=False) | Q(user=self.request.user)
                 if self.request.user.is_authenticated
                 else Q(user__private=False),
@@ -120,10 +122,18 @@ class CommentDetail(SocialResponseMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Comment.objects.filter(
-            Q(user=self.request.user)
-            | Q(track__in=tracks_for(self.request.user), user__is_active=True, user__private=False)
-        ).select_related("user")
+        return (
+            visible(Comment.objects.all(), "comment")
+            .filter(
+                Q(user=self.request.user)
+                | Q(
+                    track__in=tracks_for(self.request.user),
+                    user__is_active=True,
+                    user__private=False,
+                )
+            )
+            .select_related("user")
+        )
 
     def perform_update(self, serializer):
         serializer.instance = services.edit_comment(
@@ -202,7 +212,10 @@ class UserActivity(Feed):
         if getattr(self, "swagger_fake_view", False):
             return Activity.objects.none()
         user = get_object_or_404(
-            get_user_model(), username=self.kwargs["username"], private=False, is_active=True
+            get_user_model().objects.exclude(pk__in=restricted_accounts()),
+            username=self.kwargs["username"],
+            private=False,
+            is_active=True,
         )
         qs = policy.activities().filter(actor=user, playlist__isnull=True)
         kind = self.request.query_params.get("kind")
@@ -233,6 +246,15 @@ class MyLikes(SocialResponseMixin, generics.ListAPIView):
 class MyReposts(MyLikes):
     relation = "repost"
 
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return super().get_queryset()
+        return (
+            super()
+            .get_queryset()
+            .exclude(repost__pk__in=content_ids("repost"), repost__user=self.request.user)
+        )
+
 
 class FollowList(SocialResponseMixin, generics.ListAPIView):
     from apps.accounts.serializers import ProfileSerializer
@@ -246,14 +268,21 @@ class FollowList(SocialResponseMixin, generics.ListAPIView):
         if getattr(self, "swagger_fake_view", False):
             return User.objects.none()
         user = get_object_or_404(
-            User, username=self.kwargs["username"], private=False, is_active=True
+            User.objects.exclude(pk__in=restricted_accounts()),
+            username=self.kwargs["username"],
+            private=False,
+            is_active=True,
         )
         lookup = (
             {"following__followee": user}
             if self.direction == "followers"
             else {"followers__follower": user}
         )
-        return User.objects.filter(**lookup, private=False, is_active=True).order_by("username")
+        return (
+            User.objects.exclude(pk__in=restricted_accounts())
+            .filter(**lookup, private=False, is_active=True)
+            .order_by("username")
+        )
 
 
 class FollowingList(FollowList):

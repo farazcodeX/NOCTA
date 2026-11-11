@@ -3,6 +3,7 @@
 from django.db.models import Count, Q, Value
 from rest_framework import serializers
 from .models import Follow, Like, Repost, Comment
+from apps.moderation.policy import visible, restricted_accounts
 
 
 def prime_tracks(objects, context):
@@ -30,7 +31,12 @@ def prime_tracks(objects, context):
     ]:
         own_filter = Q(user=user) if user.is_authenticated else Q(pk__isnull=True)
         parts.append(
-            model.objects.filter(track_id__in=missing)
+            visible(
+                model.objects.all(),
+                "comment" if model == Comment else "repost" if model == Repost else "like",
+            )
+            .exclude(user_id__in=restricted_accounts())
+            .filter(track_id__in=missing)
             .order_by()
             .values("track_id")
             .annotate(
@@ -71,6 +77,7 @@ def prime_profiles(objects, context):
             Follow.objects.filter(
                 **{key + "__in": missing, other + "__is_active": True, other + "__private": False}
             )
+            .exclude(**{other + "_id__in": restricted_accounts()})
             .values(key)
             .annotate(total=Count("pk"))
         ):

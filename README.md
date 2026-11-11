@@ -86,3 +86,7 @@ Milestone 4: [audio upload API](docs/AUDIO_UPLOADS.md), [worker operation](docs/
 Milestone 5: [search API](docs/SEARCH_API.md), [discovery](docs/DISCOVERY.md), [qualified playback events](docs/PLAYBACK_EVENTS.md), [handoff report](docs/MILESTONE_5_REPORT.md).
 
 Milestone 6: [social architecture](docs/SOCIAL_ARCHITECTURE.md), [notifications](docs/NOTIFICATIONS.md), [activity feed](docs/ACTIVITY_FEED.md), [handoff report](docs/MILESTONE_6_REPORT.md).
+
+## Milestone 7 moderation and staff security
+
+[Architecture](docs/MODERATION_ARCHITECTURE.md), [API](docs/MODERATION_API.md), [staff MFA](docs/STAFF_SECURITY.md), [security assessment](docs/SECURITY_ASSESSMENT.md) and [handoff](docs/MILESTONE_7_REPORT.md). After migrations run `uv run python manage.py setup_moderation_roles`; assign roles only to independently verified staff. Run `uv run python manage.py expire_enforcement` regularly for expiry audit events.

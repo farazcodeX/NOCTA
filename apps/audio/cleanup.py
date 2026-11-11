@@ -33,6 +33,10 @@ def references():
 @transaction.atomic
 def retire(version_id):
     version = MediaVersion.objects.get(pk=version_id)
+    from apps.moderation.models import Evidence
+
+    if Evidence.objects.filter(version=version).exists():
+        return
     owner = get_user_model().objects.select_for_update(no_key=True).get(pk=version.track.owner_id)
     Track.objects.select_for_update(no_key=True).get(pk=version.track_id)
     version = MediaVersion.objects.select_for_update().get(pk=version_id)

@@ -281,3 +281,8 @@ M5 implemented contracts are authoritative in SEARCH_API.md, DISCOVERY.md and PL
 ## Milestone 6 implementation update
 
 M6 retains all existing routes and adds comment GET/PUT/PATCH plus notifications list/unread/read/bulk/dismiss operations. Profiles and tracks gain read-only nested social summaries. Endpoint methods, complete JSON examples, errors, permissions, pagination and limits: FOLLOWING.md, LIKES_AND_REPOSTS.md, COMMENTS.md, ACTIVITY_FEED.md and NOTIFICATIONS.md. Feed opt-in cursors supplement existing pages; legacy user activity remains track-only. No new private-profile access grant or private-follow approval lifecycle exists.
+
+
+## Milestone 7
+
+Milestone 7 adds reporting withdrawal; copyright intake/status; appeals/status; staff cases/transitions/enforce/restore/link-report; copyright/appeal review; audit reads; staff MFA/roles; review-access and owned account/content notices. See [moderation API](MODERATION_API.md) for request, permission, validation and response contracts.
