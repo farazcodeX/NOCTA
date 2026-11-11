@@ -1,8 +1,12 @@
 name: NOCTA backend
 on: [push, pull_request]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17-alpine
@@ -21,7 +25,32 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install uv==0.13.5
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap util-linux
+      - name: Install media isolation dependencies from explicit Ubuntu mirrors
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          # Avoid the runner's mirror+file list, which can retain an unavailable
+          # Azure mirror. Isolate both sources and indexes so stale lists cannot
+          # send package downloads back to that mirror.
+          apt_root="$(mktemp -d "$RUNNER_TEMP/nocta-apt.XXXXXX")"
+          chmod 0755 "$apt_root"
+          mkdir -p "$apt_root/lists/partial"
+          cat > "$apt_root/sources.list" <<'SOURCES'
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main restricted universe multiverse
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main restricted universe multiverse
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main restricted universe multiverse
+          SOURCES
+          apt_options=(
+            -o "Dir::Etc::sourcelist=$apt_root/sources.list"
+            -o "Dir::Etc::sourceparts=-"
+            -o "Dir::State::lists=$apt_root/lists"
+            -o "Acquire::Retries=2"
+            -o "Acquire::http::Timeout=15"
+            -o "Acquire::https::Timeout=15"
+            -o "APT::Update::Error-Mode=any"
+          )
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends ffmpeg bubblewrap util-linux apparmor
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run python manage.py check --database default
@@ -31,7 +60,6 @@ jobs:
         run: docker build --target ci -t nocta-ci .
       - name: Load scoped decoder AppArmor policy
         run: |
-          sudo apt-get install -y apparmor
           sudo apparmor_parser -r deploy/media-ci.apparmor
       - run: uv run python scripts/init_env.py
       - name: Full hardened suite, encrypted restore, TLS Nginx and bounded performance
