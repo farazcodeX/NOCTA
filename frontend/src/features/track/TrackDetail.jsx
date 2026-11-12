@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigationType,
+  useParams,
+} from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Action } from '../../components/Action';
 import { Cover } from '../../components/Media';
@@ -38,7 +43,7 @@ function Failure({ error, retry, busy, heading = 'Couldn’t load this track' })
   const wait = useWait(error);
   return (
     <div className="collection-error" role="alert">
-      <h2>{error?.status === 429 ? 'A little breathing room' : heading}</h2>
+      <h1>{error?.status === 429 ? 'A little breathing room' : heading}</h1>
       <p>
         {error?.status === 429
           ? 'Too many requests. Please wait before trying again.'
@@ -516,6 +521,10 @@ export default function TrackDetail() {
   const viewer = useViewer();
   const query = useTrack(trackId, viewer.scope);
   const location = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [trackId, navigationType]);
   const back = location.state?.returnTo;
   // Reject arbitrary destinations and keep direct/deep links useful.
   const destination =

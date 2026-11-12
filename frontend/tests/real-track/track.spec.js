@@ -51,8 +51,10 @@ test('public detail, artist/artwork, comment paging and timestamp ordering; real
       excluded.push(request.url());
   });
   await page.goto('/discover?mode=recent&tag=synthwave');
+  await page.evaluate(() => window.scrollTo(0, 200));
   await page.getByRole('link', { name: /Midnight Run/ }).click();
   await loaded(page);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(
     page.getByRole('link', { name: 'Mira Vale', exact: true }),
   ).toHaveAttribute('href', /discover\?artist=/);
