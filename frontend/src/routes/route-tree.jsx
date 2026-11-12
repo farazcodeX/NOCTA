@@ -1,3 +1,5 @@
+import AuthPage, { AccountPage } from '../authentication/AuthPages';
+import { AccessBoundary } from '../authentication/AccessBoundary';
 import { ShellFrame } from '../layouts/ShellFrame';
 import Welcome from '../features/home/Welcome';
 import { MissingPage, RouteFailure } from './Fallback';
@@ -8,6 +10,20 @@ export function routeTree() {
     errorElement: <RouteFailure />,
     children: [
       { index: true, element: <Welcome /> },
+      ...[
+        'sign-in',
+        'register',
+        'verify',
+        'forgot-password',
+        'reset-password',
+      ].map((mode) => ({
+        path: `auth/${mode}`,
+        element: <AuthPage key={mode} mode={mode} />,
+      })),
+      {
+        element: <AccessBoundary />,
+        children: [{ path: 'account', element: <AccountPage /> }],
+      },
       { path: '*', element: <MissingPage /> },
     ],
   };

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { ContentSection, BlankState } from '../../components/Notice';
 import { IconAction } from '../../components/Action';
 export default function Welcome() {
@@ -14,7 +15,9 @@ export default function Welcome() {
             label="Notifications — coming soon"
             disabled
           />
-          <IconAction symbol="person" label="Profile — coming soon" disabled />
+          <Link className="action" to="/account">
+            Account
+          </Link>
         </div>
       </div>
       <section className="welcome-feature">

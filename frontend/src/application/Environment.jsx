@@ -4,13 +4,16 @@ import { createQueryCache } from './query';
 import { session } from '../authentication/session';
 export function Environment({ children }) {
   const [cache] = useState(createQueryCache);
-  useEffect(
-    () =>
-      session.listen(() => {
+  useEffect(() => {
+    let previous = session.read();
+    return session.listen(() => {
+      const next = session.read();
+      if (!next || !previous) {
         void cache.cancelQueries();
         cache.clear();
-      }),
-    [cache],
-  );
+      }
+      previous = next;
+    });
+  }, [cache]);
   return <QueryClientProvider client={cache}>{children}</QueryClientProvider>;
 }

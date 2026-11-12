@@ -41,3 +41,15 @@ The player is a presentational placement foundation. There is no Audio element, 
 Runtime dependencies are React, React DOM, React Router DOM and TanStack Query. No UI framework, icon package, external state library, typed client, TypeScript compiler or generator is used. ESLint 9 is pinned to the compatible peer range of the React JSX lint plugin; dependencies install without peer overrides. Vite handles JSX with the React plugin. `package-lock.json` and npm 11.9 provide reproducible installs. Ordinary library declaration metadata can exist in dependencies; it is not source or a TypeScript build step.
 
 Static production hosting requires HTTPS, SPA fallback and an exact allowed API origin or same-origin reverse proxy. CSP and deployed CORS verification belong to deployment integration. Vite dev/preview are local tools. Existing Django code, migrations, schema, backend documentation and deployment files are untouched. A new standalone frontend workflow runs this application's validation and browser checks.
+
+## Milestone 2 account access
+
+The foundation boundaries above describe the pre-authentication milestone. Account
+access is now registered under `/auth/*` with `/account` as a protected route.
+`authentication/client.js` reuses `makeApi` for anonymous auth operations and for
+protected requests with serialized refresh rotation. Credentials remain exclusively
+in `session.js` memory. `useAccount` integrates server profile verification with
+TanStack Query; `AccessBoundary` waits for that verification before rendering.
+Login/logout clear cached account work; token rotation retains the same account.
+Reload deliberately returns to an anonymous session. See the Milestone 2 report
+for the complete supported flows, validation and security limits.
