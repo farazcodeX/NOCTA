@@ -174,3 +174,43 @@ it('accepts Browse pagination from the generated contract while retaining strict
   ).rejects.toThrow('Unknown query parameter');
   expect(send).toHaveBeenCalledTimes(1);
 });
+
+it('retrieves authorized raster artwork through the existing transport without putting credentials in URLs', async () => {
+  const credentials = makeSession();
+  credentials.set({ access: 'private-access', refresh: 'private-refresh' });
+  const send = vi.fn(
+    async () =>
+      new Response(new Uint8Array([1, 2, 3]), {
+        headers: { 'content-type': 'image/png' },
+      }),
+  );
+  const request = makeApi({ origin, credentials, send });
+  const blob = await request('tracks_artwork_retrieve', {
+    parameters: { id: 'track-id' },
+    responseType: 'image',
+  });
+  expect(blob.type).toBe('image/png');
+  expect(send.mock.calls[0][0].href).toBe(
+    origin + '/api/v1/tracks/track-id/artwork/',
+  );
+  expect(send.mock.calls[0][1].headers.get('authorization')).toBe(
+    'Bearer private-access',
+  );
+  send.mockResolvedValue(
+    new Response('<svg></svg>', {
+      headers: { 'content-type': 'image/svg+xml' },
+    }),
+  );
+  await expect(
+    request('tracks_artwork_retrieve', {
+      parameters: { id: 'track-id' },
+      responseType: 'image',
+    }),
+  ).rejects.toThrow('Expected safe raster artwork');
+  await expect(
+    request('tracks_retrieve', {
+      parameters: { id: 'track-id' },
+      responseType: 'image',
+    }),
+  ).rejects.toThrow('Unsupported response type');
+});
