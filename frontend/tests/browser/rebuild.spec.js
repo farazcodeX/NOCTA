@@ -2,6 +2,14 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readdir, readFile } from 'node:fs/promises';
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/**', (route) =>
+    route.fulfill({
+      json: { count: 0, next: null, previous: null, results: [] },
+    }),
+  );
+});
+
 const sizes = [
   [1440, 1114],
   [1280, 900],
@@ -22,7 +30,7 @@ for (const [width, height] of sizes) {
       if (request.url().includes('/api/v1/')) apiCalls.push(request.url());
     });
     await page.goto('/');
-    await expect(page.getByText('Make room for new favorites')).toBeVisible();
+    await expect(page.getByText('No trending now yet')).toBeVisible();
     await expect(
       page.getByRole('navigation', {
         name: width < 768 ? 'Mobile navigation' : 'Desktop navigation',
@@ -41,6 +49,8 @@ for (const [width, height] of sizes) {
       path: `docs/screenshots/live-${width}.png`,
       fullPage: true,
     });
+    expect(apiCalls.length).toBeGreaterThan(0);
+    apiCalls.length = 0;
     await page.goto('/design-review');
     await expect(page.getByRole('note')).toContainText('Design samples');
     expect(
@@ -194,7 +204,7 @@ test('unknown routes recover and production ships no design samples', async ({
   await page.getByRole('link', { name: 'Back to home' }).click();
   await expect(page).toHaveURL('http://127.0.0.1:5173/');
   await page.goto('http://127.0.0.1:4173/');
-  await expect(page.getByText('Make room for new favorites')).toBeVisible();
+  await expect(page.getByText('No trending now yet')).toBeVisible();
   for (const route of ['design-review', 'style-guide']) {
     await page.goto(`http://127.0.0.1:4173/${route}`);
     await expect(page.getByText('Page not found')).toBeVisible();

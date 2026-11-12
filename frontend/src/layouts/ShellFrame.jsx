@@ -2,7 +2,7 @@ import { Link, Outlet } from 'react-router-dom';
 import { DesktopRail } from './DesktopRail';
 import { MobileTabs } from './MobileTabs';
 import { TransportBar } from './TransportBar';
-import { SearchField } from '../components/Fields';
+import { CatalogSearchEntry } from '../features/discovery/SearchEntry';
 import { useSyncExternalStore } from 'react';
 import { session } from '../authentication/session';
 export function ShellFrame({ presentation, children }) {
@@ -15,7 +15,7 @@ export function ShellFrame({ presentation, children }) {
       <DesktopRail presentation={presentation} />
       <div className="workspace">
         <header className="headbar">
-          <SearchField disabled label="Search — coming soon" />
+          <CatalogSearchEntry presentation={presentation} />
           <Link className="action" to={pair ? '/account' : '/auth/sign-in'}>
             {pair ? 'Account' : 'Sign in'}
           </Link>
