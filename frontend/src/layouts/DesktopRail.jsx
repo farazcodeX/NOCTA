@@ -9,7 +9,9 @@ export function DesktopRail({ presentation }) {
       </Link>
       <nav aria-label="Desktop navigation">
         {destinations
-          .filter(({ text }) => ['Home', 'Search', 'Library'].includes(text))
+          .filter(({ text }) =>
+            ['Home', 'Discover', 'Search', 'Library'].includes(text),
+          )
           .map((item) =>
             item.url ? (
               <NavLink

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Symbol } from './Symbol';
 export function Cover({
   url,
@@ -5,11 +6,14 @@ export function Cover({
   className = '',
   round = false,
 }) {
+  const [failed, setFailed] = useState(null);
   return (
     <div className={`cover ${round ? 'round-cover' : ''} ${className}`}>
-      {url ? (
+      {url && failed !== url ? (
         <img
           src={url}
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(url)}
           alt={description}
           width="400"
           height="400"

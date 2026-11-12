@@ -1,0 +1,344 @@
+.discovery-page {
+  display: grid;
+  gap: var(--s12);
+  min-width: 0;
+}
+.discovery-page .content-section {
+  margin-block: 0;
+}
+.discovery-page .home-top {
+  margin-bottom: 0;
+}
+.discovery-intro .action {
+  margin-top: var(--s6);
+  width: fit-content;
+}
+.discovery-page-heading {
+  display: grid;
+  gap: var(--s4);
+  padding-top: var(--s8);
+}
+.discovery-page-heading small {
+  color: var(--purple-bright);
+  letter-spacing: 0.12em;
+  font-weight: 600;
+}
+.discovery-page-heading h1 {
+  max-width: 24ch;
+  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+  letter-spacing: -0.035em;
+}
+.discovery-page-heading p,
+.section-heading > span,
+.section-heading > p {
+  color: var(--ink-secondary);
+}
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.section-heading h2 {
+  margin: 0;
+}
+.section-heading > span {
+  font-size: var(--font-meta);
+}
+.discovery-section {
+  display: grid;
+  gap: var(--s6);
+  min-width: 0;
+}
+.discovery-collection {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--s6);
+}
+.discovery-collection .cover-card {
+  width: auto;
+  min-width: 0;
+}
+.discovery-collection .cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.discovery-collection .cover-card h3,
+.discovery-collection .cover-card p {
+  overflow-wrap: anywhere;
+}
+.discovery-collection .cover-card {
+  transition: transform var(--motion);
+}
+@media (hover: hover) {
+  .discovery-collection .cover-card:hover {
+    transform: translateY(-2px);
+  }
+}
+.discovery-track-list {
+  display: grid;
+  gap: var(--s3);
+}
+.discovery-track-list .track-line {
+  padding-block: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+.discovery-track-list .track-text {
+  min-width: 0;
+}
+.discovery-track-list h3,
+.discovery-track-list p {
+  overflow-wrap: anywhere;
+}
+.discovery-artists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--s6);
+}
+.discovery-artists .artist-tile {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.discovery-artists h3 {
+  overflow-wrap: anywhere;
+}
+.discovery-artists .discovery-link {
+  font-size: 0.875rem;
+}
+.discovery-link {
+  display: inline-flex;
+  min-height: var(--touch);
+  align-items: center;
+}
+.taxonomy {
+  display: grid;
+  gap: var(--s5);
+  min-width: 0;
+}
+.taxonomy-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s8);
+}
+.taxonomy-options,
+.search-categories,
+.discovery-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.taxonomy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--touch);
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--panel-soft);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.taxonomy-chip span {
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+}
+.taxonomy-chip[aria-pressed='true'] {
+  background: var(--purple-wash);
+  border-color: var(--purple-bright);
+  color: var(--lavender);
+}
+.taxonomy-chip:hover {
+  border-color: var(--purple-bright);
+}
+.discovery-filters label {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.discovery-filters select {
+  min-height: var(--touch);
+  padding: var(--s2) var(--s4);
+  background: var(--panel-soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-small);
+  max-width: 100%;
+}
+.catalog-search {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--r-card);
+}
+.catalog-search .search-field {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.catalog-search .search-field input {
+  min-width: 0;
+  width: 100%;
+}
+.catalog-search .action {
+  flex-shrink: 0;
+}
+.search-filter-panel {
+  border-block: 1px solid var(--line);
+  padding-block: var(--s4);
+}
+.search-filter-panel summary {
+  cursor: pointer;
+  min-height: var(--touch);
+  display: list-item;
+  align-content: center;
+  color: var(--lavender);
+}
+.search-filter-panel .taxonomy-pair {
+  margin-top: var(--s6);
+}
+.search-result-list {
+  display: grid;
+  gap: var(--s4);
+}
+.search-result {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding-block: var(--s4);
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+  animation: discovery-enter 160ms ease;
+}
+.search-result > div:last-child {
+  min-width: 0;
+}
+.search-result h3,
+.search-result p {
+  overflow-wrap: anywhere;
+}
+.search-result small {
+  color: var(--purple-bright);
+  text-transform: capitalize;
+}
+.search-result p {
+  color: var(--ink-secondary);
+  margin-top: var(--s2);
+}
+.search-result .cover {
+  width: var(--cover-row);
+  height: var(--cover-row);
+  flex-shrink: 0;
+}
+.search-guidance {
+  color: var(--ink-secondary);
+  padding-block: var(--s6);
+}
+.collection-loading {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s4);
+}
+.collection-loading .placeholder {
+  width: auto;
+  min-height: 7rem;
+}
+.collection-error {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s6);
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+.collection-error p {
+  color: var(--ink-secondary);
+}
+.collection-error .action,
+.discovery-section > .action,
+.taxonomy > .action {
+  justify-self: start;
+}
+@keyframes discovery-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 767px) {
+  .discovery-page {
+    gap: var(--s8);
+  }
+  .discovery-page-heading {
+    padding-top: 0;
+  }
+  .discovery-collection {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(8.25rem, 42%);
+    grid-template-columns: none;
+    overflow-x: auto;
+    padding-bottom: var(--s3);
+    scroll-snap-type: x proximity;
+  }
+  .discovery-collection .cover-card {
+    scroll-snap-align: start;
+  }
+  .taxonomy-pair {
+    grid-template-columns: 1fr;
+  }
+  .discovery-artists {
+    grid-template-columns: 1fr;
+  }
+  .catalog-search {
+    flex-wrap: wrap;
+  }
+  .catalog-search .search-field {
+    flex-basis: calc(100% - 5rem);
+  }
+  .catalog-search > .action:last-child {
+    width: 100%;
+  }
+  .search-categories {
+    gap: var(--s2);
+  }
+  .search-categories .taxonomy-chip {
+    padding-inline: var(--s3);
+  }
+}
+.headbar-search {
+  width: min(45%, 30rem);
+}
+.headbar .headbar-search .search-field {
+  width: 100%;
+}
+.discovery-artists .artist-tile > div:not(.cover) {
+  min-width: 8rem;
+}
+.discovery-collection .cover-card h3,
+.discovery-collection .cover-card p,
+.discovery-track-list .track-text h3,
+.discovery-track-list .track-text p,
+.discovery-artists .artist-tile h3,
+.search-result h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.search-result p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}

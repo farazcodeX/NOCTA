@@ -1,3 +1,5 @@
+import Discover from '../features/discovery/Discover';
+import Search from '../features/discovery/Search';
 import AuthPage, { AccountPage } from '../authentication/AuthPages';
 import { AccessBoundary } from '../authentication/AccessBoundary';
 import { ShellFrame } from '../layouts/ShellFrame';
@@ -10,6 +12,8 @@ export function routeTree() {
     errorElement: <RouteFailure />,
     children: [
       { index: true, element: <Welcome /> },
+      { path: 'discover', element: <Discover /> },
+      { path: 'search', element: <Search /> },
       ...[
         'sign-in',
         'register',

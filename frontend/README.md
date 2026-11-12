@@ -105,3 +105,38 @@ controlled response fixtures for refresh races and UI error/loading checks.
 
 See [Milestone 2 engineering report](docs/MILESTONE_2_AUTHENTICATION.md) for scope,
 security behavior, actual validation and outstanding design-reference access.
+
+## Milestone 3: discovery and search
+
+Home now reads public trending/recent/popular tracks, artists, playlists and genre
+metadata. `/discover` supports track ordering and server-derived genre/tag/artist
+filters. `/search` supports the backend's all/track/artist/profile/playlist types,
+300ms debounced URL queries, track sorting and genre/tag filters, and Load more.
+There is no personalized music recommendation endpoint: these are public catalog
+views for both signed-in and anonymous visitors. Cards do not start playback or
+link to unimplemented detail pages.
+
+The Vite development server proxies `/api` to local Django on port 8000 while
+preserving the frontend Host for pagination. The existing `VITE_API_ORIGIN` option
+still supports a separate trusted API origin. Production and Vite preview need a
+same-origin API reverse proxy or an explicit API origin with appropriate CORS;
+the development proxy is not production infrastructure.
+
+Run the regular check/browser commands above, plus the M2 real-auth runner to
+verify authentication. For discovery against a disposable PostgreSQL database:
+
+```sh
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-discovery-backend.mjs
+```
+
+This requires the existing Python `.venv`, reachable local PostgreSQL with
+permission to create/drop test databases, and free port 8003. It migrates a uniquely
+named test database, seeds controlled catalog metadata, starts the actual Django
+API, runs eight browser tests, then stops its process and drops the database.
+No production data or backend files are changed. Audio metadata is a test fixture;
+this suite does not process or stream audio. One browser scenario injects a 503 to
+exercise retry, then resumes real backend responses. Browser screenshots are
+written under `/tmp`. The fixtures never enter the production bundle.
+
+See [M3 API mapping](docs/M3_API_MAPPING.md) and the engineering report provided in
+the milestone chat for the audited contract, validation and known limitations.

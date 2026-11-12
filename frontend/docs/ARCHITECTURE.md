@@ -53,3 +53,25 @@ TanStack Query; `AccessBoundary` waits for that verification before rendering.
 Login/logout clear cached account work; token rotation retains the same account.
 Reload deliberately returns to an anonymous session. See the Milestone 2 report
 for the complete supported flows, validation and security limits.
+
+## Milestone 3 public collections
+
+`features/discovery/data.js` owns public collection query keys, infinite paging,
+URL search validation and result deduplication. Discovery calls reuse the M2
+client's anonymous transport: public reads remain usable when signed out or when
+an unrelated bearer session expires. The public endpoints apply the same visibility
+policy to every visitor. Account changes still cancel and clear Query caches.
+
+`Collection.jsx` reuses the existing CoverCard, TrackLine, ArtistTile and status
+primitives. `Search.jsx` coordinates local input with shareable Router parameters,
+300ms debounce, categories, track filters and ordering. Keys separate operation,
+filters and page size; AbortSignals prevent stale queries from committing data.
+Only the server's next page number is followed after validating origin and path;
+filters and ordering remain the original request's values. Search result records
+have no artwork or embedded profile details; those fields are not invented.
+
+Home uses small initial collections with explicit incremental loading; Discover
+and Search use 12-item pages. Existing Query freshness, retry and cache lifetimes
+are retained. No global discovery store, playback implementation or dependency was
+added. The Vite-only API proxy supports local development; deployment routing and
+cross-origin CORS remain explicit infrastructure configuration.

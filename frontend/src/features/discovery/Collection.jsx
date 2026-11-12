@@ -1,0 +1,247 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Cover,
+  ArtistTile,
+  TrackLine,
+  CoverCard,
+} from '../../components/Media';
+import { BlankState, Placeholder } from '../../components/Notice';
+import { Action } from '../../components/Action';
+import { useCollection } from './data';
+import { apiOrigin } from '../../services/origin';
+
+export function imageUrl(value) {
+  if (!value) return undefined;
+  try {
+    const origin = apiOrigin(
+      import.meta.env.VITE_API_ORIGIN,
+      window.location.origin,
+    );
+    const url = new URL(value, origin);
+    // The backend serves authorized artwork itself; do not send referrers to arbitrary hosts.
+    if (
+      url.origin !== origin ||
+      !['https:', 'http:'].includes(url.protocol) ||
+      url.username ||
+      url.password
+    )
+      return undefined;
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+export function TrackCard({ track, row = false, index, artists = [] }) {
+  const names = artists
+    .filter((artist) => track.artists?.includes(artist.id))
+    .map((artist) => artist.username);
+  const subtitle = [
+    names.join(', '),
+    track.genre,
+    Number.isFinite(track.duration)
+      ? `${Math.floor(track.duration / 60)}:${String(Math.floor(track.duration % 60)).padStart(2, '0')}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return row ? (
+    <TrackLine
+      title={track.title}
+      subtitle={subtitle}
+      image={imageUrl(track.artwork_url)}
+      number={index + 1}
+    />
+  ) : (
+    <CoverCard
+      title={track.title}
+      subtitle={subtitle}
+      image={imageUrl(track.artwork_url)}
+    />
+  );
+}
+export function ArtistCard({ artist }) {
+  return (
+    <ArtistTile
+      name={artist.username}
+      image={imageUrl(artist.avatar_url)}
+      action={
+        <Link
+          className="discovery-link"
+          to={`/discover?artist=${encodeURIComponent(artist.id)}`}
+        >
+          Browse tracks
+          <span className="visually-hidden"> by {artist.username}</span>
+        </Link>
+      }
+    />
+  );
+}
+export function SearchResult({ result }) {
+  return (
+    <article className="search-result">
+      <Cover />
+      <div>
+        <small>{result.kind}</small>
+        <h3>{result.label}</h3>
+        {result.summary && <p>{result.summary}</p>}
+      </div>
+    </article>
+  );
+}
+export function CollectionState({ result, label, children }) {
+  const delay =
+    result.error?.waitSeconds ?? (result.error?.status === 429 ? 60 : 0);
+  const waitUntil = result.errorUpdatedAt + delay * 1000;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!result.isError) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [result.isError]);
+  const wait = delay > 0 ? Math.max(0, Math.ceil((waitUntil - now) / 1000)) : 0;
+  if (result.isPending)
+    return (
+      <div className="collection-loading" aria-label={`Loading ${label}`}>
+        <Placeholder label={`Loading ${label}`} kind="card" />
+        <Placeholder label="Loading item" kind="card" />
+        <Placeholder label="Loading item" kind="card" />
+      </div>
+    );
+  return (
+    <>
+      {result.items.length > 0
+        ? children
+        : !result.isError && (
+            <BlankState heading={`No ${label.toLowerCase()} yet`}>
+              There’s nothing to show here right now. Try another filter or
+              return later.
+            </BlankState>
+          )}
+      {result.isError && (
+        <div role="alert" className="collection-error">
+          <h3>
+            {result.error?.status === 429
+              ? 'A little breathing room'
+              : `Couldn’t load ${label.toLowerCase()}`}
+          </h3>
+          <p>
+            {result.error?.status === 429
+              ? 'Too many requests. Please wait before trying again.'
+              : 'Please check your connection and try again.'}
+          </p>
+          <Action
+            tone="outline"
+            disabled={wait > 0 || result.isFetching}
+            onClick={() =>
+              result.isFetchNextPageError
+                ? result.fetchNextPage()
+                : result.refetch()
+            }
+          >
+            {wait > 0 ? `Try again in ${wait}s` : 'Try again'}
+          </Action>
+        </div>
+      )}
+      {result.hasNextPage && !result.isError && (
+        <Action
+          tone="outline"
+          disabled={result.isFetchingNextPage}
+          onClick={() => result.fetchNextPage()}
+        >
+          {result.isFetchingNextPage
+            ? 'Loading more…'
+            : `Load more ${label.toLowerCase()}`}
+        </Action>
+      )}
+    </>
+  );
+}
+export function TrackCollection({
+  title,
+  mode,
+  row = false,
+  filters = {},
+  artists = [],
+  pageSize = 12,
+}) {
+  const result = useCollection(
+    'discovery_tracks_retrieve',
+    { mode, ...filters },
+    true,
+    pageSize,
+  );
+  return (
+    <section className="content-section discovery-section" aria-label={title}>
+      <div className="section-heading">
+        <h2>{title}</h2>
+        <span>
+          {mode === 'trending' || mode === 'popular'
+            ? 'Public listening activity'
+            : 'From the catalog'}
+        </span>
+      </div>
+      <CollectionState result={result} label={title}>
+        <div
+          className={row ? 'discovery-track-list' : 'discovery-collection'}
+          tabIndex={row ? undefined : 0}
+          role={row ? undefined : 'group'}
+          aria-label={row ? undefined : `${title} collection`}
+        >
+          {result.items.map((track, index) => (
+            <TrackCard
+              key={track.id}
+              track={track}
+              row={row}
+              index={index}
+              artists={artists}
+            />
+          ))}
+        </div>
+      </CollectionState>
+    </section>
+  );
+}
+export function ArtistCollection() {
+  const result = useCollection('discovery_artists_list');
+  return (
+    <section className="content-section discovery-section" aria-label="Artists">
+      <h2>Artists</h2>
+      <CollectionState result={result} label="Artists">
+        <div className="discovery-artists">
+          {result.items.map((artist) => (
+            <ArtistCard key={artist.id} artist={artist} />
+          ))}
+        </div>
+      </CollectionState>
+    </section>
+  );
+}
+export function PlaylistCollection() {
+  const result = useCollection('discovery_playlists_list');
+  return (
+    <section
+      className="content-section discovery-section"
+      aria-label="Public playlists"
+    >
+      <h2>Public playlists</h2>
+      <CollectionState result={result} label="Playlists">
+        <div
+          className="discovery-collection"
+          tabIndex={0}
+          role="group"
+          aria-label="Playlist collection"
+        >
+          {result.items.map((playlist) => (
+            <CoverCard
+              key={playlist.id}
+              title={playlist.title}
+              subtitle={playlist.description}
+              image={imageUrl(playlist.artwork_url)}
+            />
+          ))}
+        </div>
+      </CollectionState>
+    </section>
+  );
+}

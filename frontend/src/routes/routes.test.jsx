@@ -1,28 +1,41 @@
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { routeTree } from './route-tree';
 import { AccessBoundary } from '../authentication/AccessBoundary';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import { session } from '../authentication/session';
+beforeEach(() =>
+  vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({ count: 0, next: null, previous: null, results: [] }),
+          { headers: { 'content-type': 'application/json' } },
+        ),
+    ),
+);
 afterEach(() => session.forget());
 describe('application routes and access foundations', () => {
   it('renders an honest shell with no fabricated live music', async () => {
     render(
-      <RouterProvider
-        router={createMemoryRouter(routeTree(), { initialEntries: ['/'] })}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider
+          router={createMemoryRouter(routeTree(), { initialEntries: ['/'] })}
+        />
+      </QueryClientProvider>,
     );
     expect(await screen.findByRole('main')).toBeVisible();
-    expect(screen.getByText('Make room for new favorites')).toBeVisible();
+    expect(await screen.findByText('No trending now yet')).toBeVisible();
     expect(screen.queryByText('Neon Streets')).not.toBeInTheDocument();
   });
   it('uses a working fallback for unimplemented and unknown paths', async () => {
     render(
       <RouterProvider
         router={createMemoryRouter(routeTree(), {
-          initialEntries: ['/search'],
+          initialEntries: ['/not-implemented'],
         })}
       />,
     );

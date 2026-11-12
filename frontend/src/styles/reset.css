@@ -3,6 +3,7 @@
 @import './frame.css';
 @import './pages.css';
 @import './authentication.css';
+@import './discovery.css';
 * {
   box-sizing: border-box;
 }
