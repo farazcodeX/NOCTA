@@ -1,10 +1,29 @@
-# NOCTA — React JavaScript foundation
+# NOCTA frontend
 
-A clean React.js + JavaScript + JSX rebuild from backend Milestone 8. This directory was created from scratch after removing the previous frontend branch; no previous frontend components, configuration or application architecture were copied.
+NOCTA is a music discovery and social platform with a Django/DRF/PostgreSQL
+backend and a responsive React web frontend. This application uses **JavaScript
+and JSX**, Vite, React Router, TanStack Query and the existing NOCTA design tokens.
+It is not a native iOS application.
 
-## Start
+## Implemented
 
-Node 24 LTS, minimum 24.15; npm 11.9.0. From the repository root:
+- **M1:** responsive desktop/mobile shells, reusable components and design system.
+- **M2:** registration, username sign-in, verification/resend, password recovery,
+  reset, memory-only sessions, serialized refresh rotation and protected `/account`.
+- **M3:** public Home discovery, `/discover` filtering, taxonomy, artists, playlists,
+  and `/search` with categories, sorting, 300ms debounce, URL state and pagination.
+- **M3.1:** additive artist identities, search images, accurate Browse pagination
+  schema and mandatory real-backend integration jobs in the frontend workflow.
+
+Playback, uploads, track detail, playlist editing and social interaction controls
+remain unavailable. The persistent player is a presentation shell. Public discovery
+is not personalized: no personalized music recommendation endpoint exists.
+
+## Development
+
+Requirements: Node 24 LTS **24.15+**, npm **11.9.0**; Python 3.12/3.13 and local
+PostgreSQL 17 for Django/integration tests. See the root README for `uv sync --frozen`,
+private local environment initialization, PostgreSQL and backend bootstrap.
 
 ```sh
 cd frontend
@@ -12,131 +31,94 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. No backend service is required to render the shell. Discovery, sign-in, search, uploading, social features and playback belong to later milestones.
+Vite serves port 5173 and proxies `/api` to Django on `127.0.0.1:8000`, retaining
+the frontend Host so generated pagination links remain on the trusted origin.
+Without Django, catalog pages show unavailable states; the shell still renders.
 
-The real `/` route presents honest empty/unavailable states. Development-only visual destinations:
+For a separate API origin, copy `.env.example` to ignored `.env.local` and configure
+`VITE_API_ORIGIN` with an **origin only**, without `/api/v1/`, credentials, query or
+fragment. Restart Vite after changes. HTTPS is required except for loopback-to-loopback
+local development. Separate origins require exact backend CORS configuration.
+Production hosting needs SPA fallback, HTTPS and an API reverse proxy or explicit
+API origin/CORS. The development proxy is not production hosting.
 
-- `/design-review` shows the populated approved desktop/iPhone Home compositions with a visible sample notice. Sample music and geometric artwork never appear in the production application.
-- `/style-guide` demonstrates reusable components, modal/drawer/sheet presentations and material/accessibility fallbacks.
+Tokens remain an atomic **in-memory** pair: reload signs out. No access/refresh
+credentials belong in browser storage, cookies, URLs or build-time configuration.
+The backend uses bearer JSON tokens, not JWT HttpOnly cookies; ordinary API calls
+omit cookies and do not use Django Admin's session/CSRF flow.
 
-The browser application remains responsive web, not native iOS. The linked Apple design principles inform web-safe controls, layout, focus and materials.
+## Architecture
 
-## Commands
+- `src/application`: providers and shared Query policies.
+- `src/routes`, `src/layouts`: routing, protected account and responsive shells.
+- `src/authentication`: the existing memory store and serialized auth client.
+- `src/services`: trusted-origin fetch transport and schema-derived operation catalog.
+- `src/features/discovery`: collection queries, safe pagination, search and taxonomy.
+- `src/components`, `src/styles`, `src/design-system`: reusable UI and tokens.
+
+Track `artists` remains the writable UUID list; read-only `artist_details` supplies
+names and nullable avatar URLs without a separate artist-page lookup. Search's
+nullable `image_url` points to the existing protected artwork/avatar routes.
+See [API mapping](docs/M3_API_MAPPING.md) and [architecture](docs/ARCHITECTURE.md).
+
+## Checks
+
+Run from `frontend/`:
 
 ```sh
 npm run check
 CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-auth-backend.mjs
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-discovery-backend.mjs
 npm run build
 npm run preview
 ```
 
-`check` validates JavaScript-only sources and dependencies, plain-JS syntax, JSX/ESLint, formatting, the backend contract, Vitest and production bundling. Browser tests start both local servers, so build before running them. Without a system Chromium, use `npx playwright install chromium` and omit `CHROMIUM_EXECUTABLE_PATH`.
+`check` runs source-language validation, lint, formatting, contract drift, Vitest and
+production bundling. Build before browser tests: Playwright starts dev and preview
+servers on ports 5173/4173. Both ports must be free for integration suites. If no
+system browser exists, use `npx playwright install chromium` and omit the executable
+variable. Preview uses port 4173; it needs production-style API configuration.
 
-Preview serves the production build on <http://localhost:4173>. Vite dev/preview are local development tools, not production hosting.
+The shell browser suite uses controlled empty API fixtures. The two real runners
+use actual browser requests through Vite to Django, with no API-response forwarding
+interceptor. They reuse one lifecycle helper and root `scripts/frontend_integration.py`:
 
-## Backend configuration
+- Migrate a uniquely named disposable PostgreSQL database using the configured local
+  role, which needs create/drop database permission; never use production credentials.
+- Use temporary private media/mail directories; no real email is sent.
+- Auth exercises registration, verification, real access expiry/refresh rotation,
+  rejected refresh reuse, logout, protection, recovery and reset. Its shortened
+  access lifetime and faster password hasher are process-local test settings.
+- Discovery seeds controlled catalog metadata and real stored images rasterized
+  from existing approved SVG assets. It covers categories, filters, pagination,
+  identity/image contracts and responsive accessibility. Loading/error scenarios
+  deliberately delay or fail requests, then resume actual backend responses.
+- Stop the owned server and drop the database on completion. Fixtures never enter
+  production bundles. Audio metadata is a fixture; no processing/streaming is tested.
 
-`.env.example` contains public build-time configuration only. Copy it to `.env.local` when API integration is needed. `VITE_API_ORIGIN` is an origin, without `/api/v1/`, credentials, query or fragment. Empty uses the frontend origin. HTTPS is required except for loopback frontend-to-loopback backend development.
+The frontend workflow separates static/unit/build and shell checks from mandatory
+`auth` and `discovery` integration jobs, each with ephemeral PostgreSQL 17. Missing
+prerequisites and failing integration tests fail CI. Workflow configuration is not
+proof of a successful hosted run; inspect its actual results.
 
-No secrets or JWTs belong in environment variables, URLs or storage. Access/refresh tokens are held as an atomic in-memory pair; reload loses them. The foundation does not implement login or refresh behavior. Future features must follow `../docs/REACT_INTEGRATION_GUIDE.md`.
+## Contract and visual evidence
 
-The backend OpenAPI file produces a plain JSON operation catalog:
+Regenerate API artifacts from their sources, never by editing generated output:
 
 ```sh
+# repository root
+uv run python scripts/export_openapi.py
+uv run python scripts/export_api_reference.py
+# frontend/
 npm run contract:update
 npm run contract:check
 ```
 
-No TypeScript compiler, types generator, TypeScript syntax or configuration is used. Installed third-party libraries can ship their own declaration metadata; those files are not application sources or a TypeScript build requirement.
+Development-only `/design-review` and `/style-guide` remain sample/reference views
+and are excluded from the production bundle. They are not API-backed product data.
+Original design exports under `design/originals/` remain unchanged.
 
-## Sources and handoff
-
-- [Original PNGs and hash manifest](design/manifest.json)
-- [Design specification and comparison](design/SPECIFICATION.md)
-- [Architecture and integration boundary](docs/ARCHITECTURE.md)
-- [Reset and rebuild report](docs/REBUILD_REPORT.md)
-- [Actual browser screenshots](docs/screenshots)
-
-Production static hosting needs SPA fallback handling, HTTPS and an appropriate exact API CORS origin or same-origin reverse proxy. This task does not change the completed backend or its deployment.
-
-## Continuous integration
-
-The Ubuntu 24.04 GitHub-hosted runner already supplies Google Chrome and its system
-libraries. CI selects that executable through `CHROMIUM_EXECUTABLE_PATH` and runs the
-full Playwright suite. It does not invoke `playwright install --with-deps`, which
-previously stalled on Ubuntu mirror DNS failures. A missing browser fails the job;
-browser tests are never skipped. Local machines without a browser can still use the
-installation command documented above.
-
-The feature branch includes a merge of `main` to reconcile PR #12. `main` had already
-received the discarded TypeScript frontend through PR #11. The merge retains the
-JavaScript rebuild and removes the superseded TypeScript tree and workflow; no
-backend file or backend milestone branch is changed.
-
-## Milestone 2: account access
-
-`/auth/sign-in`, `/auth/register`, `/auth/verify`, `/auth/forgot-password` and
-`/auth/reset-password` use the real Django API. `/account` verifies the current
-session before rendering account details. Email verification and recovery accept
-one-time tokens pasted from email; credentials are never put in URLs.
-
-Configure `VITE_API_ORIGIN=http://127.0.0.1:8000` in ignored `.env.local` for a
-local backend on a different port. Its development CORS configuration must allow
-the exact frontend origin. Production requires HTTPS and an exact allowed origin,
-or a same-origin reverse proxy for `/api/`. Restart Vite after changing environment
-configuration. Tokens stay in memory: reload signs out, as the backend integration
-guide requires. There is no HttpOnly-cookie/BFF flow in this backend.
-
-Run `npm run check` and the existing browser suite as above. For the real backend
-account lifecycle and responsive accessibility checks, first bootstrap the local
-backend/PostgreSQL using the root README, then run from this directory:
-
-```sh
-CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-auth-backend.mjs
-```
-
-This starts a temporary development Django process on port 8002, forwards test
-browser API requests to its real endpoints, and delivers test email into a private
-temporary directory. It removes that mailbox and stops its own server afterward.
-It raises throttles only in that test process and creates unique test accounts in
-the local development database. Never use production settings or data for this
-command. No HTTP response is mocked in this suite. The ordinary Vitest suite uses
-controlled response fixtures for refresh races and UI error/loading checks.
-
-See [Milestone 2 engineering report](docs/MILESTONE_2_AUTHENTICATION.md) for scope,
-security behavior, actual validation and outstanding design-reference access.
-
-## Milestone 3: discovery and search
-
-Home now reads public trending/recent/popular tracks, artists, playlists and genre
-metadata. `/discover` supports track ordering and server-derived genre/tag/artist
-filters. `/search` supports the backend's all/track/artist/profile/playlist types,
-300ms debounced URL queries, track sorting and genre/tag filters, and Load more.
-There is no personalized music recommendation endpoint: these are public catalog
-views for both signed-in and anonymous visitors. Cards do not start playback or
-link to unimplemented detail pages.
-
-The Vite development server proxies `/api` to local Django on port 8000 while
-preserving the frontend Host for pagination. The existing `VITE_API_ORIGIN` option
-still supports a separate trusted API origin. Production and Vite preview need a
-same-origin API reverse proxy or an explicit API origin with appropriate CORS;
-the development proxy is not production infrastructure.
-
-Run the regular check/browser commands above, plus the M2 real-auth runner to
-verify authentication. For discovery against a disposable PostgreSQL database:
-
-```sh
-CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-discovery-backend.mjs
-```
-
-This requires the existing Python `.venv`, reachable local PostgreSQL with
-permission to create/drop test databases, and free port 8003. It migrates a uniquely
-named test database, seeds controlled catalog metadata, starts the actual Django
-API, runs eight browser tests, then stops its process and drops the database.
-No production data or backend files are changed. Audio metadata is a test fixture;
-this suite does not process or stream audio. One browser scenario injects a 503 to
-exercise retry, then resumes real backend responses. Browser screenshots are
-written under `/tmp`. The fixtures never enter the production bundle.
-
-See [M3 API mapping](docs/M3_API_MAPPING.md) and the engineering report provided in
-the milestone chat for the audited contract, validation and known limitations.
+See [screenshot provenance and capture command](docs/screenshots/README.md) for the
+committed API-backed M3 evidence. Routine shell tests write fixtures to test results
+and do not overwrite committed screenshots.
