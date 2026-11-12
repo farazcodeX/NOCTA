@@ -32,10 +32,10 @@ export function imageUrl(value) {
     return undefined;
   }
 }
-export function TrackCard({ track, row = false, index, artists = [] }) {
-  const names = artists
-    .filter((artist) => track.artists?.includes(artist.id))
-    .map((artist) => artist.username);
+export function TrackCard({ track, row = false, index }) {
+  const names = (track.artist_details ?? [])
+    .map((artist) => artist.name)
+    .filter(Boolean);
   const subtitle = [
     names.join(', '),
     track.genre,
@@ -63,7 +63,10 @@ export function TrackCard({ track, row = false, index, artists = [] }) {
 export function ArtistCard({ artist }) {
   return (
     <ArtistTile
-      name={artist.username}
+      name={
+        [artist.first_name, artist.last_name].filter(Boolean).join(' ') ||
+        artist.username
+      }
       image={imageUrl(artist.avatar_url)}
       action={
         <Link
@@ -80,7 +83,7 @@ export function ArtistCard({ artist }) {
 export function SearchResult({ result }) {
   return (
     <article className="search-result">
-      <Cover />
+      <Cover url={imageUrl(result.image_url)} />
       <div>
         <small>{result.kind}</small>
         <h3>{result.label}</h3>
@@ -162,7 +165,6 @@ export function TrackCollection({
   mode,
   row = false,
   filters = {},
-  artists = [],
   pageSize = 12,
 }) {
   const result = useCollection(
@@ -189,13 +191,7 @@ export function TrackCollection({
           aria-label={row ? undefined : `${title} collection`}
         >
           {result.items.map((track, index) => (
-            <TrackCard
-              key={track.id}
-              track={track}
-              row={row}
-              index={index}
-              artists={artists}
-            />
+            <TrackCard key={track.id} track={track} row={row} index={index} />
           ))}
         </div>
       </CollectionState>

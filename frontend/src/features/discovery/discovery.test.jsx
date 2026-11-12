@@ -113,8 +113,10 @@ it('renders server metadata without inventing play statistics or playback', () =
           genre: 'ambient',
           duration: 62,
           artists: ['artist'],
+          artist_details: [
+            { id: 'artist', name: 'composer', avatar_url: null },
+          ],
         }}
-        artists={[{ id: 'artist', username: 'composer' }]}
       />
       <ArtistCard artist={{ id: 'artist', username: 'composer' }} />
       <SearchResult
@@ -253,4 +255,31 @@ it('clears cached responses on login and logout', () => {
   cache.setQueryData(['discovery', 'fixture'], { secret: 'first account' });
   act(() => session.forget());
   expect(cache.getQueryData(['discovery', 'fixture'])).toBeUndefined();
+});
+
+it('does not display credit UUIDs when identity metadata is absent and uses actual search images', () => {
+  const { container } = render(
+    <MemoryRouter>
+      <TrackCard
+        track={{
+          title: 'No credit',
+          artists: ['private-id'],
+          artist_details: [],
+        }}
+      />
+      <SearchResult
+        result={{
+          kind: 'track',
+          entity_id: 'a',
+          label: 'With artwork',
+          summary: '',
+          image_url: '/api/v1/tracks/a/artwork/',
+        }}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.queryByText('private-id')).not.toBeInTheDocument();
+  expect(container.querySelector('img').src).toBe(
+    new URL('/api/v1/tracks/a/artwork/', window.location.origin).href,
+  );
 });

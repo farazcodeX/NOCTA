@@ -5,9 +5,25 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { '/api': 'http://127.0.0.1:8000' },
+    proxy: {
+      '/api': {
+        target: process.env.NOCTA_TEST_API_ORIGIN || 'http://127.0.0.1:8000',
+        changeOrigin: false,
+      },
+    },
   },
-  preview: { port: 4173, strictPort: true },
+  preview: {
+    port: 4173,
+    strictPort: true,
+    proxy: process.env.NOCTA_TEST_API_ORIGIN
+      ? {
+          '/api': {
+            target: process.env.NOCTA_TEST_API_ORIGIN,
+            changeOrigin: false,
+          },
+        }
+      : undefined,
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./tests/setup.js'],

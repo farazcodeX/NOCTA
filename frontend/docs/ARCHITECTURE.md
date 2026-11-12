@@ -68,10 +68,29 @@ primitives. `Search.jsx` coordinates local input with shareable Router parameter
 filters and page size; AbortSignals prevent stale queries from committing data.
 Only the server's next page number is followed after validating origin and path;
 filters and ordering remain the original request's values. Search result records
-have no artwork or embedded profile details; those fields are not invented.
+expose a nullable protected `image_url`. Tracks retain the
+UUID `artists` write contract and add read-only `artist_details`; names and avatar
+URLs come directly from these identities, not a separate artist-page lookup.
 
 Home uses small initial collections with explicit incremental loading; Discover
 and Search use 12-item pages. Existing Query freshness, retry and cache lifetimes
 are retained. No global discovery store, playback implementation or dependency was
 added. The Vite-only API proxy supports local development; deployment routing and
 cross-origin CORS remain explicit infrastructure configuration.
+
+## M3.1 contract and integration stabilization
+
+The generated Browse contract now declares its runtime paginated Track envelope,
+page/page_size and typed filters while retaining existing operation IDs. The fetch
+transport needs no pagination exception. `nocta/media_urls.py` shares protected
+artwork/avatar URL construction across Track/Profile/Playlist and search records;
+image permissions remain in the existing backend views.
+
+The existing real-auth and discovery commands share a process lifecycle helper and
+root `scripts/frontend_integration.py`. Each uses test settings, a uniquely named
+local PostgreSQL database, temporary media/mail and actual browser requests through
+Vite. Explicit `changeOrigin: false` preserves pagination Host semantics. Process
+cleanup drops the test database; no API-response forwarding interceptor is needed.
+Request-delay/failure injection is limited to dedicated resilience scenarios.
+Mandatory workflow jobs are configured separately from mocked shell tests; hosted
+execution must be verified from the actual GitHub Actions results.

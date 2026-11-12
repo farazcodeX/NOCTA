@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
+from nocta.media_urls import image_url
 
 from .models import Playlist, PlaylistItem, Track
 from apps.social.summary import TrackSummary, TrackList
@@ -14,7 +16,29 @@ def validate_image(value):
     return value
 
 
+class ArtistIdentitySerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    name = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
+
+    def get_name(self, obj) -> str:
+        return obj.get_full_name().strip() or obj.username
+
+    def get_avatar_url(self, obj) -> str | None:
+        return image_url("artist", obj.username, obj.avatar)
+
+
+def visible_artists(track, user):
+    # Both representations use the same already-prefetched, policy-filtered relation.
+    return [
+        artist
+        for artist in track.artists.all()
+        if artist.is_active and (not artist.private or artist.pk == user.pk)
+    ]
+
+
 class TrackSerializer(serializers.ModelSerializer):
+    artist_details = serializers.SerializerMethodField()
     social = TrackSummary(source="*", read_only=True)
     duration = serializers.FloatField(source="audio.duration", read_only=True, default=None)
     audio_state = serializers.CharField(source="audio.state", read_only=True, default=None)
@@ -39,6 +63,7 @@ class TrackSerializer(serializers.ModelSerializer):
             "audio_state",
             "tags",
             "artists",
+            "artist_details",
             "artwork",
             "artwork_url",
             "visibility",
@@ -51,7 +76,13 @@ class TrackSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "taken_down", "created_at", "updated_at", "published_at"]
 
     def get_artwork_url(self, obj) -> str | None:
-        return f"/api/v1/tracks/{obj.pk}/artwork/" if obj.artwork else None
+        return image_url("track", obj.pk, obj.artwork)
+
+    @extend_schema_field(ArtistIdentitySerializer(many=True))
+    def get_artist_details(self, obj):
+        return ArtistIdentitySerializer(
+            visible_artists(obj, self.context["request"].user), many=True
+        ).data
 
     def validate_artists(self, value):
         if len(value) > 20 or len(value) != len({artist.pk for artist in value}):
@@ -70,11 +101,7 @@ class TrackSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         result = super().to_representation(instance)
         user = self.context["request"].user
-        result["artists"] = [
-            str(artist.pk)
-            for artist in instance.artists.all()
-            if artist.is_active and (not artist.private or artist.pk == user.pk)
-        ]
+        result["artists"] = [str(artist.pk) for artist in visible_artists(instance, user)]
         return result
 
     def validate_tags(self, value):
@@ -117,7 +144,7 @@ class PlaylistSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "revision", "created_at", "updated_at", "published_at"]
 
     def get_artwork_url(self, obj) -> str | None:
-        return f"/api/v1/playlists/{obj.pk}/artwork/" if obj.artwork else None
+        return image_url("playlist", obj.pk, obj.artwork)
 
     def get_tracks(self, obj) -> list[str]:
         return [str(item.track_id) for item in getattr(obj, "visible_items", [])]

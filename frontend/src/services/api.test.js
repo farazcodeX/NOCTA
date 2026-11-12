@@ -157,3 +157,20 @@ describe('plain JavaScript API infrastructure', () => {
     cache.clear();
   });
 });
+
+it('accepts Browse pagination from the generated contract while retaining strict query validation', async () => {
+  const send = vi.fn(async () =>
+    Response.json({ count: 0, next: null, previous: null, results: [] }),
+  );
+  const api = makeApi({ origin, send });
+  await api('discovery_tracks_retrieve', {
+    query: { page: 2, page_size: 12, genre: 'ambient', tag: 'night' },
+  });
+  const url = send.mock.calls[0][0];
+  expect(url.searchParams.get('page')).toBe('2');
+  expect(url.searchParams.get('genre')).toBe('ambient');
+  await expect(
+    api('discovery_tracks_retrieve', { query: { unknown_filter: 'value' } }),
+  ).rejects.toThrow('Unknown query parameter');
+  expect(send).toHaveBeenCalledTimes(1);
+});

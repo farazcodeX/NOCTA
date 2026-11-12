@@ -5,9 +5,7 @@ import {
   PlaylistCollection,
 } from '../discovery/Collection';
 import { Taxonomy } from '../discovery/Taxonomy';
-import { useCollection } from '../discovery/data';
 export default function Welcome() {
-  const artists = useCollection('discovery_artists_list');
   return (
     <div className="discovery-page">
       <div className="home-top">
@@ -31,26 +29,10 @@ export default function Welcome() {
           Explore music
         </Link>
       </section>
-      <TrackCollection
-        title="Trending now"
-        mode="trending"
-        pageSize={6}
-        artists={artists.items}
-      />
-      <TrackCollection
-        title="New releases"
-        mode="recent"
-        pageSize={6}
-        row
-        artists={artists.items}
-      />
+      <TrackCollection title="Trending now" mode="trending" pageSize={6} />
+      <TrackCollection title="New releases" mode="recent" pageSize={6} row />
       <Taxonomy kind="genre" />
-      <TrackCollection
-        title="Popular tracks"
-        mode="popular"
-        pageSize={6}
-        artists={artists.items}
-      />
+      <TrackCollection title="Popular tracks" mode="popular" pageSize={6} />
       <ArtistCollection />
       <PlaylistCollection />
     </div>

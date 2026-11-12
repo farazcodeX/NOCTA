@@ -1,4 +1,3 @@
-import { useCollection } from './data';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   TrackCollection,
@@ -8,7 +7,6 @@ import {
 import { Taxonomy } from './Taxonomy';
 export default function Discover() {
   const [params, setParams] = useSearchParams();
-  const artists = useCollection('discovery_artists_list');
   const filters = {};
   for (const name of ['genre', 'tag', 'artist'])
     if (params.get(name)) filters[name] = params.get(name).slice(0, 80);
@@ -58,12 +56,7 @@ export default function Discover() {
           </button>
         ))}
       </div>
-      <TrackCollection
-        title="Tracks"
-        mode={mode}
-        filters={filters}
-        artists={artists.items}
-      />
+      <TrackCollection title="Tracks" mode={mode} filters={filters} />
       <div className="taxonomy-pair">
         <Taxonomy kind="genre" />
         <Taxonomy kind="tag" />

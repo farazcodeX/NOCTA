@@ -1,9 +1,31 @@
 name: NOCTA React JavaScript
 on:
   push:
-    paths: ['frontend/**', 'docs/openapi.json', '.github/workflows/frontend-javascript.yml']
+    paths:
+      [
+        "frontend/**",
+        "apps/**",
+        "nocta/**",
+        "scripts/**",
+        "tests/**",
+        "pyproject.toml",
+        "uv.lock",
+        "docs/openapi.json",
+        ".github/workflows/frontend-javascript.yml",
+      ]
   pull_request:
-    paths: ['frontend/**', 'docs/openapi.json', '.github/workflows/frontend-javascript.yml']
+    paths:
+      [
+        "frontend/**",
+        "apps/**",
+        "nocta/**",
+        "scripts/**",
+        "tests/**",
+        "pyproject.toml",
+        "uv.lock",
+        "docs/openapi.json",
+        ".github/workflows/frontend-javascript.yml",
+      ]
 permissions:
   contents: read
 jobs:
@@ -17,12 +39,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm install --global npm@11.9.0
       - run: npm ci
-      - run: npm run check
+      - name: Static JavaScript, formatting and contract checks
+        run: |
+          npm run validate
+          npm run lint
+          npm run format:check
+          npm run contract:check
+      - name: Unit and component tests
+        run: npm test
+      - name: Production build
+        run: npm run build
       # Ubuntu hosted runners include Chrome and its system libraries. Avoid
       # an unnecessary APT update/download dependency before every browser run.
       - name: Select runner-provided Chrome
@@ -32,7 +63,8 @@ jobs:
           test -x "$chrome_path"
           "$chrome_path" --version
           printf 'CHROMIUM_EXECUTABLE_PATH=%s\n' "$chrome_path" >> "$GITHUB_ENV"
-      - run: npm run test:e2e
+      - name: Browser shell tests with controlled empty fixtures
+        run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -41,3 +73,71 @@ jobs:
             frontend/playwright-report/
             frontend/test-results/
             frontend/docs/screenshots/
+
+  integration:
+    name: Real ${{ matrix.suite }} integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [auth, discovery]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: nocta
+          POSTGRES_USER: nocta
+          # Ephemeral runner-local database, matching the existing backend CI.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nocta -d nocta"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: nocta
+      POSTGRES_USER: nocta
+      POSTGRES_PASSWORD: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install pinned tools and locked dependencies
+        run: |
+          python -m pip install uv==0.13.5
+          uv sync --frozen
+          npm install --global npm@11.9.0
+          npm ci --prefix frontend
+      - name: Select runner-provided Chrome
+        shell: bash
+        run: |
+          chrome_path="$(command -v google-chrome || command -v google-chrome-stable)"
+          test -x "$chrome_path"
+          "$chrome_path" --version
+          printf 'CHROMIUM_EXECUTABLE_PATH=%s\n' "$chrome_path" >> "$GITHUB_ENV"
+      - name: Verify generated backend contract
+        run: |
+          uv run python scripts/export_openapi.py --check
+          uv run python scripts/export_api_reference.py --check
+          npm run contract:check --prefix frontend
+      - name: Build frontend
+        run: npm run build --prefix frontend
+      - name: Run real Django and PostgreSQL integration
+        working-directory: frontend
+        run: node scripts/test-${{ matrix.suite }}-backend.mjs
+      - name: Preserve integration evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-${{ matrix.suite }}-integration
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/

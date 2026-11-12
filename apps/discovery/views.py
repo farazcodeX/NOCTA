@@ -1,7 +1,9 @@
 from django.db import connection
 from django.db.models import F, Q, Case, When, Value, IntegerField, Exists, OuterRef
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema, OpenApiParameter
+from drf_spectacular.openapi import AutoSchema
+from nocta.media_urls import image_url
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiResponse
 from rest_framework import generics, serializers, permissions
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -30,6 +32,11 @@ class SearchParams(serializers.Serializer):
 
 
 class ResultSerializer(serializers.Serializer):
+    image_url = serializers.SerializerMethodField()
+
+    def get_image_url(self, obj) -> str | None:
+        return image_url(obj["kind"], obj["image_identity"], obj["image_reference"])
+
     entity_id = serializers.CharField()
     label = serializers.CharField()
     summary = serializers.CharField()
@@ -73,17 +80,45 @@ class Search(PublicBase):
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
 
+class BrowseParams(SearchParams):
+    type = None
+    creator = None
+    ordering = None
+    mode = serializers.ChoiceField(
+        choices=["recent", "oldest", "popular", "trending", "related"], default="recent"
+    )
+    track = serializers.UUIDField(required=False, help_text="Required only for mode=related.")
+    page = serializers.IntegerField(required=False, min_value=1, default=1)
+    page_size = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=100,
+        default=20,
+        help_text="Page size; larger requests are capped at 100. Invalid/nonpositive values use 20.",
+    )
+
+
+class BrowseSchema(AutoSchema):
+    def get_operation_id(self):
+        # Preserve the established operation IDs while correcting the list response.
+        return (
+            "discovery_tracks_retrieve" if self.path.endswith("/tracks/") else "discovery_retrieve"
+        )
+
+
 class Browse(PublicBase):
+    schema = BrowseSchema()
     serializer_class = TrackSerializer
 
     @extend_schema(
-        parameters=[
-            OpenApiParameter(
-                "mode", str, enum=["recent", "oldest", "popular", "trending", "related"]
+        parameters=[BrowseParams],
+        responses={
+            200: TrackSerializer(many=True),
+            404: OpenApiResponse(
+                response={"$ref": "#/components/schemas/NoctaError"},
+                description="Page or related seed unavailable",
             ),
-            OpenApiParameter("track", str),
-        ]
-        + [OpenApiParameter(n, str) for n in SearchParams().fields if n != "type"]
+        },
     )
     def get(self, request):
         params = self.params()

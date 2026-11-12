@@ -1,37 +1,42 @@
-# M3 API mapping — audited before UI implementation
+# Discovery/search API mapping — M3.1
 
-Sources: docs/SEARCH_API.md, docs/DISCOVERY.md, canonical OpenAPI,
-apps/discovery/views.py, queries.py, catalog/account serializers and routed views.
-All endpoints below are GET under /api/v1/, permit anonymous public reads, and
-return {count,next,previous,results}. Default page size 20; maximum 100.
+Sources: canonical generated `docs/openapi.json`, `apps/discovery/views.py`, queries,
+catalog/account serializers and the existing protected image views. All reads below
+are GET under `/api/v1/` and apply public visibility policy. Responses use
+`{count,next,previous,results}`; default page size 20, maximum 100. Clients retain
+original filters and only follow a validated next page number on the trusted origin
+and expected endpoint.
 
-| Feature                 | Endpoint / operation                            | Used query parameters                    | Results                                                                                                         |
-| ----------------------- | ----------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Recent/trending/popular | discovery/tracks/ / discovery_tracks_retrieve   | mode,genre,tag,artist,page,page_size     | Track DTO: title, artwork_url, genre,tags,duration, artist UUIDs; no embedded artist names or popularity scores |
-| Artists                 | discovery/artists/ / discovery_artists_list     | page,page_size                           | Public Profile DTO                                                                                              |
-| Public playlists        | discovery/playlists/ / discovery_playlists_list | page,page_size                           | Playlist DTO                                                                                                    |
-| Genre/tag taxonomy      | discovery/taxonomy/ / discovery_taxonomy_list   | kind,page,page_size                      | name,tracks (public catalog count, not plays)                                                                   |
-| Unified search          | search/ / search_list                           | q,type,ordering,genre,tag,page,page_size | entity_id,label,summary,kind,sort_date,rank; no artwork                                                         |
+| Feature         | Endpoint / operation                            | UI parameters                            | Results                                                                     |
+| --------------- | ----------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------- |
+| Track discovery | discovery/tracks/ / discovery_tracks_retrieve   | mode,genre,tag,artist,page,page_size     | Track DTO with artwork_url, genre,tags,duration, artists and artist_details |
+| Artists         | discovery/artists/ / discovery_artists_list     | page,page_size                           | Public Profile DTO with avatar_url                                          |
+| Playlists       | discovery/playlists/ / discovery_playlists_list | page,page_size                           | Playlist DTO with artwork_url                                               |
+| Taxonomy        | discovery/taxonomy/ / discovery_taxonomy_list   | kind,page,page_size                      | name,tracks (public track count, not plays)                                 |
+| Search          | search/ / search_list                           | q,type,ordering,genre,tag,page,page_size | entity_id,label,summary,kind,sort_date,rank,image_url                       |
 
-Search supports all/track/artist/profile/playlist; non-relevance sorting requires
-track type. Query is 2–200 characters, at most 12 words. Track filters do not apply
-to profile/playlist results. The UI exposes track genre/tag and documented sort
-orders; other supported filters need not be exposed as unused controls.
+Browse's generated schema now describes `PaginatedTrackList`, integer page/page_size
+with defaults/bounds, UUID artist/track, numeric durations, date filters and supported
+mode values. Requests above the size cap are clamped; invalid/nonpositive sizes use
+the paginator's default. Invalid pages return 404. Browse retains both established
+operation IDs, including the `/discovery/` alias. The frontend pagination exception
+was removed: all query keys are validated against the generated operation catalog.
 
-No personalized music recommendation endpoint exists. Related music needs a seed
-track and is not personalization. The authenticated feed endpoint is followed/self
-social activity, not a music recommendation feed; it is omitted from this scope.
-Anonymous public requests intentionally omit bearer credentials. Expired credentials
-do not block public discovery; M2's authenticated session behavior is unchanged.
-Responses use private,no-store; query caching is only in memory, with the existing
-20s stale/5min inactive policy and cancellation/cache clearing on account changes.
-Discovery throttle defaults to 120/min; 400 invalid input, 401 invalid supplied
-bearer, 404 bad page/hidden seed, 429 with Retry-After.
+`artists` remains the backward-compatible UUID array used for writes. Additive,
+read-only `artist_details` contains `{id,name,avatar_url}` for the same visible active
+credits. Name is the real first/last name when present, otherwise username; avatars
+are null when absent. Both representations respect existing credit visibility and
+prefetched relations. Empty credits are `[]`; there is no UUID/name guessing.
 
-Contract discrepancy: Browse uses GenericAPIView pagination in implementation and
-is documented as paginated, but its OpenAPI query list omits page/page_size and
-incorrectly describes a single Track response. Add only those two known documented
-query keys to the existing transport for discovery_tracks_retrieve; do not change
-backend/schema/generated operation metadata. Search and other lists already expose
-pagination keys. Next URLs are validated for trusted origin and expected path;
-only the next page number is used, retaining the original filters and ordering.
+Search's additive `image_url` is nullable for every result kind: track/playlist
+artwork or artist/profile avatar. It uses the same protected URL helpers as the full
+DTOs, not raw storage paths. Missing fields return null; private/hidden entities
+remain excluded, and every image fetch still passes the existing authorization
+policy. No per-result media lookup query or fake URL is introduced.
+
+Search supports all/track/artist/profile/playlist; non-relevance ordering requires
+track type. Queries are 2–200 characters and at most 12 words. Track filters do not
+apply to profile/playlist records. Public requests omit bearer credentials, so an
+expired unrelated session does not block discovery. Query caches remain memory-only
+and clear across account changes. There is no personalized recommendation API;
+related music needs a seed and the social feed is a separate feature.

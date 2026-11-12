@@ -21,7 +21,7 @@ const sizes = [
 for (const [width, height] of sizes) {
   test(`review the live and approved-design shells at ${width}px`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width, height });
     const errors = [];
     const apiCalls = [];
@@ -46,7 +46,7 @@ for (const [width, height] of sizes) {
       .analyze();
     expect(audit.violations).toEqual([]);
     await page.screenshot({
-      path: `docs/screenshots/live-${width}.png`,
+      path: testInfo.outputPath(`live-${width}.png`),
       fullPage: true,
     });
     expect(apiCalls.length).toBeGreaterThan(0);
@@ -59,7 +59,7 @@ for (const [width, height] of sizes) {
       ),
     ).toBe(0);
     await page.screenshot({
-      path: `docs/screenshots/approved-${width}.png`,
+      path: testInfo.outputPath(`approved-${width}.png`),
       fullPage: true,
     });
     expect(errors).toEqual([]);
@@ -146,7 +146,7 @@ test('component keyboard behavior and accessible material fallbacks', async ({
 
 test('enlarged mobile text preserves navigation, player separation and safe areas', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/');
   await page.keyboard.press('Tab');
@@ -176,7 +176,7 @@ test('enlarged mobile text preserves navigation, player separation and safe area
     )
     .toBe(true);
   await page.screenshot({
-    path: 'docs/screenshots/live-enlarged.png',
+    path: testInfo.outputPath('live-enlarged.png'),
     fullPage: true,
   });
 });
