@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Cover,
   ArtistTile,
@@ -45,19 +45,29 @@ export function TrackCard({ track, row = false, index }) {
   ]
     .filter(Boolean)
     .join(' · ');
-  return row ? (
-    <TrackLine
-      title={track.title}
-      subtitle={subtitle}
-      image={imageUrl(track.artwork_url)}
-      number={index + 1}
-    />
-  ) : (
-    <CoverCard
-      title={track.title}
-      subtitle={subtitle}
-      image={imageUrl(track.artwork_url)}
-    />
+  const location = useLocation();
+  return (
+    <Link
+      className="track-navigation"
+      aria-label={`Open ${track.title}${names.length ? ` by ${names.join(', ')}` : ''}`}
+      to={`/track/${encodeURIComponent(track.id)}`}
+      state={{ returnTo: location.pathname + location.search + location.hash }}
+    >
+      {row ? (
+        <TrackLine
+          title={track.title}
+          subtitle={subtitle}
+          image={imageUrl(track.artwork_url)}
+          number={index + 1}
+        />
+      ) : (
+        <CoverCard
+          title={track.title}
+          subtitle={subtitle}
+          image={imageUrl(track.artwork_url)}
+        />
+      )}
+    </Link>
   );
 }
 export function ArtistCard({ artist }) {
@@ -81,15 +91,27 @@ export function ArtistCard({ artist }) {
   );
 }
 export function SearchResult({ result }) {
-  return (
-    <article className="search-result">
+  const location = useLocation();
+  const content = (
+    <>
       <Cover url={imageUrl(result.image_url)} />
       <div>
         <small>{result.kind}</small>
         <h3>{result.label}</h3>
         {result.summary && <p>{result.summary}</p>}
       </div>
-    </article>
+    </>
+  );
+  return result.kind === 'track' ? (
+    <Link
+      className="search-result track-navigation"
+      to={`/track/${encodeURIComponent(result.entity_id)}`}
+      state={{ returnTo: location.pathname + location.search + location.hash }}
+    >
+      {content}
+    </Link>
+  ) : (
+    <article className="search-result">{content}</article>
   );
 }
 export function CollectionState({ result, label, children }) {

@@ -1,3 +1,4 @@
+import TrackDetail from '../features/track/TrackDetail';
 import Discover from '../features/discovery/Discover';
 import Search from '../features/discovery/Search';
 import AuthPage, { AccountPage } from '../authentication/AuthPages';
@@ -14,6 +15,7 @@ export function routeTree() {
       { index: true, element: <Welcome /> },
       { path: 'discover', element: <Discover /> },
       { path: 'search', element: <Search /> },
+      { path: 'track/:trackId', element: <TrackDetail /> },
       ...[
         'sign-in',
         'register',

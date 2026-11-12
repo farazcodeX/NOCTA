@@ -37,12 +37,15 @@ export function queryProblem(text) {
     return 'Use up to 200 characters and 12 words, without control characters.';
   return null;
 }
-export function nextPage(page, operation, origin) {
+export function nextPage(page, operation, origin, parameters = {}) {
   const href = nextPageUrl(page.next, origin);
   if (!href) return undefined;
   const url = new URL(href);
-  if (url.pathname !== contract.operations[operation].path)
-    throw new Error('Unexpected pagination path.');
+  const expected = contract.operations[operation].path.replace(
+    /\{([^}]+)\}/g,
+    (_, key) => encodeURIComponent(parameters[key]),
+  );
+  if (url.pathname !== expected) throw new Error('Unexpected pagination path.');
   const number = Number(url.searchParams.get('page'));
   if (!Number.isSafeInteger(number) || number < 2 || number > 100000)
     throw new Error('Invalid pagination page.');

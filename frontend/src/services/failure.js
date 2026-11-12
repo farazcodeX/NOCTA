@@ -2,6 +2,7 @@ export class RequestFailure extends Error {
   constructor({ status, code, message, details, requestId, waitSeconds }) {
     super(message);
     this.name = 'RequestFailure';
+    this.receivedAt = Date.now();
     Object.assign(this, { status, code, details, requestId, waitSeconds });
   }
 }
