@@ -266,9 +266,18 @@ test('additive identities, real images and missing metadata match the actual API
     has: page.getByRole('heading', { name: 'M3 Aurora 14', exact: true }),
   });
   await expect(result.locator('img')).toBeVisible();
-  expect(await result.locator('img').evaluate((img) => img.naturalWidth)).toBe(
-    400,
-  );
+  await expect
+    .poll(
+      () =>
+        result
+          .locator('img')
+          .evaluate((img) => (img.complete ? img.naturalWidth : 0)),
+      {
+        message:
+          'Real track artwork must finish loading at its expected resolution',
+      },
+    )
+    .toBe(400);
   await page.goto('/discover?mode=oldest');
   await expect(
     page
