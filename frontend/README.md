@@ -70,6 +70,7 @@ npm run check
 CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e
 CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-auth-backend.mjs
 CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-discovery-backend.mjs
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-track-backend.mjs
 npm run build
 npm run preview
 ```
@@ -80,7 +81,7 @@ servers on ports 5173/4173. Both ports must be free for integration suites. If n
 system browser exists, use `npx playwright install chromium` and omit the executable
 variable. Preview uses port 4173; it needs production-style API configuration.
 
-The shell browser suite uses controlled empty API fixtures. The two real runners
+The shell browser suite uses controlled empty API fixtures. The three real runners
 use actual browser requests through Vite to Django, with no API-response forwarding
 interceptor. They reuse one lifecycle helper and root `scripts/frontend_integration.py`:
 
@@ -94,11 +95,14 @@ interceptor. They reuse one lifecycle helper and root `scripts/frontend_integrat
   from existing approved SVG assets. It covers categories, filters, pagination,
   identity/image contracts and responsive accessibility. Loading/error scenarios
   deliberately delay or fail requests, then resume actual backend responses.
+- Track detail covers authenticated/private metadata, comment creation and paging,
+  canonical millisecond timestamps, idempotency, repost state, real images and
+  mobile accessibility. It does not exercise playback.
 - Stop the owned server and drop the database on completion. Fixtures never enter
   production bundles. Audio metadata is a fixture; no processing/streaming is tested.
 
 The frontend workflow separates static/unit/build and shell checks from mandatory
-`auth` and `discovery` integration jobs, each with ephemeral PostgreSQL 17. Missing
+`auth`, `discovery` and `track` integration jobs, each with ephemeral PostgreSQL 17. Missing
 prerequisites and failing integration tests fail CI. Workflow configuration is not
 proof of a successful hosted run; inspect its actual results.
 
@@ -122,3 +126,10 @@ Original design exports under `design/originals/` remain unchanged.
 See [screenshot provenance and capture command](docs/screenshots/README.md) for the
 committed API-backed M3 evidence. Routine shell tests write fixtures to test results
 and do not overwrite committed screenshots.
+
+## Track detail (M4)
+
+Real track references open `/track/:trackId`, with actual artist/artwork metadata,
+paginated timestamped comments, and authenticated repost controls. Read the
+[API and design decisions](docs/M4_TRACK_DETAIL.md) for permissions, privacy,
+materials, accessibility and reference inventory. Playback remains M5.
