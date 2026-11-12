@@ -1,19 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { readdir, readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
-const backend = process.env.NOCTA_TEST_API_ORIGIN || 'http://127.0.0.1:8001';
 const mailbox = process.env.NOCTA_TEST_MAIL_DIR || '/tmp/nocta-m2-mail';
 test('real Django account lifecycle, verification, recovery, reload and revocation', async ({
   page,
 }) => {
-  // Forward to a real isolated development API, without replacing its responses.
-  await page.route('**/api/v1/**', async (route) => {
-    const incoming = new URL(route.request().url());
-    const response = await route.fetch({
-      url: backend + incoming.pathname + incoming.search,
-    });
-    await route.fulfill({ response });
-  });
+  test.setTimeout(90_000);
   const username = `m2_${Date.now()}`;
   const email = `${username}@example.test`;
   const password = 'Night-music-4829!long';
@@ -60,11 +52,46 @@ test('real Django account lifecycle, verification, recovery, reload and revocati
   await expect(page.getByRole('status')).toContainText('Email verified');
   await signIn('incorrect-password');
   await expect(page.getByRole('alert')).toContainText('Sign-in failed');
+  const firstLogin = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/auth/login/') &&
+      response.status() === 200,
+  );
   await signIn();
+  const originalPair = await (await firstLogin).json();
   await expect(
     page.getByRole('heading', { name: `Welcome, ${username}.` }),
   ).toBeVisible();
   await expect(page.getByText('Email verified', { exact: true })).toBeVisible();
+  // Wait for this real test access token to expire, then let the real client rotate it.
+  const expiry = JSON.parse(
+    Buffer.from(originalPair.access.split('.')[1], 'base64url').toString(),
+  ).exp;
+  await expect
+    .poll(() => Date.now() >= expiry * 1000 + 50, { timeout: 20_000 })
+    .toBe(true);
+  await page
+    .getByRole('navigation', { name: 'Desktop navigation' })
+    .getByRole('link', { name: 'Home', exact: true })
+    .click();
+  const rotated = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/auth/refresh/') &&
+      response.status() === 200,
+  );
+  await page
+    .getByRole('link', { name: 'Account', exact: true })
+    .first()
+    .click();
+  const nextPair = await (await rotated).json();
+  expect(nextPair.refresh !== originalPair.refresh).toBe(true);
+  const reused = await page.request.post('/api/v1/auth/refresh/', {
+    data: { refresh: originalPair.refresh },
+  });
+  expect(reused.status()).toBe(401);
+  await expect(
+    page.getByRole('heading', { name: `Welcome, ${username}.` }),
+  ).toBeVisible();
   await page.reload();
   await expect(page).toHaveURL(/auth\/sign-in/);
   expect(

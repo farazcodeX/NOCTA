@@ -1,16 +1,5 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-const backend = process.env.NOCTA_TEST_API_ORIGIN || 'http://127.0.0.1:8003';
-test.beforeEach(async ({ page }) => {
-  await page.route('**/api/v1/**', async (route) => {
-    const url = new URL(route.request().url());
-    const response = await route.fetch({
-      url: backend + url.pathname + url.search,
-      headers: { ...route.request().headers(), host: url.host },
-    });
-    await route.fulfill({ response });
-  });
-});
 test('real public catalog, search, categories, filters, paging and history', async ({
   page,
 }) => {
@@ -159,13 +148,7 @@ test('temporary transport failure can be retried without fabricated results', as
           error: { code: 'unavailable', message: 'Unavailable', details: {} },
         },
       });
-    const url = new URL(route.request().url());
-    await route.fulfill({
-      response: await route.fetch({
-        url: backend + url.pathname + url.search,
-        headers: { ...route.request().headers(), host: url.host },
-      }),
-    });
+    await route.fallback();
   });
   await page.goto('/search?q=aurora');
   await expect(page.getByRole('alert')).toBeVisible();
@@ -256,3 +239,84 @@ for (const width of [375, 393, 768, 1024, 1440]) {
     await expect(page.getByText('No results yet')).toBeVisible();
   });
 }
+
+test('additive identities, real images and missing metadata match the actual API', async ({
+  page,
+}) => {
+  const browse = await page.request.get(
+    '/api/v1/discovery/tracks/?page_size=100',
+  );
+  expect(browse.status()).toBe(200);
+  const catalog = await browse.json();
+  const latest = catalog.results.find(
+    (track) => track.title === 'M3 Aurora 14',
+  );
+  expect(
+    latest.artist_details.some(
+      (artist) => artist.name === 'Mira Vale' && artist.avatar_url,
+    ),
+  ).toBe(true);
+  const missing = catalog.results.find(
+    (track) => track.title === 'M3 Aurora 00',
+  );
+  expect(missing.artist_details).toEqual([]);
+  expect(missing.artwork_url).toBeNull();
+  await page.goto('/search?q=aurora&type=track');
+  const result = page.locator('.search-result').filter({
+    has: page.getByRole('heading', { name: 'M3 Aurora 14', exact: true }),
+  });
+  await expect(result.locator('img')).toBeVisible();
+  expect(await result.locator('img').evaluate((img) => img.naturalWidth)).toBe(
+    400,
+  );
+  await page.goto('/discover?mode=oldest');
+  await expect(
+    page
+      .getByRole('region', { name: 'Tracks' })
+      .getByText('M3 Aurora 00', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Tracks' })
+      .locator('.cover-card')
+      .filter({ hasText: 'M3 Aurora 00' })
+      .locator('img'),
+  ).toHaveCount(0);
+});
+
+test('real populated Home screenshot evidence', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, height] of [
+    [393, 852],
+    [1440, 1114],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(
+      page
+        .getByRole('region', { name: 'Trending now' })
+        .getByText('M3 Aurora 14', { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('.collection-loading')).toHaveCount(0);
+    await expect(page.locator('.collection-error')).toHaveCount(0);
+    await page.evaluate(() =>
+      document.querySelectorAll('img').forEach((img) => {
+        img.loading = 'eager';
+      }),
+    );
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          [...document.images].every(
+            (img) => img.complete && img.naturalWidth > 0,
+          ),
+        ),
+      )
+      .toBe(true);
+    const path =
+      process.env.NOCTA_CAPTURE_SCREENSHOTS === '1'
+        ? `docs/screenshots/live-${width}.png`
+        : testInfo.outputPath(`live-${width}.png`);
+    await page.screenshot({ path, fullPage: true });
+  }
+});
