@@ -2,6 +2,7 @@
 @import './primitives.css';
 @import './frame.css';
 @import './pages.css';
+@import './authentication.css';
 * {
   box-sizing: border-box;
 }

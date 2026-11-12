@@ -72,3 +72,36 @@ The feature branch includes a merge of `main` to reconcile PR #12. `main` had al
 received the discarded TypeScript frontend through PR #11. The merge retains the
 JavaScript rebuild and removes the superseded TypeScript tree and workflow; no
 backend file or backend milestone branch is changed.
+
+## Milestone 2: account access
+
+`/auth/sign-in`, `/auth/register`, `/auth/verify`, `/auth/forgot-password` and
+`/auth/reset-password` use the real Django API. `/account` verifies the current
+session before rendering account details. Email verification and recovery accept
+one-time tokens pasted from email; credentials are never put in URLs.
+
+Configure `VITE_API_ORIGIN=http://127.0.0.1:8000` in ignored `.env.local` for a
+local backend on a different port. Its development CORS configuration must allow
+the exact frontend origin. Production requires HTTPS and an exact allowed origin,
+or a same-origin reverse proxy for `/api/`. Restart Vite after changing environment
+configuration. Tokens stay in memory: reload signs out, as the backend integration
+guide requires. There is no HttpOnly-cookie/BFF flow in this backend.
+
+Run `npm run check` and the existing browser suite as above. For the real backend
+account lifecycle and responsive accessibility checks, first bootstrap the local
+backend/PostgreSQL using the root README, then run from this directory:
+
+```sh
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-auth-backend.mjs
+```
+
+This starts a temporary development Django process on port 8002, forwards test
+browser API requests to its real endpoints, and delivers test email into a private
+temporary directory. It removes that mailbox and stops its own server afterward.
+It raises throttles only in that test process and creates unique test accounts in
+the local development database. Never use production settings or data for this
+command. No HTTP response is mocked in this suite. The ordinary Vitest suite uses
+controlled response fixtures for refresh races and UI error/loading checks.
+
+See [Milestone 2 engineering report](docs/MILESTONE_2_AUTHENTICATION.md) for scope,
+security behavior, actual validation and outstanding design-reference access.

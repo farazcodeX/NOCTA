@@ -1,10 +1,12 @@
-/** Memory-only, tab-scoped credential boundary; refresh orchestration is a later feature. */
+/** Memory-only, tab-scoped credential boundary; client.js coordinates refresh rotation. */
 export function makeSession() {
   const subscribers = new Set();
   let current = null;
+  let revision = 0;
   const publish = () => subscribers.forEach((listener) => listener());
   return {
     read: () => current,
+    version: () => revision,
     listen(listener) {
       subscribers.add(listener);
       return () => subscribers.delete(listener);
@@ -18,10 +20,12 @@ export function makeSession() {
       )
         throw new Error('A complete token pair is required.');
       current = Object.freeze({ access: pair.access, refresh: pair.refresh });
+      revision++;
       publish();
     },
     forget() {
       current = null;
+      revision++;
       publish();
     },
   };

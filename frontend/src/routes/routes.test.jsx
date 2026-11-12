@@ -3,6 +3,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { routeTree } from './route-tree';
 import { AccessBoundary } from '../authentication/AccessBoundary';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { vi } from 'vitest';
 import { session } from '../authentication/session';
 afterEach(() => session.forget());
 describe('application routes and access foundations', () => {
@@ -30,42 +32,55 @@ describe('application routes and access foundations', () => {
       '/',
     );
   });
-  it('does not expose the protected outlet without a session', () => {
+  it('redirects anonymous users without exposing protected content', () => {
     render(
-      <RouterProvider
-        router={createMemoryRouter(
-          [
-            {
-              element: <AccessBoundary />,
-              children: [
-                { path: '/private', element: <p>Protected content</p> },
-              ],
-            },
-          ],
-          { initialEntries: ['/private'] },
-        )}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider
+          router={createMemoryRouter(
+            [
+              { path: '/auth/sign-in', element: <p>Sign-in required</p> },
+              {
+                element: <AccessBoundary />,
+                children: [
+                  { path: '/private', element: <p>Protected content</p> },
+                ],
+              },
+            ],
+            { initialEntries: ['/private'] },
+          )}
+        />
+      </QueryClientProvider>,
     );
     expect(screen.getByText('Sign-in required')).toBeVisible();
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
   });
-  it('prepares an authenticated outlet without asserting server authorization', () => {
+  it('waits for server verification before exposing protected content', async () => {
     session.set({ access: 'sample', refresh: 'sample' });
-    render(
-      <RouterProvider
-        router={createMemoryRouter(
-          [
-            {
-              element: <AccessBoundary />,
-              children: [
-                { path: '/private', element: <p>Protected content</p> },
-              ],
-            },
-          ],
-          { initialEntries: ['/private'] },
-        )}
-      />,
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ username: 'listener' }), {
+        headers: { 'content-type': 'application/json' },
+      }),
     );
-    expect(screen.getByText('Protected content')).toBeVisible();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider
+          router={createMemoryRouter(
+            [
+              {
+                element: <AccessBoundary />,
+                children: [
+                  { path: '/private', element: <p>Protected content</p> },
+                ],
+              },
+            ],
+            { initialEntries: ['/private'] },
+          )}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Checking your session',
+    );
+    expect(await screen.findByText('Protected content')).toBeVisible();
   });
 });
