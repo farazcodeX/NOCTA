@@ -36,12 +36,14 @@ export function makeAuthClient({
     anonymous,
     async request(operation, options) {
       const pair = credentials.read();
+      const scope = credentials.scope?.();
       try {
         return await authorized(operation, options);
       } catch (error) {
-        if (error.status !== 401 || !pair) throw error;
+        if (error.status !== 401 || !pair || credentials.scope?.() !== scope)
+          throw error;
         if (credentials.read() === pair) await refresh(pair);
-        if (!credentials.read()) throw error;
+        if (!credentials.read() || credentials.scope?.() !== scope) throw error;
         const retryPair = credentials.read();
         try {
           return await authorized(operation, options);

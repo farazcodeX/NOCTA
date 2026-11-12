@@ -7,10 +7,22 @@ import { session } from '../authentication/session';
 export function makeApi({ origin, credentials = session, send = fetch }) {
   return async function request(
     operationName,
-    { parameters = {}, query = {}, payload, signal, idempotencyKey } = {},
+    {
+      parameters = {},
+      query = {},
+      payload,
+      signal,
+      idempotencyKey,
+      responseType = 'json',
+    } = {},
   ) {
     const operation = contract.operations[operationName];
     if (!operation) throw new Error('Unknown backend operation.');
+    if (
+      responseType !== 'json' &&
+      !(responseType === 'image' && operationName === 'tracks_artwork_retrieve')
+    )
+      throw new Error('Unsupported response type.');
     let path = operation.path;
     const expected = [...path.matchAll(/\{([^}]+)\}/g)].map(
       (match) => match[1],
@@ -41,7 +53,9 @@ export function makeApi({ origin, credentials = session, send = fetch }) {
     }
     if (url.origin !== origin || !url.pathname.startsWith('/api/v1/'))
       throw new Error('Request left the trusted API.');
-    const headers = new Headers({ Accept: 'application/json' });
+    const headers = new Headers({
+      Accept: responseType === 'image' ? '*/*' : 'application/json',
+    });
     const tokens = credentials.read();
     if (tokens) headers.set('Authorization', `Bearer ${tokens.access}`);
     if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
@@ -64,6 +78,15 @@ export function makeApi({ origin, credentials = session, send = fetch }) {
     if (!response.ok) throw await decodeFailure(response);
     if (response.status === 204 || operation.method === 'HEAD')
       return undefined;
+    if (responseType === 'image') {
+      if (
+        !/^image\/(png|jpeg|webp|gif)(;|$)/i.test(
+          response.headers.get('content-type') || '',
+        )
+      )
+        throw new Error('Expected safe raster artwork.');
+      return response.blob();
+    }
     if (!response.headers.get('content-type')?.includes('json'))
       throw new Error('Expected JSON from this API operation.');
     return response.json();

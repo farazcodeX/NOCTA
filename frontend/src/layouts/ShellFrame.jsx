@@ -1,4 +1,4 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { DesktopRail } from './DesktopRail';
 import { MobileTabs } from './MobileTabs';
 import { TransportBar } from './TransportBar';
@@ -6,9 +6,11 @@ import { CatalogSearchEntry } from '../features/discovery/SearchEntry';
 import { useSyncExternalStore } from 'react';
 import { session } from '../authentication/session';
 export function ShellFrame({ presentation, children }) {
+  const { pathname } = useLocation();
+  const isTrack = pathname.startsWith('/track/');
   const pair = useSyncExternalStore(session.listen, session.read, () => null);
   return (
-    <div className="shell-frame">
+    <div className={`shell-frame ${isTrack ? 'track-shell' : ''}`}>
       <a className="skip" href="#content">
         Skip to content
       </a>
@@ -24,7 +26,7 @@ export function ShellFrame({ presentation, children }) {
           {children ?? <Outlet />}
         </main>
       </div>
-      <TransportBar sample={presentation?.player} />
+      {!isTrack && <TransportBar sample={presentation?.player} />}
       <MobileTabs presentation={presentation} />
     </div>
   );

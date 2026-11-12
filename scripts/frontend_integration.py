@@ -81,9 +81,77 @@ def seed_catalog(art_directory):
     )
 
 
+def seed_track_details(art_directory):
+    """Deterministic M4 records, exclusively in the disposable integration database."""
+    from django.contrib.auth import get_user_model
+    from django.core.files.base import ContentFile
+    from django.utils import timezone
+    from apps.catalog.models import Track
+    from apps.audio.models import AudioAsset
+    from apps.social.models import Comment
+
+    users = get_user_model()
+    owner = users.objects.get(username="m3_composer")
+    listener = users.objects.get(username="m3_listener")
+    for suffix, title, visibility, deleted in [
+        (1, "Midnight Run", "public", False),
+        (2, "Private studio notes", "private", False),
+        (3, "Deleted studio notes", "public", True),
+        (4, "Bare horizons", "public", False),
+        (5, "Broken cover study", "public", False),
+    ]:
+        track = Track.objects.create(
+            id=f"44444444-4444-4444-8444-{suffix:012d}",
+            owner=owner,
+            title=title,
+            description="A slow journey through the city after dark.\nAnalog textures, open space, and a little room to breathe."
+            if suffix == 1
+            else "",
+            visibility=visibility,
+            status="published",
+            deleted=deleted,
+            genre="electronic" if suffix != 4 else "",
+            tags=["night", "synthwave"] if suffix == 1 else [],
+            published_at=timezone.now(),
+        )
+        if suffix != 4:
+            track.artists.add(owner)
+        if suffix in {1, 2}:
+            track.artwork.save(
+                f"m4-{suffix}.png", ContentFile((art_directory / "blue-blocks.png").read_bytes())
+            )
+        if suffix == 5:
+            track.artwork = "missing-m4-artwork.png"
+            track.save(update_fields=["artwork"])
+        AudioAsset.objects.create(
+            track=track,
+            original_key="test-only",
+            playback_key="test-only",
+            original_bytes=1,
+            reserved_bytes=1,
+            duration=245,
+            codec="mp3",
+            sample_rate=44100,
+            state="ready",
+        )
+        if suffix == 1:
+            for number in range(26):
+                offset = 32000 + number * 1000 if number % 2 == 0 else None
+                comment = Comment.objects.create(
+                    track=track,
+                    user=listener if number % 2 else owner,
+                    body=f"Night note {number:02d}. The space between these textures feels beautifully unhurried.",
+                    offset_ms=offset,
+                    timestamp=offset / 1000 if offset is not None else None,
+                )
+                Comment.objects.filter(pk=comment.pk).update(
+                    created_at=timezone.now() - timedelta(minutes=26 - number)
+                )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--kind", choices=["auth", "discovery"], required=True)
+    parser.add_argument("--kind", choices=["auth", "discovery", "track"], required=True)
     parser.add_argument("--port", type=int, required=True)
     args = parser.parse_args()
     load_local_env(Path(__file__).resolve().parents[1] / ".env")
@@ -126,8 +194,10 @@ def main():
         state = setup_databases(verbosity=0, interactive=False)
         with TemporaryDirectory(prefix="nocta-integration-media-") as media:
             settings.MEDIA_ROOT = Path(media)
-            if args.kind == "discovery":
+            if args.kind in {"discovery", "track"}:
                 seed_catalog(Path(os.environ["NOCTA_TEST_ART_DIR"]))
+                if args.kind == "track":
+                    seed_track_details(Path(os.environ["NOCTA_TEST_ART_DIR"]))
             execute_from_command_line(
                 ["manage.py", "runserver", f"127.0.0.1:{args.port}", "--noreload"]
             )

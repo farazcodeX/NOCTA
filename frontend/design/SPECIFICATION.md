@@ -56,3 +56,15 @@ Controls have 44px minimum hit targets, semantic names, visible lavender focus a
 Actual screenshots in `docs/screenshots/` were reviewed against the preserved source screens. At 1440px the review preserves rail/content alignment, greeting scale, quick-mix layout, artwork grid, purple hierarchy and full-width dock. At 393/375px it preserves the dedicated iPhone header, feature panel, horizontally scrolling card strip, track list and two floating bottom surfaces. The visible development-only sample notice occupies unused header space.
 
 Recorded differences: unavailable navigation/actions are explicit, source assets without vector/font masters are reconstructed, intermediate viewport layouts are inferred, and web CSS glass has different optics from native iOS. Production has honest empty states because live catalog/auth/playback integration is not part of this task. Automated Chromium results do not establish physical iPhone/Safari fidelity or a complete screen-reader audit.
+
+## M4 implementation notes (2026-11-12)
+
+The preserved Track detail export supplies the desktop artwork/identity composition.
+The implemented route `/track/:trackId` uses actual track, artist, comments and
+repost data. The waveform and playback controls in the original remain M5.
+Mobile stacks artwork/identity with flow-based discussion, safe-area clearance and
+keyboard-aware navigation. Functional action/composer surfaces use restrained
+layered glass; the content remains solid and readable. Reduce Transparency and
+system accessibility preferences provide opaque alternatives.
+See [M4 reference mapping](../docs/M4_TRACK_DETAIL.md) for every supplied reference,
+access limitations and implementation decisions. Original exports are unchanged.

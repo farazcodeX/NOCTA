@@ -4,6 +4,7 @@
 @import './pages.css';
 @import './authentication.css';
 @import './discovery.css';
+@import './track.css';
 * {
   box-sizing: border-box;
 }

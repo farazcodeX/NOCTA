@@ -185,3 +185,34 @@ describe('forms', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('If eligible');
   });
 });
+
+it('never replays a pending account write with a different account after a late 401', async () => {
+  const credentials = makeSession();
+  credentials.set({ access: 'first', refresh: 'first' });
+  const initialScope = credentials.scope();
+  credentials.set({ access: 'rotated', refresh: 'rotated' });
+  expect(credentials.scope()).toBe(initialScope);
+  let finish;
+  const send = vi.fn(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const client = makeAuthClient({
+    origin: 'https://api.nocta.example',
+    credentials,
+    send,
+  });
+  const pending = client.request('tracks_repost_update', {
+    parameters: { id: 'track-id' },
+  });
+  const failure = expect(pending).rejects.toMatchObject({ status: 401 });
+  credentials.forget();
+  credentials.set({ access: 'second', refresh: 'second' });
+  finish(json({}, 401));
+  await failure;
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(credentials.read().access).toBe('second');
+  expect(credentials.scope()).not.toBe(initialScope);
+});
