@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "365f6641fd1275c97c18502fd2d2f0728b943ef72b45dcda5c390eb32e3780de",
+  "sha256": "84e8d6eaba607542e89f7116b6d39768671376eba972c90e2b6f860347a32dd5",
   "operations": {
     "appeals_list": {
       "method": "GET",
@@ -312,11 +312,6 @@
           "required": false
         },
         {
-          "name": "creator",
-          "location": "query",
-          "required": false
-        },
-        {
           "name": "duration_max",
           "location": "query",
           "required": false
@@ -337,7 +332,12 @@
           "required": false
         },
         {
-          "name": "ordering",
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
           "location": "query",
           "required": false
         },
@@ -470,11 +470,6 @@
           "required": false
         },
         {
-          "name": "creator",
-          "location": "query",
-          "required": false
-        },
-        {
           "name": "duration_max",
           "location": "query",
           "required": false
@@ -495,7 +490,12 @@
           "required": false
         },
         {
-          "name": "ordering",
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
           "location": "query",
           "required": false
         },

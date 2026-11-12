@@ -198,6 +198,30 @@
         ],
         "type": "object"
       },
+      "ArtistIdentity": {
+        "properties": {
+          "avatar_url": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "avatar_url",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "Audio": {
         "properties": {
           "codec": {
@@ -2730,6 +2754,11 @@
           "entity_id": {
             "type": "string"
           },
+          "image_url": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
           "kind": {
             "type": "string"
           },
@@ -2751,6 +2780,7 @@
         },
         "required": [
           "entity_id",
+          "image_url",
           "kind",
           "label",
           "rank",
@@ -2934,6 +2964,13 @@
       },
       "Track": {
         "properties": {
+          "artist_details": {
+            "items": {
+              "$ref": "#/components/schemas/ArtistIdentity"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
           "artists": {
             "items": {
               "format": "uuid",
@@ -3014,6 +3051,7 @@
           }
         },
         "required": [
+          "artist_details",
           "artwork_url",
           "audio_state",
           "created_at",
@@ -6863,13 +6901,7 @@
             "in": "query",
             "name": "artist",
             "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "creator",
-            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           },
@@ -6877,48 +6909,73 @@
             "in": "query",
             "name": "duration_max",
             "schema": {
-              "type": "string"
+              "format": "double",
+              "maximum": 3600,
+              "minimum": 0,
+              "type": "number"
             }
           },
           {
             "in": "query",
             "name": "duration_min",
             "schema": {
-              "type": "string"
+              "format": "double",
+              "maximum": 3600,
+              "minimum": 0,
+              "type": "number"
             }
           },
           {
             "in": "query",
             "name": "genre",
             "schema": {
+              "maxLength": 80,
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "* `recent` - recent\n* `oldest` - oldest\n* `popular` - popular\n* `trending` - trending\n* `related` - related",
             "in": "query",
             "name": "mode",
             "schema": {
+              "default": "recent",
               "enum": [
+                "recent",
                 "oldest",
                 "popular",
-                "recent",
-                "related",
-                "trending"
+                "trending",
+                "related"
               ],
+              "minLength": 1,
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "ordering",
+            "name": "page",
             "schema": {
-              "type": "string"
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size; larger requests are capped at 100. Invalid/nonpositive values use 20.",
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {
             "in": "query",
             "name": "published_after",
             "schema": {
+              "format": "date-time",
               "type": "string"
             }
           },
@@ -6926,6 +6983,7 @@
             "in": "query",
             "name": "published_before",
             "schema": {
+              "format": "date-time",
               "type": "string"
             }
           },
@@ -6933,6 +6991,8 @@
             "in": "query",
             "name": "q",
             "schema": {
+              "default": "",
+              "maxLength": 200,
               "type": "string"
             }
           },
@@ -6940,6 +7000,8 @@
             "in": "query",
             "name": "tag",
             "schema": {
+              "maxLength": 40,
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -6947,13 +7009,17 @@
             "in": "query",
             "name": "title",
             "schema": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "Required only for mode=related.",
             "in": "query",
             "name": "track",
             "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -6963,7 +7029,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Track"
+                  "$ref": "#/components/schemas/PaginatedTrackList"
                 }
               }
             },
@@ -7022,6 +7088,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Page or related seed unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -7568,13 +7652,7 @@
             "in": "query",
             "name": "artist",
             "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "creator",
-            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           },
@@ -7582,48 +7660,73 @@
             "in": "query",
             "name": "duration_max",
             "schema": {
-              "type": "string"
+              "format": "double",
+              "maximum": 3600,
+              "minimum": 0,
+              "type": "number"
             }
           },
           {
             "in": "query",
             "name": "duration_min",
             "schema": {
-              "type": "string"
+              "format": "double",
+              "maximum": 3600,
+              "minimum": 0,
+              "type": "number"
             }
           },
           {
             "in": "query",
             "name": "genre",
             "schema": {
+              "maxLength": 80,
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "* `recent` - recent\n* `oldest` - oldest\n* `popular` - popular\n* `trending` - trending\n* `related` - related",
             "in": "query",
             "name": "mode",
             "schema": {
+              "default": "recent",
               "enum": [
+                "recent",
                 "oldest",
                 "popular",
-                "recent",
-                "related",
-                "trending"
+                "trending",
+                "related"
               ],
+              "minLength": 1,
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "ordering",
+            "name": "page",
             "schema": {
-              "type": "string"
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size; larger requests are capped at 100. Invalid/nonpositive values use 20.",
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {
             "in": "query",
             "name": "published_after",
             "schema": {
+              "format": "date-time",
               "type": "string"
             }
           },
@@ -7631,6 +7734,7 @@
             "in": "query",
             "name": "published_before",
             "schema": {
+              "format": "date-time",
               "type": "string"
             }
           },
@@ -7638,6 +7742,8 @@
             "in": "query",
             "name": "q",
             "schema": {
+              "default": "",
+              "maxLength": 200,
               "type": "string"
             }
           },
@@ -7645,6 +7751,8 @@
             "in": "query",
             "name": "tag",
             "schema": {
+              "maxLength": 40,
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -7652,13 +7760,17 @@
             "in": "query",
             "name": "title",
             "schema": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "Required only for mode=related.",
             "in": "query",
             "name": "track",
             "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -7668,7 +7780,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Track"
+                  "$ref": "#/components/schemas/PaginatedTrackList"
                 }
               }
             },
@@ -7727,6 +7839,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Page or related seed unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",

@@ -29,9 +29,6 @@ export function makeApi({ origin, credentials = session, send = fetch }) {
     const allowedQuery = operation.parameters
       .filter((param) => param.location === 'query')
       .map((param) => param.name);
-    // Browse's documented runtime paginator is omitted from its OpenAPI parameters.
-    if (operationName === 'discovery_tracks_retrieve')
-      allowedQuery.push('page', 'page_size');
     for (const [name, value] of Object.entries(query)) {
       if (!allowedQuery.includes(name))
         throw new Error(`Unknown query parameter: ${name}`);

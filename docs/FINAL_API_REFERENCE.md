@@ -29,11 +29,11 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | GET | `/api/v1/copyright-complaints/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | POST | `/api/v1/copyright-complaints/` | jwtAuth | application/json: CopyrightInputRequest; application/x-www-form-urlencoded: CopyrightInputRequest; multipart/form-data: CopyrightInputRequest | 201, 400, 401, 403, 409, 429, 500 |
 | GET | `/api/v1/copyright-complaints/{id}/` | jwtAuth | none | 200, 400, 401, 403, 404, 429, 500 |
-| GET | `/api/v1/discovery/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
+| GET | `/api/v1/discovery/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | GET | `/api/v1/discovery/artists/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/discovery/playlists/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/discovery/taxonomy/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
-| GET | `/api/v1/discovery/tracks/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
+| GET | `/api/v1/discovery/tracks/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | GET | `/api/v1/feed/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/health/` | anonymous | none | 200, 400, 429, 500, 503 |
 | GET | `/api/v1/health/live/` | anonymous | none | 200, 400, 429, 500, 503 |

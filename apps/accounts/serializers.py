@@ -4,6 +4,7 @@ from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 
+from nocta.media_urls import image_url
 from .models import AuthSession
 from apps.social.summary import ProfileSummary, ProfileList
 from .sessions import issue_session, rotate_session
@@ -33,7 +34,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "username"]
 
     def get_avatar_url(self, obj) -> str | None:
-        return f"/api/v1/users/{obj.username}/avatar/" if obj.avatar else None
+        return image_url("profile", obj.username, obj.avatar)
 
     def get_profile_url(self, obj) -> str:
         return "/api/v1/users/" + obj.username + "/"

@@ -223,8 +223,21 @@ def unified(text, kinds, params):
                 summary=F(description),
                 kind=Value(kind),
                 sort_date=Cast(date, DateTimeField()),
+                image_reference=F("avatar" if kind in {"profile", "artist"} else "artwork"),
+                image_identity=F("username")
+                if kind in {"profile", "artist"}
+                else Cast("pk", CharField()),
             )
-            .values("entity_id", "label", "summary", "kind", "sort_date", "rank")
+            .values(
+                "entity_id",
+                "label",
+                "summary",
+                "kind",
+                "sort_date",
+                "rank",
+                "image_reference",
+                "image_identity",
+            )
         )
         queries.append(qs)
     order = ["-rank", "-sort_date", "kind", "entity_id"]
