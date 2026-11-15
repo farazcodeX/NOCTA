@@ -167,7 +167,7 @@
   padding: var(--s2) var(--s4);
   background: var(--panel-soft);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: var(--r-small);
   max-width: 100%;
 }
@@ -315,12 +315,6 @@
   .search-categories .taxonomy-chip {
     padding-inline: var(--s3);
   }
-}
-.headbar-search {
-  width: min(45%, 30rem);
-}
-.headbar .headbar-search .search-field {
-  width: 100%;
 }
 .discovery-artists .artist-tile > div:not(.cover) {
   min-width: 8rem;
