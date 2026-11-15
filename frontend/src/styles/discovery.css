@@ -19,7 +19,7 @@
   padding-top: var(--s8);
 }
 .discovery-page-heading small {
-  color: var(--purple-bright);
+  color: var(--ink-secondary);
   letter-spacing: 0.12em;
   font-weight: 600;
 }
@@ -150,11 +150,11 @@
 }
 .taxonomy-chip[aria-pressed='true'] {
   background: var(--purple-wash);
-  border-color: var(--purple-bright);
+  border-color: var(--ink-secondary);
   color: var(--lavender);
 }
 .taxonomy-chip:hover {
-  border-color: var(--purple-bright);
+  border-color: var(--ink-secondary);
 }
 .discovery-filters label {
   display: flex;
@@ -225,7 +225,7 @@
   overflow-wrap: anywhere;
 }
 .search-result small {
-  color: var(--purple-bright);
+  color: var(--ink-secondary);
   text-transform: capitalize;
 }
 .search-result p {
@@ -268,7 +268,7 @@
 }
 @keyframes discovery-enter {
   from {
-    opacity: 0;
+    opacity: 0.9;
     transform: translateY(3px);
   }
   to {

@@ -33,7 +33,7 @@ for (const [width, height] of sizes) {
     await expect(page.getByText('No trending now yet')).toBeVisible();
     await expect(
       page.getByRole('navigation', {
-        name: width < 768 ? 'Mobile navigation' : 'Desktop navigation',
+        name: 'Main navigation',
       }),
     ).toBeVisible();
     expect(
@@ -163,14 +163,14 @@ test('enlarged mobile text preserves navigation, player separation and safe area
     .poll(() =>
       page.evaluate(() => {
         const nav = document
-          .querySelector('.mobile-tabs')
+          .querySelector('.floating-nav')
           .getBoundingClientRect();
         const player = document
           .querySelector('.transport-bar')
           .getBoundingClientRect();
         return (
           document.documentElement.scrollWidth === innerWidth &&
-          player.bottom < nav.top
+          nav.bottom < player.top
         );
       }),
     )

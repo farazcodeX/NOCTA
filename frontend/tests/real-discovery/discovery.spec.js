@@ -110,7 +110,7 @@ test('real track filters and public catalog remain available across sign in and 
     page.getByRole('heading', { name: 'Welcome, m3_composer.' }),
   ).toBeVisible();
   await page
-    .getByRole('navigation', { name: 'Desktop navigation' })
+    .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Home', exact: true })
     .click();
   await expect(
@@ -126,7 +126,7 @@ test('real track filters and public catalog remain available across sign in and 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL('http://127.0.0.1:5173/auth/sign-in');
   await page
-    .getByRole('navigation', { name: 'Desktop navigation' })
+    .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Home', exact: true })
     .click();
   await expect(

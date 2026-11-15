@@ -11,6 +11,9 @@
 html {
   min-width: 320px;
   background: var(--canvas);
+  transition:
+    background-color var(--motion),
+    color var(--motion);
 }
 body {
   margin: 0;
@@ -19,7 +22,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 a {
-  color: var(--lavender);
+  color: var(--ink);
   text-decoration: none;
 }
 a:hover {
@@ -93,8 +96,8 @@ img {
   left: var(--s4);
   z-index: 100;
   padding: var(--s3) var(--s5);
-  background: var(--purple-bright);
-  color: var(--canvas);
+  background: var(--control-fill);
+  color: var(--control-ink);
   border-radius: var(--r-small);
   transform: translateY(-200%);
 }
@@ -121,14 +124,16 @@ img {
 }
 @supports (backdrop-filter: blur(1px)) {
   .material {
-    background: var(--material-fill);
+    background:
+      linear-gradient(125deg, var(--glass-highlight), transparent 40%),
+      var(--material-fill);
     border-color: var(--material-edge);
     backdrop-filter: blur(var(--material-blur))
       saturate(var(--material-saturation));
     -webkit-backdrop-filter: blur(var(--material-blur))
       saturate(var(--material-saturation));
     box-shadow:
-      inset 0 1px 0 rgb(247 245 250 / 12%),
+      inset 0 1px 0 var(--glass-highlight),
       var(--float-shadow);
   }
 }
@@ -154,6 +159,30 @@ img {
     --line: var(--lavender);
   }
 }
+html {
+  scroll-padding-top: 8rem;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+button,
+a {
+  touch-action: manipulation;
+}
+.action:active:not(:disabled),
+.nav-settings:active {
+  transform: scale(0.97);
+}
+#content > * {
+  animation: surface-enter 240ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

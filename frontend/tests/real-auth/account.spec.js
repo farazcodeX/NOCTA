@@ -71,7 +71,7 @@ test('real Django account lifecycle, verification, recovery, reload and revocati
     .poll(() => Date.now() >= expiry * 1000 + 50, { timeout: 20_000 })
     .toBe(true);
   await page
-    .getByRole('navigation', { name: 'Desktop navigation' })
+    .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Home', exact: true })
     .click();
   const rotated = page.waitForResponse(
@@ -95,8 +95,19 @@ test('real Django account lifecycle, verification, recovery, reload and revocati
   await page.reload();
   await expect(page).toHaveURL(/auth\/sign-in/);
   expect(
-    await page.evaluate(() => [localStorage.length, sessionStorage.length]),
-  ).toEqual([0, 0]);
+    await page.evaluate(() => ({
+      preferences: Object.entries(localStorage).sort(([a], [b]) =>
+        a.localeCompare(b),
+      ),
+      sessionEntries: sessionStorage.length,
+    })),
+  ).toEqual({
+    preferences: [
+      ['nocta-appearance', 'system'],
+      ['nocta-opaque', 'false'],
+    ],
+    sessionEntries: 0,
+  });
   await signIn();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/auth\/sign-in/);

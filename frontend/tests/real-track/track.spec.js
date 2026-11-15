@@ -381,3 +381,32 @@ test('real loading and unavailable evidence', async ({ page }, testInfo) => {
   ).toBeVisible();
   await shot(page, testInfo, 'unavailable-1440');
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`real track and account theme evidence: ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await signIn(page);
+    await loaded(page);
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 960 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await page.screenshot({
+        path: `docs/screenshots/global-redesign/track-${theme}-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'Account', exact: true })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: 'Welcome, m3_listener.' }),
+    ).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({
+      path: `docs/screenshots/global-redesign/account-authenticated-${theme}-1440.png`,
+      fullPage: true,
+    });
+  });
+}

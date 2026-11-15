@@ -64,7 +64,7 @@ export function ActionMenu({ label, options }) {
         <Symbol name="down" />
       </Action>
       {expanded && (
-        <div role="menu" aria-label={label}>
+        <div className="material" role="menu" aria-label={label}>
           {options.map((option) => (
             <button
               key={option.label}

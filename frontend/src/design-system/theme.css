@@ -1,25 +1,25 @@
-/* Values transcribed from the preserved Foundations.png; dimensions measured at 2x. */
+/* Neutral foundations. Accent colors are reserved for meaningful state. */
 :root {
   color-scheme: dark;
-  --canvas: #09080d;
-  --panel: #111018;
-  --panel-soft: #171421;
-  --panel-raised: #1f1929;
-  --line: #302a3a;
-  --ink: #f7f5fa;
-  --ink-secondary: #aaa4b5;
-  --ink-muted: #777181;
+  --canvas: #08090a;
+  --panel: #111214;
+  --panel-soft: #18191c;
+  --panel-raised: #202124;
+  --line: #2a2b2e;
+  --ink: #f5f5f3;
+  --ink-secondary: #aaa9a5;
+  --ink-muted: #aaa9a5;
   --purple: #8b5cf6;
   --purple-bright: #a78bfa;
   --lavender: #c4b5fd;
-  --purple-wash: #2d2042;
+  --purple-wash: #25222e;
   --positive: #43de82;
   --negative: #fa6b6e;
   --caution: #f4c76b; /* Supplementary semantic color; not supplied in Foundations. */
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
   --font-display: 3.5rem;
   --font-page: 2rem;
-  --font-home: 2.5rem;
+  --font-home: clamp(2rem, 4vw, 3rem);
   --font-section: 1.375rem;
   --font-track: 1rem;
   --font-artist: 0.875rem;
@@ -36,8 +36,8 @@
   --s10: 2.5rem;
   --s12: 3rem;
   --s16: 4rem;
-  --r-small: 0.5rem;
-  --r-card: 1rem;
+  --r-small: 0.75rem;
+  --r-card: 1.25rem;
   --r-feature: 1.5rem;
   --r-panel: 2rem;
   --r-pill: 999px;
@@ -53,18 +53,46 @@
   --cover-tiny: 2.5rem;
   --cover-row: 3.5rem;
   --cover-tile: 8.25rem;
-  --page-limit: 112rem;
+  --page-limit: 82rem;
   --edge: 1px;
   --focus: 2px solid var(--lavender);
   --focus-gap: 3px;
+  --glass-highlight: rgb(255 255 255 / 12%);
+  --control-fill: #f5f5f3;
+  --control-ink: #191918;
   --float-shadow: 0 12px 36px rgb(0 0 0 / 24%);
-  --material-fill: rgb(23 20 33 / 78%);
-  --material-edge: rgb(196 181 253 / 26%);
+  --material-fill: rgb(24 25 28 / 82%);
+  --material-edge: rgb(245 245 243 / 16%);
   --material-blur: 24px;
-  --material-saturation: 1.3;
-  --motion: 160ms ease;
+  --material-saturation: 1.1;
+  --motion: 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
   --inset-top: env(safe-area-inset-top, 0px);
   --inset-bottom: env(safe-area-inset-bottom, 0px);
   --inset-left: env(safe-area-inset-left, 0px);
   --inset-right: env(safe-area-inset-right, 0px);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #f3f2ee;
+  --panel: #f8f7f3;
+  --panel-soft: #ecebe6;
+  --panel-raised: #e6e5df;
+  --line: #d2d1ca;
+  --ink: #191918;
+  --ink-secondary: #666660;
+  --ink-muted: #666660;
+  --purple: #6941b8;
+  --purple-bright: #6941b8;
+  --lavender: #6941b8;
+  --purple-wash: #e9e3f1;
+  --positive: #227341;
+  --negative: #b02c36;
+  --caution: #805b15;
+  --control-fill: #242422;
+  --control-ink: #f8f7f3;
+  --material-fill: rgb(248 247 243 / 84%);
+  --material-edge: rgb(100 100 92 / 22%);
+  --glass-highlight: rgb(255 255 255 / 65%);
+  --float-shadow: 0 12px 36px rgb(38 38 30 / 10%);
 }
