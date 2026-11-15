@@ -326,3 +326,32 @@
     height: 18px;
   }
 }
+/* Compact navigation also protects tablet layouts with enlarged text. */
+@media (min-width: 48rem) and (max-width: 70rem) {
+  .floating-nav {
+    --touch: 44px;
+    padding: 6px;
+    gap: 2px;
+  }
+  .floating-nav .wordmark {
+    font-size: 18px;
+    padding-inline: 12px;
+  }
+  .floating-nav a:not(.wordmark),
+  .nav-settings {
+    min-width: 44px;
+    padding: 10px;
+  }
+  .floating-nav svg {
+    width: 20px;
+    height: 20px;
+  }
+  .nav-destinations span,
+  .nav-account span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
