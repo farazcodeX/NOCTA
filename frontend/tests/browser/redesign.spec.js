@@ -48,7 +48,7 @@ for (const theme of ['dark', 'light']) {
         page.getByRole('region', { name: 'Appearance settings' }),
       ).toBeVisible();
       const audit = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
       expect(audit.violations).toEqual([]);
       await page.screenshot({
@@ -97,7 +97,7 @@ for (const theme of ['dark', 'light']) {
         ),
       ).toBe(false);
       const audit = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
       expect(audit.violations, route).toEqual([]);
       await page.screenshot({
@@ -146,7 +146,7 @@ test('reference lens switch responds to keyboard, persists appearance and reduce
   await page.goto('/');
   await page.getByRole('button', { name: 'Appearance and settings' }).click();
   const toggle = page.getByRole('button', {
-    name: 'Dark appearance',
+    name: 'Light / Dark appearance',
     exact: true,
   });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');

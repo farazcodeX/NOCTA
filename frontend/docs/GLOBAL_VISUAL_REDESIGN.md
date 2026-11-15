@@ -1,5 +1,7 @@
 # NOCTA global visual redesign
 
+PR #18 subsequently merged this milestone at `377f4c0fa523c40bd4712a2d13cb0fd3c1ca8ab7`. The delivery/access limitations below are historical. See [post-redesign polish](POST_REDESIGN_POLISH.md) for the follow-up accessibility correction, cleanup and refreshed populated evidence.
+
 ## Scope and baseline
 
 Starting main: `bcc7d67b20c2ad87a12c01a1b71c0d5d26818bf4`.

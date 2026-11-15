@@ -396,6 +396,9 @@ for (const theme of ['light', 'dark']) {
         fullPage: true,
       });
     }
+    await page.emulateMedia({ contrast: 'more' });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.emulateMedia({ contrast: 'no-preference' });
     await page
       .getByRole('navigation', { name: 'Main navigation' })
       .getByRole('link', { name: 'Account', exact: true })
@@ -408,5 +411,14 @@ for (const theme of ['light', 'dark']) {
       path: `docs/screenshots/global-redesign/account-authenticated-${theme}-1440.png`,
       fullPage: true,
     });
+    await page.emulateMedia({ contrast: 'more' });
+    await page.getByRole('button', { name: 'Appearance and settings' }).click();
+    await expect(
+      page.getByRole('button', {
+        name: 'Light / Dark appearance',
+        exact: true,
+      }),
+    ).toHaveAttribute('aria-pressed', String(theme === 'dark'));
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 }
