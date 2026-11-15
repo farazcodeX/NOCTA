@@ -39,11 +39,9 @@
   flex-wrap: wrap;
   align-items: center;
   color: var(--ink-secondary);
-  font-size: var(--font-meta);
-  padding: var(--s2) var(--s4);
-  border: var(--edge) solid var(--line);
-  border-radius: var(--r-small);
-  margin-bottom: var(--s4);
+  font-size: var(--font-nav);
+  padding: var(--s1) var(--s2);
+  margin-bottom: var(--s6);
 }
 .review-ribbon a {
   text-decoration: underline;
@@ -249,31 +247,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.review-ribbon {
-  position: absolute;
-  top: var(--s6);
-  right: var(--review-inset);
-  max-width: 30rem;
-  border: 0;
-  padding: var(--s1) var(--s2);
-  margin: 0;
-  font-size: var(--font-nav);
-}
 .mobile-top-actions .cover {
   width: var(--touch);
 }
 @media (max-width: 47.99rem) {
   .review-ribbon {
-    top: calc(var(--inset-top) + var(--s4));
-    left: var(--s6);
-    right: var(--s6);
     gap: var(--s3);
     padding: 0;
   }
-}
-
-.review-ribbon {
-  position: static;
-  max-width: none;
-  margin-bottom: var(--s6);
 }

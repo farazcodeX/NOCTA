@@ -42,7 +42,7 @@ for (const [width, height] of sizes) {
       ),
     ).toBe(0);
     const audit = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(audit.violations).toEqual([]);
     await page.screenshot({
@@ -139,7 +139,7 @@ test('component keyboard behavior and accessible material fallbacks', async ({
       .evaluate((node) => getComputedStyle(node).animationName),
   ).toBe('none');
   const audit = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   expect(audit.violations).toEqual([]);
 });

@@ -52,7 +52,8 @@ export function Appearance() {
       <button
         type="button"
         className="glass-appearance-switch"
-        aria-label="Dark appearance"
+        aria-label="Light / Dark appearance"
+        aria-describedby="appearance-switch-help"
         aria-pressed={dark}
         onClick={() => setMode(dark ? 'light' : 'dark')}
       >
@@ -81,6 +82,9 @@ export function Appearance() {
           </svg>
         </span>
       </button>
+      <span id="appearance-switch-help" className="visually-hidden">
+        Dark when pressed; Light when not pressed.
+      </span>
       <label htmlFor="appearance-mode">Appearance</label>
       <div className="appearance-select">
         <select

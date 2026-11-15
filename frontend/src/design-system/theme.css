@@ -41,12 +41,7 @@
   --r-feature: 1.5rem;
   --r-panel: 2rem;
   --r-pill: 999px;
-  --rail: 15rem;
-  --rail-gap: 2.75rem;
-  --headbar: 5.25rem;
-  --review-inset: 7rem;
   --dock: 5.25rem;
-  --tab-height: 4rem;
   --mini-height: 3.75rem;
   --touch: 2.75rem;
   --symbol: 1.5rem;
@@ -55,7 +50,9 @@
   --cover-tile: 8.25rem;
   --page-limit: 82rem;
   --edge: 1px;
-  --focus: 2px solid var(--lavender);
+  --control-border: #777773;
+  --focus-color: var(--lavender);
+  --focus: 2px solid var(--focus-color);
   --focus-gap: 3px;
   --glass-highlight: rgb(255 255 255 / 12%);
   --control-fill: #f5f5f3;
@@ -79,6 +76,7 @@
   --panel-soft: #ecebe6;
   --panel-raised: #e6e5df;
   --line: #d2d1ca;
+  --control-border: #81817a;
   --ink: #191918;
   --ink-secondary: #666660;
   --ink-muted: #666660;
@@ -95,4 +93,20 @@
   --material-edge: rgb(100 100 92 / 22%);
   --glass-highlight: rgb(255 255 255 / 65%);
   --float-shadow: 0 12px 36px rgb(38 38 30 / 10%);
+}
+
+/* Match the explicit theme selector's specificity; these rules follow both palettes. */
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme] {
+    --ink-secondary: var(--ink);
+    --ink-muted: var(--ink);
+    --line: #8c8d90;
+    --control-border: var(--line);
+    --focus-color: var(--ink);
+    --material-edge: var(--line);
+  }
+  :root[data-theme='light'] {
+    --line: #72726b;
+  }
 }

@@ -153,12 +153,6 @@ img {
   -webkit-backdrop-filter: none;
   box-shadow: none;
 }
-@media (prefers-contrast: more) {
-  :root {
-    --ink-secondary: var(--ink);
-    --line: var(--lavender);
-  }
-}
 html {
   scroll-padding-top: 8rem;
 }
@@ -198,5 +192,14 @@ a {
     border: 1px solid ButtonText;
     box-shadow: none;
     backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .floating-nav [aria-current='page']:not(:focus-visible),
+  [aria-pressed='true'].taxonomy-chip:not(:focus-visible),
+  .segments [aria-selected='true']:not(:focus-visible) {
+    outline: 1px solid var(--control-border);
+    outline-offset: -2px;
   }
 }

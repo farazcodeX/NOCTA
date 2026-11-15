@@ -212,7 +212,7 @@
   min-height: var(--touch);
   max-width: 100%;
   background: var(--panel-soft);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: var(--r-small);
   padding: var(--s2) var(--s3);
   color: var(--ink);
@@ -243,7 +243,7 @@
 .track-composer input {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: var(--r-small);
   background: var(--panel);
   padding: var(--s3);

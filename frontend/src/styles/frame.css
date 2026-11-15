@@ -70,11 +70,8 @@
   background: var(--panel-raised);
 }
 .floating-nav [aria-current='page'] {
-  color: var(--ink) !important;
+  color: var(--ink);
   background: var(--panel-raised);
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    0 2px 5px rgb(0 0 0 / 8%);
 }
 .floating-nav .nav-account {
   border-left: 1px solid var(--line);
@@ -112,7 +109,7 @@
   width: 100%;
   min-height: var(--touch);
   padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: var(--r-pill);
   background: var(--panel);
 }
@@ -138,6 +135,7 @@
   }
 }
 .transport-bar {
+  container-type: inline-size;
   position: fixed;
   bottom: var(--s4);
   left: max(var(--s5), calc((100vw - var(--page-limit)) / 2 + var(--s5)));
@@ -147,10 +145,7 @@
   padding: var(--s2) var(--s6);
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(16rem, 1fr) minmax(20rem, 1.7fr) minmax(
-      10rem,
-      1fr
-    );
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
   gap: var(--s4);
   z-index: 20;
 }
@@ -235,7 +230,7 @@
 
 @media (max-width: 70rem) {
   .transport-bar {
-    grid-template-columns: minmax(13rem, 1fr) minmax(18rem, 1.5fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
   }
   .transport-volume {
     display: none;
@@ -245,25 +240,9 @@
   .floating-header {
     top: calc(var(--inset-top) + 0.75rem);
   }
-  .floating-nav {
-    gap: 0.125rem;
-    padding: 0.375rem;
-  }
   .wordmark {
     padding-inline: 0.625rem;
     font-size: 1rem;
-  }
-  .floating-nav a:not(.wordmark),
-  .nav-settings {
-    padding: 0.625rem;
-  }
-  .nav-destinations span,
-  .nav-account span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
   .workspace {
     padding-top: calc(7rem + var(--inset-top));
@@ -299,52 +278,29 @@
     display: block;
   }
 }
-@media (max-width: 25rem) {
-  .floating-nav a:not(.wordmark),
-  .nav-settings {
-    padding-inline: 0.5rem;
-  }
-}
-
-@media (max-width: 47.99rem) {
+/* Shared compact rules; tablet differences are values, not repeated selectors. */
+@media (max-width: 70rem) {
   .floating-nav {
     --touch: 44px;
+    --nav-font: 16px;
+    --nav-brand-padding: 10px;
+    --nav-padding: 8px;
+    --nav-symbol: 18px;
     padding: 6px;
     gap: 2px;
   }
   .floating-nav .wordmark {
-    font-size: 16px;
-    padding-inline: 10px;
+    font-size: var(--nav-font);
+    padding-inline: var(--nav-brand-padding);
   }
   .floating-nav a:not(.wordmark),
   .nav-settings {
     min-width: 44px;
-    padding: 8px;
+    padding: var(--nav-padding);
   }
   .floating-nav svg {
-    width: 18px;
-    height: 18px;
-  }
-}
-/* Compact navigation also protects tablet layouts with enlarged text. */
-@media (min-width: 48rem) and (max-width: 70rem) {
-  .floating-nav {
-    --touch: 44px;
-    padding: 6px;
-    gap: 2px;
-  }
-  .floating-nav .wordmark {
-    font-size: 18px;
-    padding-inline: 12px;
-  }
-  .floating-nav a:not(.wordmark),
-  .nav-settings {
-    min-width: 44px;
-    padding: 10px;
-  }
-  .floating-nav svg {
-    width: 20px;
-    height: 20px;
+    width: var(--nav-symbol);
+    height: var(--nav-symbol);
   }
   .nav-destinations span,
   .nav-account span {
@@ -353,6 +309,14 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+@media (min-width: 48rem) and (max-width: 70rem) {
+  .floating-nav {
+    --nav-font: 18px;
+    --nav-brand-padding: 12px;
+    --nav-padding: 10px;
+    --nav-symbol: 20px;
   }
 }
 
@@ -364,7 +328,7 @@
   width: 10.5em;
   height: 3.25em;
   margin: 1em auto 1.75em;
-  border: 1px solid var(--material-edge);
+  border: 1px solid var(--control-border);
   border-radius: var(--r-pill);
   background:
     linear-gradient(180deg, var(--glass-highlight), transparent 50%),
@@ -400,7 +364,7 @@
     transparent 65%,
     var(--glass-highlight)
   );
-  border: 1px solid var(--material-edge);
+  border: 1px solid var(--control-border);
   box-shadow:
     inset 0 1px 1px var(--glass-highlight),
     inset 0 -2px 3px var(--glass-highlight),
@@ -452,4 +416,30 @@
     inset 0 1px 1px var(--glass-highlight),
     inset 0 -1px 1px var(--material-edge),
     0 3px 6px rgb(0 0 0 / 12%);
+}
+
+/* Content-size adaptation keeps enlarged transport controls inside their bar. */
+@media (min-width: 48rem) {
+  @container (max-width: 40rem) {
+    .transport-main,
+    .transport-volume {
+      display: none;
+    }
+    .transport-identity {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      padding-inline-end: calc(var(--touch) + var(--s3));
+    }
+    .transport-mobile {
+      display: block;
+      grid-column: 1 / -1;
+      grid-row: 1;
+      justify-self: end;
+    }
+  }
+}
+.floating-nav .wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }

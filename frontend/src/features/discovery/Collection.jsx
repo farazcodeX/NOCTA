@@ -49,7 +49,9 @@ export function TrackCard({ track, row = false, index }) {
   return (
     <Link
       className="track-navigation"
-      aria-label={`Open ${track.title}${names.length ? ` by ${names.join(', ')}` : ''}`}
+      aria-label={[row ? index + 1 : '', track.title, subtitle]
+        .filter(Boolean)
+        .join(' ')}
       to={`/track/${encodeURIComponent(track.id)}`}
       state={{ returnTo: location.pathname + location.search + location.hash }}
     >
