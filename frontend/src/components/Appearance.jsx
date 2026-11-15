@@ -12,6 +12,9 @@ export function Appearance() {
     const value = preference('nocta-appearance', 'system');
     return ['light', 'dark', 'system'].includes(value) ? value : 'system';
   });
+  const [resolved, setResolved] = useState(
+    () => document.documentElement.dataset.theme ?? 'light',
+  );
   const [opaque, setOpaque] = useState(
     () => preference('nocta-opaque', 'false') === 'true',
   );
@@ -21,6 +24,7 @@ export function Appearance() {
       const theme =
         mode === 'system' ? (media?.matches ? 'dark' : 'light') : mode;
       document.documentElement.dataset.theme = theme;
+      setResolved(theme);
       document
         .querySelector('meta[name="theme-color"]')
         ?.setAttribute('content', theme === 'dark' ? '#08090a' : '#f3f2ee');
@@ -42,8 +46,41 @@ export function Appearance() {
       /* Optional preference storage. */
     }
   }, [opaque]);
+  const dark = resolved === 'dark';
   return (
     <div className="appearance-controls">
+      <button
+        type="button"
+        className="glass-appearance-switch"
+        aria-label="Dark appearance"
+        aria-pressed={dark}
+        onClick={() => setMode(dark ? 'light' : 'dark')}
+      >
+        <span className="glass-switch-caption" aria-hidden="true">
+          {dark ? 'Dark' : 'Light'}
+        </span>
+        <span className="glass-switch-lens" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          >
+            {dark ? (
+              <path
+                d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5Z"
+                fill="currentColor"
+                stroke="none"
+              />
+            ) : (
+              <>
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
+              </>
+            )}
+          </svg>
+        </span>
+      </button>
       <label htmlFor="appearance-mode">Appearance</label>
       <div className="appearance-select">
         <select

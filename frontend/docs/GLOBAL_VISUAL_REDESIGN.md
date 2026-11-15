@@ -106,3 +106,13 @@ The final browser total is 51 passing tests. Responsive theme checks cover 375, 
 Implementation commit: `b0d89c517a2a87a5031c5a34dc209bf523faaa88`. The following verification/evidence commit is identified in the delivery message and branch history.
 
 Verdict: **PARTIALLY COMPLETE** for the complete supplied brief: the global implementation and local verification are complete, but the unavailable external screenshot comparisons, inaccessible motionsites resource, GitHub API-dependent PR creation and hosted Actions inspection remain outstanding.
+
+## Supplied reference follow-up
+
+The user subsequently supplied the previously unavailable navigation, macOS Tahoe music-control and Found on Cosmos screenshots, plus two AVIF stills of the Light/Dark glass switch. These are visual references, not instructions to adopt the gallery's text or build its unrelated features. The initial inventory above records what was available during the first pass.
+
+The switch stills show an oversized, almost circular clear lens projecting above and below a smaller pill. Light places the sun lens on the left; Dark places the moon lens on the right. The updated appearance control adapts this geometry with a fine rim, upper/lower reflections, an elevated lens and neutral caption. The original System/Light/Dark selector remains available, and activating the lens chooses an explicit Light/Dark preference. Cosmos informs the raised active control and edge lighting. The supplied navigation screenshot informs the fine reflective capsule edge. The Tahoe screenshot informs the transparent functional layer while NOCTA keeps its neutral canvas rather than copying the blue wallpaper or artwork.
+
+The linked switch gallery returned HTTP 403. Static images do not establish the source motion: NOCTA's 420ms sliding lens, brief press deformation and lightly overshooting easing are an original interpretation. Reduced motion removes the transition and reduced transparency gives the lens an opaque fill. No animation dependency was added. The appearance switch has a stable accessible name, pressed state and native keyboard behavior. Updated appearance screenshots show the actual supplied-reference adaptation in both themes and all five widths.
+
+Follow-up validation: 62 unit tests, all 24 shell/theme browser tests, source/lint/format/contract checks and the production build passed. The prior real-backend runs remain recorded above; they were not rerun for this appearance-control refinement. Both-theme shell screenshots were refreshed. The new lens's geometry uses a local control scale so its overhanging rim stays within the compact settings panel with enlarged document text.

@@ -138,3 +138,35 @@ test('appearance persists, follows system changes, and navigation stays reachabl
     ).toBeInViewport();
   }
 });
+
+test('reference lens switch responds to keyboard, persists appearance and reduces motion', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Appearance and settings' }).click();
+  const toggle = page.getByRole('button', {
+    name: 'Dark appearance',
+    exact: true,
+  });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Appearance and settings' }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(
+    await page
+      .locator('.glass-switch-lens')
+      .evaluate((el) => getComputedStyle(el).transitionDuration),
+  ).toBe('0s');
+  await page.getByLabel('Reduce transparency', { exact: true }).check();
+  expect(
+    await page
+      .locator('.glass-switch-lens')
+      .evaluate((el) => getComputedStyle(el).backdropFilter),
+  ).toBe('none');
+});
