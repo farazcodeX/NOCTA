@@ -30,19 +30,17 @@ export function CoverCard({ title, subtitle, image }) {
   return (
     <article className="cover-card">
       <Cover url={image} />
-      <h3>{title}</h3>
-      <p>{subtitle}</p>
+      <h3>{title}</h3> <p>{subtitle}</p>
     </article>
   );
 }
 export function TrackLine({ title, subtitle, image, number, end }) {
   return (
     <div className="track-line">
-      {number && <span className="track-number">{number}</span>}
+      {number && <span className="track-number">{number}</span>}{' '}
       <Cover url={image} />
       <div className="track-text">
-        <h3>{title}</h3>
-        <p>{subtitle}</p>
+        <h3>{title}</h3> <p>{subtitle}</p>
       </div>
       {end}
     </div>

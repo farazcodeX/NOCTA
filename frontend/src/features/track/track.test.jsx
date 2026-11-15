@@ -274,3 +274,24 @@ it('honors rate-limit retry timing instead of immediately resubmitting', async (
     screen.getByRole('button', { name: /Try again in [45]s/ }),
   ).toBeDisabled();
 });
+
+it.each([false, true])(
+  'keeps visible track metadata in the accessible link name (row=%s)',
+  (row) => {
+    render(
+      <MemoryRouter>
+        <TrackCard
+          track={{ ...track, genre: 'ambient', duration: 125 }}
+          row={row}
+          index={0}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link')).toHaveAccessibleName(
+      /Test title Artist Name · ambient · 2:05/,
+    );
+    expect(screen.getByRole('link')).toHaveTextContent(
+      /Test title Artist Name · ambient · 2:05/,
+    );
+  },
+);
