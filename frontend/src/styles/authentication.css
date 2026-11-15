@@ -12,7 +12,7 @@
   padding-top: var(--s8);
 }
 .auth-intro small {
-  color: var(--purple-bright);
+  color: var(--ink-secondary);
   letter-spacing: 0.12em;
   font-weight: 600;
 }
@@ -114,7 +114,7 @@
 }
 @keyframes auth-feedback-in {
   from {
-    opacity: 0;
+    opacity: 0.9;
     transform: translateY(3px);
   }
   to {

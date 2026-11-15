@@ -1,8 +1,6 @@
-import { Link, Outlet, useLocation } from 'react-router-dom';
-import { DesktopRail } from './DesktopRail';
-import { MobileTabs } from './MobileTabs';
+import { Outlet, useLocation } from 'react-router-dom';
+import { FloatingNavigation } from './FloatingNavigation';
 import { TransportBar } from './TransportBar';
-import { CatalogSearchEntry } from '../features/discovery/SearchEntry';
 import { useSyncExternalStore } from 'react';
 import { session } from '../authentication/session';
 export function ShellFrame({ presentation, children }) {
@@ -14,20 +12,13 @@ export function ShellFrame({ presentation, children }) {
       <a className="skip" href="#content">
         Skip to content
       </a>
-      <DesktopRail presentation={presentation} />
+      <FloatingNavigation key={pathname} signedIn={Boolean(pair)} />
       <div className="workspace">
-        <header className="headbar">
-          <CatalogSearchEntry presentation={presentation} />
-          <Link className="action" to={pair ? '/account' : '/auth/sign-in'}>
-            {pair ? 'Account' : 'Sign in'}
-          </Link>
-        </header>
         <main id="content" tabIndex={-1}>
           {children ?? <Outlet />}
         </main>
       </div>
       {!isTrack && <TransportBar sample={presentation?.player} />}
-      <MobileTabs presentation={presentation} />
     </div>
   );
 }

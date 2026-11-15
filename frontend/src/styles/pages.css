@@ -14,17 +14,19 @@
   display: none;
 }
 .welcome-feature {
-  padding: var(--s8);
-  border-radius: var(--r-feature);
-  background: var(--purple-wash);
+  padding: clamp(2rem, 6vw, 5rem);
+  border-radius: var(--r-panel);
+  background: var(--panel);
 }
 .welcome-feature small {
-  color: var(--lavender);
+  color: var(--ink-secondary);
   letter-spacing: 0.08em;
 }
 .welcome-feature h2 {
   margin-top: var(--s4);
-  font-size: var(--font-page);
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  letter-spacing: -0.055em;
+  line-height: 1.04;
 }
 .welcome-feature p {
   max-width: 46ch;
@@ -79,7 +81,7 @@
   padding: var(--s4);
   overflow: hidden;
   border-radius: var(--r-feature);
-  background: var(--purple-wash);
+  background: var(--panel);
   align-items: flex-end;
 }
 .mobile-feature::before,
@@ -109,7 +111,7 @@
   padding: var(--s1) var(--s3);
   border-radius: var(--r-pill);
   background: var(--canvas);
-  color: var(--lavender);
+  color: var(--ink-secondary);
   font-weight: 600;
 }
 .mobile-feature h2 {
@@ -118,7 +120,7 @@
 }
 .mobile-feature p {
   font-size: var(--font-artist);
-  color: var(--lavender);
+  color: var(--ink-secondary);
 }
 .guide {
   max-width: 72rem;
@@ -165,7 +167,7 @@
 .material-demo {
   padding: var(--s8);
   border-radius: var(--r-feature);
-  background: linear-gradient(110deg, var(--purple), #3c57ff, #00b5a3);
+  background: linear-gradient(110deg, var(--panel-raised), var(--canvas));
 }
 .material-demo > div {
   padding: var(--s4);
@@ -268,4 +270,10 @@
     gap: var(--s3);
     padding: 0;
   }
+}
+
+.review-ribbon {
+  position: static;
+  max-width: none;
+  margin-bottom: var(--s6);
 }
