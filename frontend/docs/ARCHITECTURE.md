@@ -94,3 +94,27 @@ cleanup drops the test database; no API-response forwarding interceptor is neede
 Request-delay/failure injection is limited to dedicated resilience scenarios.
 Mandatory workflow jobs are configured separately from mocked shell tests; hosted
 execution must be verified from the actual GitHub Actions results.
+
+## M5 player
+
+`PlayerProvider` is mounted once inside the application environment and owns one
+HTML audio element across route changes. Its abort controller and generation
+counter reject stale metadata, ticket and waveform responses. Session scope
+changes stop and unload audio and clear the queue; credential refresh retains the
+same scope. Local persistence is restricted to bounded queue UUIDs and volume.
+
+Public streams use the trusted schema-derived URL. Signed-in streams use the
+backend's session-bound ticket URL exclusively as the audio source. Tickets are
+validated for exact origin/path/query and never copied into navigation, logs,
+error text or storage. A timer refreshes a playing source before expiry while
+restoring its position and playback intent. Paused playback obtains fresh tickets
+when needed. Rate limits and unavailable resources fail closed with explicit
+retry. The backend's 30/hour ticket limit can interrupt long continuous signed-in
+sessions; changing server policy is outside this frontend milestone.
+
+Queue edits, repeat, shuffle, waveform seeking, comment seeking and Media Session
+controls share that owner. Native media delivery handles HTTP Range. Waveform
+failure leaves ordinary seeking available. The player uses existing controls,
+materials and tokens; new CSS is limited to feature controls. Real integration
+fixtures generate an MP3 in a disposable private media directory, without changing
+application backend behavior or weakening the production decoder.

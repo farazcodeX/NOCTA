@@ -81,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [auth, discovery, track]
+        suite: [auth, discovery, track, playback]
     services:
       postgres:
         image: postgres:17-alpine

@@ -1,0 +1,98 @@
+[
+  {
+    "screen": "account-dark-1440.png",
+    "changed_bounds": [177, 870, 1331, 924]
+  },
+  {
+    "screen": "account-dark-375.png",
+    "changed_bounds": [77, 895, 306, 939]
+  },
+  {
+    "screen": "account-light-1440.png",
+    "changed_bounds": [177, 870, 1331, 924]
+  },
+  {
+    "screen": "account-light-375.png",
+    "changed_bounds": [77, 895, 306, 939]
+  },
+  {
+    "screen": "discover-dark-1440.png",
+    "changed_bounds": [177, 559, 1331, 937]
+  },
+  {
+    "screen": "discover-dark-375.png",
+    "changed_bounds": [20, 502, 306, 960]
+  },
+  {
+    "screen": "discover-light-1440.png",
+    "changed_bounds": [177, 555, 1331, 936]
+  },
+  {
+    "screen": "discover-light-375.png",
+    "changed_bounds": [77, 502, 306, 939]
+  },
+  {
+    "screen": "home-dark-1440.png",
+    "changed_bounds": [177, 830, 1331, 937]
+  },
+  {
+    "screen": "home-dark-375.png",
+    "changed_bounds": [20, 578, 306, 939]
+  },
+  {
+    "screen": "home-light-1440.png",
+    "changed_bounds": [177, 830, 1331, 936]
+  },
+  {
+    "screen": "home-light-375.png",
+    "changed_bounds": [77, 578, 306, 939]
+  },
+  {
+    "screen": "navigation-dark-1440.png",
+    "changed_bounds": [177, 830, 1331, 937]
+  },
+  {
+    "screen": "navigation-dark-375.png",
+    "changed_bounds": [77, 578, 306, 939]
+  },
+  {
+    "screen": "navigation-light-1440.png",
+    "changed_bounds": [177, 830, 1331, 936]
+  },
+  {
+    "screen": "navigation-light-375.png",
+    "changed_bounds": [20, 578, 306, 939]
+  },
+  {
+    "screen": "search-dark-1440.png",
+    "changed_bounds": [177, 620, 1343, 944]
+  },
+  {
+    "screen": "search-dark-375.png",
+    "changed_bounds": [77, 645, 363, 948]
+  },
+  {
+    "screen": "search-light-1440.png",
+    "changed_bounds": [177, 620, 1341, 944]
+  },
+  {
+    "screen": "search-light-375.png",
+    "changed_bounds": [77, 645, 363, 948]
+  },
+  {
+    "screen": "track-dark-1440.png",
+    "changed_bounds": [456, 436, 1085, 580]
+  },
+  {
+    "screen": "track-dark-375.png",
+    "changed_bounds": [0, 515, 375, 960]
+  },
+  {
+    "screen": "track-light-1440.png",
+    "changed_bounds": [137, 245, 1081, 574]
+  },
+  {
+    "screen": "track-light-375.png",
+    "changed_bounds": [0, 753, 375, 960]
+  }
+]

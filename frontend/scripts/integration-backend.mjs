@@ -59,7 +59,8 @@ export async function runIntegration({ kind, port, config }) {
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   try {
-    if (['discovery', 'track'].includes(kind)) await rasterizeFixtures(art);
+    if (['discovery', 'track', 'playback'].includes(kind))
+      await rasterizeFixtures(art);
     server = spawn(
       join(root, '.venv/bin/python'),
       [

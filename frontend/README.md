@@ -15,8 +15,8 @@ It is not a native iOS application.
 - **M3.1:** additive artist identities, search images, accurate Browse pagination
   schema and mandatory real-backend integration jobs in the frontend workflow.
 
-Playback, uploads, track detail, playlist editing and social interaction controls
-remain unavailable. The persistent player is a presentation shell. Public discovery
+Uploads and playlist editing remain unavailable. Track detail, comments, reposts
+and M5 playback are implemented. Public discovery
 is not personalized: no personalized music recommendation endpoint exists.
 
 ## Development
@@ -81,7 +81,7 @@ servers on ports 5173/4173. Both ports must be free for integration suites. If n
 system browser exists, use `npx playwright install chromium` and omit the executable
 variable. Preview uses port 4173; it needs production-style API configuration.
 
-The shell browser suite uses controlled empty API fixtures. The three real runners
+The shell browser suite uses controlled empty API fixtures. The real runners
 use actual browser requests through Vite to Django, with no API-response forwarding
 interceptor. They reuse one lifecycle helper and root `scripts/frontend_integration.py`:
 
@@ -102,7 +102,7 @@ interceptor. They reuse one lifecycle helper and root `scripts/frontend_integrat
   production bundles. Audio metadata is a fixture; no processing/streaming is tested.
 
 The frontend workflow separates static/unit/build and shell checks from mandatory
-`auth`, `discovery` and `track` integration jobs, each with ephemeral PostgreSQL 17. Missing
+`auth`, `discovery` and `track` integration jobs, plus `playback`, each with ephemeral PostgreSQL 17. Missing
 prerequisites and failing integration tests fail CI. Workflow configuration is not
 proof of a successful hosted run; inspect its actual results.
 
@@ -133,3 +133,24 @@ Real track references open `/track/:trackId`, with actual artist/artwork metadat
 paginated timestamped comments, and authenticated repost controls. Read the
 [API and design decisions](docs/M4_TRACK_DETAIL.md) for permissions, privacy,
 materials, accessibility and reference inventory. Playback remains M5.
+
+## M5 audio playback
+
+A single shared audio element now supports public and authorized private playback,
+play/pause, seeking, volume/mute, previous/next, repeat/shuffle, waveform and comment
+seeking, queue editing and supported Media Session controls. Queue IDs and volume
+are the only persisted playback preferences; logout clears playback and queue.
+Playback tickets remain memory-only media sources. Likes, uploads, playlist editing
+and other later milestones remain unavailable. See [M5 API mapping](docs/M5_API_MAPPING.md)
+and [M5 report](docs/M5_REPORT.md) for validation and limitations.
+
+With the existing local PostgreSQL setup and Chromium, build then run:
+
+```sh
+npm run check
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-playback-backend.mjs
+```
+
+The playback integration job is included in the frontend CI matrix. It uses actual
+Django responses and synthetic MP3 bytes, checks HTTP Range, private tickets,
+short-lived ticket renewal, logout cleanup and responsive accessibility.

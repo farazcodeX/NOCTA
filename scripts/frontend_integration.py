@@ -149,9 +149,41 @@ def seed_track_details(art_directory):
                 )
 
 
+def seed_playback(media):
+    """Synthetic MP3 delivery fixture; never production data or a decoder bypass."""
+    import subprocess
+    from apps.audio.models import AudioAsset
+
+    target = media / "synthetic.mp3"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=duration=120",
+            "-threads",
+            "1",
+            "-b:a",
+            "128k",
+            str(target),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+    AudioAsset.objects.update(
+        playback_key="synthetic.mp3",
+        duration=120,
+        waveform=[0.2, 0.4, 0.7, 1, 0.6, 0.4] * 20,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--kind", choices=["auth", "discovery", "track"], required=True)
+    parser.add_argument("--kind", choices=["auth", "discovery", "track", "playback"], required=True)
     parser.add_argument("--port", type=int, required=True)
     args = parser.parse_args()
     load_local_env(Path(__file__).resolve().parents[1] / ".env")
@@ -194,10 +226,13 @@ def main():
         state = setup_databases(verbosity=0, interactive=False)
         with TemporaryDirectory(prefix="nocta-integration-media-") as media:
             settings.MEDIA_ROOT = Path(media)
-            if args.kind in {"discovery", "track"}:
+            if args.kind in {"discovery", "track", "playback"}:
                 seed_catalog(Path(os.environ["NOCTA_TEST_ART_DIR"]))
-                if args.kind == "track":
+                if args.kind in {"track", "playback"}:
                     seed_track_details(Path(os.environ["NOCTA_TEST_ART_DIR"]))
+                if args.kind == "playback":
+                    settings.NOCTA_PLAYBACK_TTL = 6
+                    seed_playback(Path(media))
             execute_from_command_line(
                 ["manage.py", "runserver", f"127.0.0.1:{args.port}", "--noreload"]
             )

@@ -1,6 +1,6 @@
 # NOCTA backend
 
-Django/DRF modular monolith for a private music library and future music-sharing platform. Milestone 1 stabilized startup/configuration; Milestone 2 adds stateful JWT sessions and strengthens account/profile workflows; Milestone 3 adds the catalog/library publication and playlist-order foundation. Existing product features are retained. No frontend is included.
+Django/DRF modular monolith for a private music library and future music-sharing platform. Milestone 1 stabilized startup/configuration; Milestone 2 adds stateful JWT sessions and strengthens account/profile workflows; Milestone 3 adds the catalog/library publication and playlist-order foundation. Existing product features are retained. The React frontend lives in `frontend/`; see its README for the current implementation.
 
 ## Requirements and quick start
 
@@ -98,9 +98,15 @@ Milestone 6: [social architecture](docs/SOCIAL_ARCHITECTURE.md), [notifications]
 [staff onboarding](docs/STAFF_ONBOARDING.md), [release gates](docs/PRODUCTION_RELEASE_CHECKLIST.md),
 [API inventory](docs/FINAL_API_REFERENCE.md), [OpenAPI JSON](docs/openapi.json),
 [React integration guide](docs/REACT_INTEGRATION_GUIDE.md) and [final report](docs/FINAL_MILESTONE_8_REPORT.md).
-No frontend is included. Public production launch remains subject to the explicit infrastructure/legal gates.
+The React frontend lives in `frontend/`; see its README for the current implementation. Public production launch remains subject to the explicit infrastructure/legal gates.
 
 `uv run python scripts/check_backend.py` runs all native checks plus generated API drift checks.
 Regenerate the contract with `uv run python scripts/export_openapi.py` then
 `uv run python scripts/export_api_reference.py`. Control-plane recovery/TLS tools also require
 OpenSSL and Docker/PostgreSQL17 clients as documented; the CI image supplies GNU time for bounded measurements.
+
+## Frontend M5 playback
+
+The React frontend includes a shared audio player and queue against the existing
+authorized streaming API. See [frontend setup](frontend/README.md) and the
+[M5 report](frontend/docs/M5_REPORT.md). No backend application changes are required.
