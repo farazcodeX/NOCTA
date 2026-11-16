@@ -86,7 +86,11 @@ running frontend servers via `NOCTA_BEFORE_ORIGIN` and `NOCTA_AFTER_ORIGIN`.
 
 ## H. Git and CI
 
-Frontend CI includes a required `playback` integration matrix entry. Local results
+Frontend CI includes a required `playback` integration matrix entry. The initial
+hosted playback job failed before executing tests because FFmpeg was absent on
+Ubuntu's runner. The playback matrix job now explicitly installs FFmpeg with APT
+and verifies the executable before starting the fixture server. This fixes the
+missing CI prerequisite; hosted success still requires a new Actions run. Local results
 do not establish hosted CI success. Branch and PR status are reported in the final
 handoff; no merge or production deployment is performed.
 

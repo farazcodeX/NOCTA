@@ -116,6 +116,12 @@ jobs:
           uv sync --frozen
           npm install --global npm@11.9.0
           npm ci --prefix frontend
+      - name: Install playback fixture media tools
+        if: matrix.suite == 'playback'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+          ffmpeg -version
       - name: Select runner-provided Chrome
         shell: bash
         run: |
