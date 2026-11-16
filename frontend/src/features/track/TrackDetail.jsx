@@ -1,3 +1,10 @@
+import {
+  PlayTrack,
+  QueueTrack,
+  Waveform,
+  QueueControls,
+} from '../playback/Controls';
+import { usePlayer } from '../playback/Player';
 import { useEffect, useRef, useState } from 'react';
 import {
   Link,
@@ -275,7 +282,7 @@ function Composer({ track, viewer, refresh }) {
       </div>
       <p id="comment-help" className="composer-help">
         {body.length}/2,000 · Add a moment as minutes:seconds. Timestamps are
-        labels.
+        seekable moments.
       </p>
       <div id="comment-problem">
         {problem && <p role="alert">{problem}</p>}
@@ -294,6 +301,7 @@ function Composer({ track, viewer, refresh }) {
   );
 }
 function Discussion({ track, viewer, writable, refresh }) {
+  const player = usePlayer();
   const [ordering, setOrdering] = useState('-created_at');
   const comments = useComments(track.id, viewer.scope, ordering);
   return (
@@ -348,12 +356,18 @@ function Discussion({ track, viewer, writable, refresh }) {
                     </time>
                   )}
                   {clock(comment.timestamp_ms) !== null && (
-                    <span
+                    <button
+                      type="button"
+                      onClick={() =>
+                        player?.track?.id === track.id
+                          ? player.seek(comment.timestamp_ms / 1000)
+                          : player?.play(track, comment.timestamp_ms / 1000)
+                      }
                       className="comment-timestamp"
                       aria-label={`At ${clock(comment.timestamp_ms)}`}
                     >
                       {clock(comment.timestamp_ms)}
-                    </span>
+                    </button>
                   )}
                 </div>
                 <p>{comment.body}</p>
@@ -447,6 +461,9 @@ function TrackContent({ track, viewer, query }) {
             {track.taken_down && <span>Unavailable</span>}
           </div>
           <div className="track-actions material track-glass">
+            <PlayTrack track={track} />
+            <QueueTrack track={track} />
+            <QueueControls />
             {viewer.signedIn ? (
               <Repost
                 track={track}
@@ -470,6 +487,7 @@ function TrackContent({ track, viewer, query }) {
           </div>
         </div>
       </header>
+      <Waveform track={track} />
       <div className="track-body">
         <section className="track-about" aria-labelledby="about-track">
           <h2 id="about-track">About this track</h2>

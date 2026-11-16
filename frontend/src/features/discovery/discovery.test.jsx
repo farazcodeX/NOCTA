@@ -103,7 +103,7 @@ it('only accepts pagination for the expected endpoint and trusted origin', () =>
     nextPage({ next: '/api/v1/me/?page=2' }, 'search_list', 'https://api.test'),
   ).toThrow();
 });
-it('renders server metadata without inventing play statistics or playback', () => {
+it('renders server metadata and a disabled play control without a provider', () => {
   render(
     <MemoryRouter>
       <TrackCard
@@ -130,9 +130,7 @@ it('renders server metadata without inventing play statistics or playback', () =
   );
   expect(screen.getByText('Long track title')).toBeVisible();
   expect(screen.getByText('composer · ambient · 1:02')).toBeVisible();
-  expect(
-    screen.queryByRole('button', { name: /play/i }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /play/i })).toBeDisabled();
 });
 it('falls back cleanly when artwork fails', () => {
   const { container } = render(

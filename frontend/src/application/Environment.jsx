@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryCache } from './query';
+import { PlayerProvider } from '../features/playback/Player';
 import { session } from '../authentication/session';
 export function Environment({ children }) {
   const [cache] = useState(createQueryCache);
@@ -15,5 +16,9 @@ export function Environment({ children }) {
       previous = next;
     });
   }, [cache]);
-  return <QueryClientProvider client={cache}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={cache}>
+      <PlayerProvider>{children}</PlayerProvider>
+    </QueryClientProvider>
+  );
 }

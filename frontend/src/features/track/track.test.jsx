@@ -88,7 +88,7 @@ it('renders metadata, named artists, missing cover, comments and informational t
     '/discover?tag=night',
   );
   expect(await screen.findByText('Actual body')).toBeInTheDocument();
-  expect(screen.getByLabelText('At 1:32.25').tagName).toBe('SPAN');
+  expect(screen.getByLabelText('At 1:32.25').tagName).toBe('BUTTON');
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Sort comments'), {
     target: { value: 'timestamp_ms' },

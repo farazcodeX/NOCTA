@@ -1,3 +1,4 @@
+import { PlayTrack } from '../playback/Controls';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -47,29 +48,36 @@ export function TrackCard({ track, row = false, index }) {
     .join(' · ');
   const location = useLocation();
   return (
-    <Link
-      className="track-navigation"
-      aria-label={[row ? index + 1 : '', track.title, subtitle]
-        .filter(Boolean)
-        .join(' ')}
-      to={`/track/${encodeURIComponent(track.id)}`}
-      state={{ returnTo: location.pathname + location.search + location.hash }}
-    >
-      {row ? (
-        <TrackLine
-          title={track.title}
-          subtitle={subtitle}
-          image={imageUrl(track.artwork_url)}
-          number={index + 1}
-        />
-      ) : (
-        <CoverCard
-          title={track.title}
-          subtitle={subtitle}
-          image={imageUrl(track.artwork_url)}
-        />
-      )}
-    </Link>
+    <div className="playable-track">
+      <Link
+        className="track-navigation"
+        aria-label={[row ? index + 1 : '', track.title, subtitle]
+          .filter(Boolean)
+          .join(' ')}
+        to={`/track/${encodeURIComponent(track.id)}`}
+        state={{
+          returnTo: location.pathname + location.search + location.hash,
+        }}
+      >
+        {row ? (
+          <TrackLine
+            title={track.title}
+            subtitle={subtitle}
+            image={imageUrl(track.artwork_url)}
+            number={index + 1}
+          />
+        ) : (
+          <CoverCard
+            title={track.title}
+            subtitle={subtitle}
+            image={imageUrl(track.artwork_url)}
+          />
+        )}
+      </Link>
+      <div className="track-play-action">
+        <PlayTrack track={track} />
+      </div>
+    </div>
   );
 }
 export function ArtistCard({ artist }) {
@@ -105,13 +113,20 @@ export function SearchResult({ result }) {
     </>
   );
   return result.kind === 'track' ? (
-    <Link
-      className="search-result track-navigation"
-      to={`/track/${encodeURIComponent(result.entity_id)}`}
-      state={{ returnTo: location.pathname + location.search + location.hash }}
-    >
-      {content}
-    </Link>
+    <div className="playable-track">
+      <Link
+        className="search-result track-navigation"
+        to={`/track/${encodeURIComponent(result.entity_id)}`}
+        state={{
+          returnTo: location.pathname + location.search + location.hash,
+        }}
+      >
+        {content}
+      </Link>
+      <div className="track-play-action">
+        <PlayTrack track={{ id: result.entity_id, title: result.label }} />
+      </div>
+    </div>
   ) : (
     <article className="search-result">{content}</article>
   );
