@@ -45,9 +45,7 @@ export function makeApi({ origin, credentials = session, send = fetch }) {
       if (!allowedQuery.includes(name))
         throw new Error(`Unknown query parameter: ${name}`);
       if (name === 'ticket')
-        throw new Error(
-          'Playback tickets belong to the future browser audio flow.',
-        );
+        throw new Error('Playback tickets are restricted to audio sources.');
       if (value !== undefined && value !== null)
         url.searchParams.set(name, String(value));
     }

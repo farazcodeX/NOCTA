@@ -47,7 +47,11 @@ test('public detail, artist/artwork, comment paging and timestamp ordering; real
 }) => {
   const excluded = [];
   page.on('request', (request) => {
-    if (/stream|playback|tickets/.test(request.url()))
+    const pathname = new URL(request.url()).pathname;
+    if (
+      pathname.startsWith('/api/v1/') &&
+      /stream|playback|tickets/.test(pathname)
+    )
       excluded.push(request.url());
   });
   await page.goto('/discover?mode=recent&tag=synthwave');
@@ -80,7 +84,7 @@ test('public detail, artist/artwork, comment paging and timestamp ordering; real
     'Night note 00.',
   );
   await expect(page.getByLabel('At 0:32', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('At 0:32', { exact: true })).not.toHaveRole(
+  await expect(page.getByLabel('At 0:32', { exact: true })).toHaveRole(
     'button',
   );
   await page.getByRole('link', { name: 'Back to discovery' }).click();

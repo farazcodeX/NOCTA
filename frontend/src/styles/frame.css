@@ -443,3 +443,106 @@
   align-items: center;
   min-height: 44px;
 }
+
+/* M5 controls occupy the existing transport geometry. */
+.position-track {
+  position: relative;
+  overflow: visible;
+}
+.playback-seek {
+  position: absolute;
+  inset: -20px 0;
+  width: 100%;
+  height: 44px;
+  opacity: 0;
+  cursor: pointer;
+}
+.position-track:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+.transport-volume input {
+  min-width: 0;
+  width: 72px;
+  accent-color: var(--ink);
+}
+.playback-problem {
+  position: absolute;
+  bottom: 100%;
+  background: var(--panel-raised);
+  padding: var(--s3);
+  border-radius: var(--r-pill);
+}
+.transport-mobile {
+  align-items: center;
+}
+.playback-queue {
+  padding-inline-start: var(--s5);
+  max-height: 45vh;
+  overflow: auto;
+}
+.playback-queue li {
+  padding-block: var(--s3);
+  overflow-wrap: anywhere;
+}
+.playback-queue .row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.playable-track {
+  position: relative;
+  min-width: 0;
+}
+.track-play-action {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+}
+.track-play-action .action {
+  background: var(--panel-raised);
+}
+.playback-waveform {
+  position: relative;
+  height: 80px;
+  margin-block: var(--s4);
+}
+.playback-waveform > div {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.playback-waveform span {
+  flex: 1;
+  background: var(--ink-secondary);
+}
+.playback-waveform span[data-played='true'] {
+  background: var(--ink);
+}
+.playback-waveform input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.playback-waveform:focus-within {
+  outline: 2px solid var(--ink);
+}
+.comment-timestamp {
+  min-height: 44px;
+  cursor: pointer;
+}
+@media (max-width: 48rem) {
+  .transport-mobile {
+    display: flex;
+  }
+}
+
+.playback-range {
+  min-height: 44px;
+  width: 100%;
+}
+.transport-volume input {
+  min-height: 44px;
+}
