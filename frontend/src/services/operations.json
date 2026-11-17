@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "7510597aac2a6fd6dc3e38b5ad52000124fe4ecadb3f1038afbd34ae508a7033",
+  "sha256": "af3e2f21365733fc46a0ed0f457876c70c764e4b3c5213db746c1a3e0220fe7b",
   "operations": {
     "appeals_list": {
       "method": "GET",
@@ -905,6 +905,11 @@
       "path": "/api/v1/notifications/",
       "parameters": [
         {
+          "name": "category",
+          "location": "query",
+          "required": false
+        },
+        {
           "name": "page",
           "location": "query",
           "required": false
@@ -913,8 +918,23 @@
           "name": "page_size",
           "location": "query",
           "required": false
+        },
+        {
+          "name": "status",
+          "location": "query",
+          "required": false
         }
       ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "notifications_read_all_create": {
+      "method": "POST",
+      "path": "/api/v1/notifications/read-all/",
+      "parameters": [],
       "security": [
         {
           "jwtAuth": []

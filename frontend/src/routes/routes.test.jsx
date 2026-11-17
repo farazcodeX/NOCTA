@@ -33,11 +33,13 @@ describe('application routes and access foundations', () => {
   });
   it('uses a working fallback for unimplemented and unknown paths', async () => {
     render(
-      <RouterProvider
-        router={createMemoryRouter(routeTree(), {
-          initialEntries: ['/not-implemented'],
-        })}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider
+          router={createMemoryRouter(routeTree(), {
+            initialEntries: ['/not-implemented'],
+          })}
+        />
+      </QueryClientProvider>,
     );
     expect(await screen.findByText('Page not found')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute(

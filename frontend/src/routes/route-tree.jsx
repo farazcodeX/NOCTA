@@ -1,3 +1,4 @@
+import Notifications from '../features/notifications/Notifications';
 import Profile from '../features/social/Profile';
 import Feed from '../features/social/Feed';
 import Library from '../features/library/Library';
@@ -38,6 +39,7 @@ export function routeTree() {
           { path: 'account', element: <AccountPage /> },
           { path: 'library', element: <Library /> },
           { path: 'feed', element: <Feed /> },
+          { path: 'notifications', element: <Notifications /> },
         ],
       },
       { path: '*', element: <MissingPage /> },

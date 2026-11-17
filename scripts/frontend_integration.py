@@ -231,11 +231,36 @@ def seed_social():
     assert not Follow.objects.filter(follower=listener, followee=owner).exists()
 
 
+def seed_notifications():
+    from django.contrib.auth import get_user_model
+    from apps.catalog.models import Track
+    from apps.audio.models import AudioAsset
+
+    owner = get_user_model().objects.get(username="m3_composer")
+    draft = Track.objects.create(
+        id="88888888-8888-4888-8888-000000000001",
+        owner=owner,
+        title="A new horizon",
+        status="draft",
+        visibility="public",
+    )
+    AudioAsset.objects.create(
+        track=draft,
+        original_key="test-only",
+        original_bytes=1,
+        reserved_bytes=1,
+        state="ready",
+        duration=120,
+        codec="mp3",
+        sample_rate=44100,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--kind",
-        choices=["auth", "discovery", "track", "playback", "library", "social"],
+        choices=["auth", "discovery", "track", "playback", "library", "social", "notifications"],
         required=True,
     )
     parser.add_argument("--port", type=int, required=True)
@@ -280,13 +305,22 @@ def main():
         state = setup_databases(verbosity=0, interactive=False)
         with TemporaryDirectory(prefix="nocta-integration-media-") as media:
             settings.MEDIA_ROOT = Path(media)
-            if args.kind in {"discovery", "track", "playback", "library", "social"}:
+            if args.kind in {
+                "discovery",
+                "track",
+                "playback",
+                "library",
+                "social",
+                "notifications",
+            }:
                 seed_catalog(Path(os.environ["NOCTA_TEST_ART_DIR"]))
-                if args.kind in {"track", "playback", "library", "social"}:
+                if args.kind in {"track", "playback", "library", "social", "notifications"}:
                     seed_track_details(Path(os.environ["NOCTA_TEST_ART_DIR"]))
-                if args.kind == "social":
+                if args.kind in {"social", "notifications"}:
                     seed_social()
-                if args.kind in {"playback", "library", "social"}:
+                if args.kind == "notifications":
+                    seed_notifications()
+                if args.kind in {"playback", "library", "social", "notifications"}:
                     settings.NOCTA_PLAYBACK_TTL = 6
                     seed_playback(Path(media))
             execute_from_command_line(

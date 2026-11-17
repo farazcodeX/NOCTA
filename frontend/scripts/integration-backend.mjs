@@ -59,7 +59,16 @@ export async function runIntegration({ kind, port, config }) {
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   try {
-    if (['discovery', 'track', 'playback', 'library', 'social'].includes(kind))
+    if (
+      [
+        'discovery',
+        'track',
+        'playback',
+        'library',
+        'social',
+        'notifications',
+      ].includes(kind)
+    )
       await rasterizeFixtures(art);
     server = spawn(
       join(root, '.venv/bin/python'),

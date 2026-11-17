@@ -76,8 +76,52 @@ class ActivitySerializer(serializers.ModelSerializer):
 
 class NotificationSerializer(serializers.ModelSerializer):
     actor_name = serializers.CharField(source="actor.username", read_only=True)
+    actor_display_name = serializers.SerializerMethodField()
+    actor_avatar_url = serializers.SerializerMethodField()
+    target_title = serializers.SerializerMethodField()
+    artwork_url = serializers.SerializerMethodField()
+    comment_offset_ms = serializers.IntegerField(
+        source="comment.offset_ms", read_only=True, default=None, allow_null=True
+    )
+
+    def get_actor_display_name(self, obj) -> str:
+        return obj.actor.get_full_name().strip() or obj.actor.username
+
+    def get_actor_avatar_url(self, obj) -> str | None:
+        from nocta.media_urls import image_url
+
+        return image_url("profile", obj.actor.username, obj.actor.avatar)
+
+    def get_target_title(self, obj) -> str | None:
+        target = obj.track or obj.playlist
+        return target.title if target else None
+
+    def get_artwork_url(self, obj) -> str | None:
+        from nocta.media_urls import image_url
+
+        target = obj.track or obj.playlist
+        return (
+            image_url("track" if obj.track else "playlist", target.pk, target.artwork)
+            if target
+            else None
+        )
 
     class Meta:
         model = Notification
-        fields = ["id", "actor", "actor_name", "kind", "track", "comment", "created_at", "read_at"]
+        fields = [
+            "id",
+            "actor",
+            "actor_name",
+            "actor_display_name",
+            "actor_avatar_url",
+            "kind",
+            "track",
+            "playlist",
+            "comment",
+            "target_title",
+            "artwork_url",
+            "comment_offset_ms",
+            "created_at",
+            "read_at",
+        ]
         read_only_fields = fields

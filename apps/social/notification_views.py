@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework import generics, permissions, serializers
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -36,16 +36,73 @@ class NotificationBase(generics.GenericAPIView):
         return response
 
 
+class NotificationFilters(serializers.Serializer):
+    status = serializers.ChoiceField(choices=["all", "unread", "read"], default="all")
+    category = serializers.ChoiceField(choices=["all", "social", "music"], default="all")
+
+
 class NotificationList(NotificationBase, generics.ListAPIView):
-    pass
+    def get_queryset(self):
+        rows = super().get_queryset()
+        filters = NotificationFilters(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+        status = filters.validated_data["status"]
+        category = filters.validated_data["category"]
+        if status != "all":
+            rows = rows.filter(read_at__isnull=status == "unread")
+        if category == "social":
+            rows = rows.filter(kind__in=["follow", "like", "repost", "comment"])
+        elif category == "music":
+            rows = rows.filter(kind__in=["publish_track", "publish_playlist"])
+        return rows
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("status", str, enum=["all", "unread", "read"]),
+            OpenApiParameter("category", str, enum=["all", "social", "music"]),
+        ]
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
+
+class ReadAllSerializer(serializers.Serializer):
+    before = serializers.DateTimeField()
+
+
+class ReadAll(NotificationBase):
+    @extend_schema(request=ReadAllSerializer, responses=CountSerializer)
+    @transaction.atomic
+    def post(self, request):
+        payload = ReadAllSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        cutoff = min(payload.validated_data["before"], timezone.now())
+        count = (
+            self.get_queryset()
+            .filter(created_at__lte=cutoff, read_at__isnull=True)
+            .update(read_at=timezone.now())
+        )
+        return Response({"count": count})
+
+
+class UnreadSerializer(CountSerializer):
+    as_of = serializers.DateTimeField()
 
 
 class UnreadCount(NotificationBase):
-    serializer_class = CountSerializer
+    serializer_class = UnreadSerializer
 
-    @extend_schema(responses=CountSerializer)
+    @extend_schema(responses=UnreadSerializer)
     def get(self, request):
-        return Response({"count": self.get_queryset().filter(read_at__isnull=True).count()})
+        cutoff = timezone.now()
+        return Response(
+            {
+                "count": self.get_queryset()
+                .filter(created_at__lte=cutoff, read_at__isnull=True)
+                .count(),
+                "as_of": cutoff,
+            }
+        )
 
 
 class ReadNotification(NotificationBase):

@@ -1,5 +1,9 @@
 # NOCTA website — Apple-informed design language
 
+The user approved M7 refinement `0d7fc4d` as NOCTA’s permanent visual direction.
+Future milestones extend this existing system and its screenshots; they do not
+replace its palette, capsule navigation, materials or overall design.
+
 Written before component changes in the M7 reference-refinement pass. This is a
 React website across desktop/tablet/mobile, not an iPhone-only/native app.
 Starting feature HEAD: f98f83edc9d2787fec7306da4929aa0a758b7b2f. Fetched main is

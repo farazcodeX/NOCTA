@@ -159,6 +159,7 @@ def edit_comment(actor, pk, data=None):
     return obj
 
 
+@transaction.atomic
 def publication(actor, obj):
     is_track = isinstance(obj, Track)
     eligible = public_tracks() if is_track else public_playlists()
@@ -166,6 +167,27 @@ def publication(actor, obj):
         return
     kind = "publish_track" if is_track else "publish_playlist"
     target = {"track": obj} if is_track else {"playlist": obj}
-    Activity.objects.get_or_create(
+    activity, created = Activity.objects.get_or_create(
         source_key=f"{kind}:{obj.pk}", defaults={"actor": actor, "kind": kind, **target}
     )
+    if not created:
+        return
+    recipients = Follow.objects.filter(followee=actor, follower__is_active=True).values_list(
+        "follower_id", flat=True
+    )
+    batch = []
+    for recipient in recipients.iterator(chunk_size=500):
+        batch.append(
+            Notification(
+                actor=actor,
+                recipient_id=recipient,
+                kind=kind,
+                event_key=f"publication:{activity.pk}:{recipient}",
+                **target,
+            )
+        )
+        if len(batch) == 500:
+            Notification.objects.bulk_create(batch, ignore_conflicts=True)
+            batch = []
+    if batch:
+        Notification.objects.bulk_create(batch, ignore_conflicts=True)

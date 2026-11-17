@@ -1,3 +1,4 @@
+import { LinkedComment } from '../notifications/LinkedComment';
 import { profilePath } from '../social/data';
 import { LikeTrack, AddToPlaylist } from '../library/TrackActions';
 import {
@@ -342,6 +343,7 @@ function Discussion({ track, viewer, writable, refresh }) {
           to leave a comment or repost this track.
         </p>
       )}
+      <LinkedComment scope={viewer.scope} />
       <CollectionState result={comments} label="Comments">
         <ol className="track-comments">
           {comments.items.map((comment) => (
