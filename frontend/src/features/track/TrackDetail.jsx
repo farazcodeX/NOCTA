@@ -1,3 +1,4 @@
+import { LikeTrack, AddToPlaylist } from '../library/TrackActions';
 import {
   PlayTrack,
   QueueTrack,
@@ -463,6 +464,8 @@ function TrackContent({ track, viewer, query }) {
           <div className="track-actions material track-glass">
             <PlayTrack track={track} />
             <QueueTrack track={track} />
+            <LikeTrack track={track} />
+            <AddToPlaylist track={track} />
             <QueueControls />
             {viewer.signedIn ? (
               <Repost

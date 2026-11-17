@@ -154,3 +154,13 @@ CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-playback-backend.mj
 The playback integration job is included in the frontend CI matrix. It uses actual
 Django responses and synthetic MP3 bytes, checks HTTP Range, private tickets,
 short-lived ticket renewal, logout cleanup and responsive accessibility.
+
+## M6 personal library and playlists
+
+`/library` requires sign-in and shows owned playlists and liked tracks.
+`/playlists/:playlistId` follows backend visibility, with item controls for
+owner/editor and metadata/deletion controls for the owner. Track detail includes
+Like/Unlike and Add to playlist. Existing M5 playback is reused.
+See [M6 API mapping](docs/M6_API_MAPPING.md), [design audit](docs/M6_DESIGN_AUDIT.md)
+and [report](docs/M6_REPORT.md). Run the isolated library browser journey with
+`CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-library-backend.mjs`.

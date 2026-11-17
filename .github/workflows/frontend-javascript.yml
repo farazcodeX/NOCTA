@@ -81,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [auth, discovery, track, playback]
+        suite: [auth, discovery, track, playback, library]
     services:
       postgres:
         image: postgres:17-alpine
@@ -117,7 +117,7 @@ jobs:
           npm install --global npm@11.9.0
           npm ci --prefix frontend
       - name: Install playback fixture media tools
-        if: matrix.suite == 'playback'
+        if: matrix.suite == 'playback' || matrix.suite == 'library'
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg

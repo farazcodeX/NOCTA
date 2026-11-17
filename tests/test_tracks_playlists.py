@@ -668,3 +668,19 @@ def test_database_failure_after_membership_delete_rolls_back_order_and_revision(
         with connection.cursor() as cursor:
             cursor.execute("DROP TRIGGER nocta_test_membership_failure ON catalog_playlistitem")
             cursor.execute("DROP FUNCTION nocta_test_membership_failure()")
+
+
+def test_playlist_editor_capability_is_scoped_read_only(owner, other):
+    p = playlist(owner, visibility="public")
+    path = BASE + f"playlists/{p.pk}/"
+    assert client(owner).get(path).data["can_edit_items"] is True
+    assert client(other).get(path).data["can_edit_items"] is False
+    assert client().get(path).data["can_edit_items"] is False
+    p.collaborators.add(other)
+    assert client(other).get(path).data["can_edit_items"] is True
+    denied = client(other).patch(path, {"title": "Not allowed"}, format="json")
+    assert denied.status_code == 403
+    p.collaborators.remove(other)
+    assert client(other).get(path).data["can_edit_items"] is False
+    client(owner).patch(path, {"can_edit_items": False}, format="json")
+    assert client(owner).get(path).data["can_edit_items"] is True

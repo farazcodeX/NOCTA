@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.db.models import Prefetch, Q
+from django.db.models import BooleanField, Exists, OuterRef, Prefetch, Q, Value
 from rest_framework.exceptions import PermissionDenied
 
 from .models import Playlist, Track
@@ -33,6 +33,17 @@ def playlists_for(user):
         public |= Q(owner=user) | Q(collaborators=user, taken_down=False, owner__is_active=True)
     return (
         visible(Playlist.objects.filter(public, deleted=False), "playlist")
+        .annotate(
+            viewer_is_editor=(
+                Exists(
+                    Playlist.collaborators.through.objects.filter(
+                        playlist_id=OuterRef("pk"), user_id=user.pk
+                    )
+                )
+                if user.is_authenticated
+                else Value(False, output_field=BooleanField())
+            )
+        )
         .distinct()
         .select_related("owner")
     )

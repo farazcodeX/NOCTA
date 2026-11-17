@@ -20,7 +20,12 @@ export function makeApi({ origin, credentials = session, send = fetch }) {
     if (!operation) throw new Error('Unknown backend operation.');
     if (
       responseType !== 'json' &&
-      !(responseType === 'image' && operationName === 'tracks_artwork_retrieve')
+      !(
+        responseType === 'image' &&
+        ['tracks_artwork_retrieve', 'playlists_artwork_retrieve'].includes(
+          operationName,
+        )
+      )
     )
       throw new Error('Unsupported response type.');
     let path = operation.path;

@@ -1,3 +1,5 @@
+import Library from '../features/library/Library';
+import PlaylistDetail from '../features/library/PlaylistDetail';
 import TrackDetail from '../features/track/TrackDetail';
 import Discover from '../features/discovery/Discover';
 import Search from '../features/discovery/Search';
@@ -16,6 +18,7 @@ export function routeTree() {
       { path: 'discover', element: <Discover /> },
       { path: 'search', element: <Search /> },
       { path: 'track/:trackId', element: <TrackDetail /> },
+      { path: 'playlists/:playlistId', element: <PlaylistDetail /> },
       ...[
         'sign-in',
         'register',
@@ -28,7 +31,10 @@ export function routeTree() {
       })),
       {
         element: <AccessBoundary />,
-        children: [{ path: 'account', element: <AccountPage /> }],
+        children: [
+          { path: 'account', element: <AccountPage /> },
+          { path: 'library', element: <Library /> },
+        ],
       },
       { path: '*', element: <MissingPage /> },
     ],

@@ -127,11 +127,15 @@ export function SearchResult({ result }) {
         <PlayTrack track={{ id: result.entity_id, title: result.label }} />
       </div>
     </div>
+  ) : result.kind === 'playlist' ? (
+    <Link className="search-result" to={`/playlists/${result.entity_id}`}>
+      {content}
+    </Link>
   ) : (
     <article className="search-result">{content}</article>
   );
 }
-export function CollectionState({ result, label, children }) {
+export function CollectionState({ result, label, children, emptyMessage }) {
   const delay =
     result.error?.waitSeconds ?? (result.error?.status === 429 ? 60 : 0);
   const waitUntil = result.errorUpdatedAt + delay * 1000;
@@ -156,8 +160,8 @@ export function CollectionState({ result, label, children }) {
         ? children
         : !result.isError && (
             <BlankState heading={`No ${label.toLowerCase()} yet`}>
-              There’s nothing to show here right now. Try another filter or
-              return later.
+              {emptyMessage ||
+                'There’s nothing to show here right now. Try another filter or return later.'}
             </BlankState>
           )}
       {result.isError && (
@@ -268,12 +272,13 @@ export function PlaylistCollection() {
           aria-label="Playlist collection"
         >
           {result.items.map((playlist) => (
-            <CoverCard
-              key={playlist.id}
-              title={playlist.title}
-              subtitle={playlist.description}
-              image={imageUrl(playlist.artwork_url)}
-            />
+            <Link key={playlist.id} to={`/playlists/${playlist.id}`}>
+              <CoverCard
+                title={playlist.title}
+                subtitle={playlist.description}
+                image={imageUrl(playlist.artwork_url)}
+              />
+            </Link>
           ))}
         </div>
       </CollectionState>

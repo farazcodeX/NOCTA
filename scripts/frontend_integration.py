@@ -183,7 +183,9 @@ def seed_playback(media):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--kind", choices=["auth", "discovery", "track", "playback"], required=True)
+    parser.add_argument(
+        "--kind", choices=["auth", "discovery", "track", "playback", "library"], required=True
+    )
     parser.add_argument("--port", type=int, required=True)
     args = parser.parse_args()
     load_local_env(Path(__file__).resolve().parents[1] / ".env")
@@ -226,11 +228,11 @@ def main():
         state = setup_databases(verbosity=0, interactive=False)
         with TemporaryDirectory(prefix="nocta-integration-media-") as media:
             settings.MEDIA_ROOT = Path(media)
-            if args.kind in {"discovery", "track", "playback"}:
+            if args.kind in {"discovery", "track", "playback", "library"}:
                 seed_catalog(Path(os.environ["NOCTA_TEST_ART_DIR"]))
-                if args.kind in {"track", "playback"}:
+                if args.kind in {"track", "playback", "library"}:
                     seed_track_details(Path(os.environ["NOCTA_TEST_ART_DIR"]))
-                if args.kind == "playback":
+                if args.kind in {"playback", "library"}:
                     settings.NOCTA_PLAYBACK_TTL = 6
                     seed_playback(Path(media))
             execute_from_command_line(
