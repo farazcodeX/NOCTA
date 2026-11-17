@@ -50,7 +50,11 @@ function LibraryContents({ viewer }) {
           <h2 id="library-playlists">My playlists</h2>
           <a href="#liked-tracks">Go to liked tracks</a>
         </div>
-        <CollectionState result={playlists} label="Playlists">
+        <CollectionState
+          result={playlists}
+          label="Playlists"
+          emptyMessage="Create a playlist to bring your favorite tracks together."
+        >
           <div className="library-grid">
             {playlists.items.map((playlist) => (
               <PlaylistCard key={playlist.id} playlist={playlist} />
@@ -67,7 +71,11 @@ function LibraryContents({ viewer }) {
         <p className="library-caption">
           Save a track with Like to find it here.
         </p>
-        <CollectionState result={likes} label="Liked tracks">
+        <CollectionState
+          result={likes}
+          label="Liked tracks"
+          emptyMessage="Like a track while browsing to save it in your library."
+        >
           <ol className="library-tracks">
             {likes.items.map((track, index) => (
               <LibraryTrack key={track.id} track={track} index={index} />

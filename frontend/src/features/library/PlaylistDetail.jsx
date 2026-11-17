@@ -121,6 +121,7 @@ function PlaylistContents({ id, viewer }) {
     onSuccess: async () => {
       if (session.scope() !== viewer.scope) return;
       await refreshLibrary(cache, viewer.scope);
+      if (session.scope() !== viewer.scope) return;
       navigate('/library', { replace: true });
     },
   });

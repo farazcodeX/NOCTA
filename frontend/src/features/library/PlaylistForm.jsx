@@ -26,6 +26,7 @@ export function PlaylistForm({ playlist, dismiss, scope }) {
     visibility !== (playlist?.visibility ?? 'private');
   const mutation = useMutation({
     mutationFn: () => {
+      if (session.scope() !== scope) throw new Error('Session changed.');
       const payload = playlist
         ? {
             ...(title !== playlist.title ? { title: title.trim() } : {}),
@@ -53,6 +54,7 @@ export function PlaylistForm({ playlist, dismiss, scope }) {
     onSuccess: async (value) => {
       if (session.scope() !== scope) return;
       await refreshLibrary(cache, scope);
+      if (session.scope() !== scope) return;
       dismiss();
       if (!playlist) navigate(`/playlists/${value.id}`);
     },

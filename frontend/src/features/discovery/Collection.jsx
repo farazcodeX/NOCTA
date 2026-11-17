@@ -135,7 +135,7 @@ export function SearchResult({ result }) {
     <article className="search-result">{content}</article>
   );
 }
-export function CollectionState({ result, label, children }) {
+export function CollectionState({ result, label, children, emptyMessage }) {
   const delay =
     result.error?.waitSeconds ?? (result.error?.status === 429 ? 60 : 0);
   const waitUntil = result.errorUpdatedAt + delay * 1000;
@@ -160,8 +160,8 @@ export function CollectionState({ result, label, children }) {
         ? children
         : !result.isError && (
             <BlankState heading={`No ${label.toLowerCase()} yet`}>
-              There’s nothing to show here right now. Try another filter or
-              return later.
+              {emptyMessage ||
+                'There’s nothing to show here right now. Try another filter or return later.'}
             </BlankState>
           )}
       {result.isError && (

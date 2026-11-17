@@ -279,7 +279,7 @@
   }
 }
 /* Four destinations retain 44px targets at enlarged text sizes. */
-@media (max-width: 85rem) {
+@media (max-width: 100rem) {
   .floating-nav {
     --touch: 44px;
     --nav-font: 16px;
