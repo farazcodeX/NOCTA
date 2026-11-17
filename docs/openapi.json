@@ -213,12 +213,17 @@
           "name": {
             "readOnly": true,
             "type": "string"
+          },
+          "username": {
+            "readOnly": true,
+            "type": "string"
           }
         },
         "required": [
           "avatar_url",
           "id",
-          "name"
+          "name",
+          "username"
         ],
         "type": "object"
       },

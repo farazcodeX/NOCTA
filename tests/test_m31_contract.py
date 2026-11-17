@@ -96,6 +96,7 @@ def test_track_identity_is_additive_and_respects_credit_visibility(catalog):
     assert details[str(artist.pk)] == {
         "id": str(artist.pk),
         "name": "Night Artist",
+        "username": "night_artist",
         "avatar_url": "/api/v1/users/night_artist/avatar/",
     }
     assert details[str(owner.pk)]["name"] == "night_owner"
