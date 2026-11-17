@@ -278,8 +278,8 @@
     display: block;
   }
 }
-/* Shared compact rules; tablet differences are values, not repeated selectors. */
-@media (max-width: 70rem) {
+/* Four destinations retain 44px targets at enlarged text sizes. */
+@media (max-width: 85rem) {
   .floating-nav {
     --touch: 44px;
     --nav-font: 16px;
@@ -287,7 +287,13 @@
     --nav-padding: 8px;
     --nav-symbol: 18px;
     padding: 6px;
-    gap: 2px;
+    gap: 0;
+  }
+  .floating-header {
+    max-width: calc(100% - 16px);
+  }
+  .nav-destinations {
+    gap: 0;
   }
   .floating-nav .wordmark {
     font-size: var(--nav-font);

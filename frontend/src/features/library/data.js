@@ -1,0 +1,106 @@
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { authClient } from '../../authentication/client';
+import { session } from '../../authentication/session';
+import { apiOrigin } from '../../services/origin';
+import { nextPage, uniqueResults } from '../discovery/data';
+import { validId } from '../track/data';
+
+export const libraryKey = (scope) => ['library', scope];
+export const playlistKey = (scope, id) => [
+  ...libraryKey(scope),
+  'playlist',
+  id,
+];
+export function useLibraryCollection(operation, scope, enabled = true, id) {
+  const origin = apiOrigin(
+    import.meta.env.VITE_API_ORIGIN,
+    window.location.origin,
+  );
+  const parameters = id ? { id } : {};
+  const result = useInfiniteQuery({
+    queryKey: [...libraryKey(scope), operation, id ?? 'me'],
+    enabled,
+    staleTime: 0,
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await authClient().request(operation, {
+        parameters,
+        query: { page: pageParam, page_size: 20 },
+        signal,
+      });
+      if (!Array.isArray(page?.results))
+        throw new Error('Unexpected collection response.');
+      nextPage(page, operation, origin, parameters);
+      return page;
+    },
+    getNextPageParam: (last, pages, previous) => {
+      const next = nextPage(last, operation, origin, parameters);
+      return next > previous ? next : undefined;
+    },
+  });
+  return { ...result, items: uniqueResults(result.data?.pages) };
+}
+export function usePlaylist(id, scope) {
+  return useQuery({
+    queryKey: playlistKey(scope, id),
+    enabled: validId(id),
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      authClient().request('playlists_retrieve', {
+        parameters: { id },
+        signal,
+      }),
+  });
+}
+export function message(error) {
+  if (error?.status === 409)
+    return 'This playlist changed elsewhere. The latest order is loaded. Review it before trying again.';
+  if (error?.status === 403)
+    return 'You do not have permission to change this playlist.';
+  if (error?.status === 404) return 'This content is no longer available.';
+  if (error?.status === 429)
+    return 'Too many requests. Please wait before trying again.';
+  if (error?.status === 400) {
+    const details = error.details;
+    return details && typeof details === 'object'
+      ? Object.entries(details)
+          .map(
+            ([key, value]) =>
+              `${key}: ${Array.isArray(value) ? value.join(' ') : typeof value === 'string' ? value : 'Check this value.'}`,
+          )
+          .join(' ')
+      : 'Check your changes. The track may already be in this playlist or may be unavailable.';
+  }
+  return 'The change was not confirmed. Check your connection and refresh before trying again.';
+}
+export async function refreshLibrary(cache, scope) {
+  if (session.scope() !== scope) return;
+  await Promise.all([
+    cache.invalidateQueries({ queryKey: libraryKey(scope) }),
+    cache.invalidateQueries({ queryKey: ['discovery'] }),
+    cache.invalidateQueries({ queryKey: ['track-detail'] }),
+  ]);
+}
+// Never retry positional writes: a new revision can describe a different visible order.
+export async function editItem({
+  cache,
+  scope,
+  playlist,
+  operation,
+  track,
+  position,
+}) {
+  if (session.scope() !== scope) throw new Error('Session changed.');
+  try {
+    return await authClient().request(operation, {
+      parameters: { id: playlist.id },
+      payload: {
+        revision: playlist.revision,
+        track,
+        ...(position === undefined ? {} : { position }),
+      },
+    });
+  } finally {
+    await refreshLibrary(cache, scope);
+  }
+}

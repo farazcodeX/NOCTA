@@ -38,6 +38,7 @@ export function FloatingNavigation({ signedIn }) {
             ['/', 'home', 'Home'],
             ['/discover', 'discover', 'Discover'],
             ['/search', 'search', 'Search'],
+            ['/library', 'queue', 'Library'],
           ].map(([url, symbol, label]) => (
             <NavLink key={url} to={url} end>
               <Symbol name={symbol} />

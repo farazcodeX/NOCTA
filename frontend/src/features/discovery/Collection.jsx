@@ -127,6 +127,10 @@ export function SearchResult({ result }) {
         <PlayTrack track={{ id: result.entity_id, title: result.label }} />
       </div>
     </div>
+  ) : result.kind === 'playlist' ? (
+    <Link className="search-result" to={`/playlists/${result.entity_id}`}>
+      {content}
+    </Link>
   ) : (
     <article className="search-result">{content}</article>
   );
@@ -268,12 +272,13 @@ export function PlaylistCollection() {
           aria-label="Playlist collection"
         >
           {result.items.map((playlist) => (
-            <CoverCard
-              key={playlist.id}
-              title={playlist.title}
-              subtitle={playlist.description}
-              image={imageUrl(playlist.artwork_url)}
-            />
+            <Link key={playlist.id} to={`/playlists/${playlist.id}`}>
+              <CoverCard
+                title={playlist.title}
+                subtitle={playlist.description}
+                image={imageUrl(playlist.artwork_url)}
+              />
+            </Link>
           ))}
         </div>
       </CollectionState>
