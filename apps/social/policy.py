@@ -33,6 +33,9 @@ def notifications(user):
         .exclude(comment_id__in=content_ids("comment"))
         .alias(
             follows=Exists(Follow.objects.filter(follower_id=OuterRef("actor_id"), followee=user)),
+            subscribed=Exists(
+                Follow.objects.filter(follower=user, followee_id=OuterRef("actor_id"))
+            ),
             likes=Exists(
                 Like.objects.filter(user_id=OuterRef("actor_id"), track_id=OuterRef("track_id"))
             ),
@@ -47,6 +50,8 @@ def notifications(user):
             | Q(kind="like", likes=True, track__in=public_tracks())
             | Q(kind="repost", reposts=True, track__in=public_tracks())
             | Q(kind="comment", comment__isnull=False, track__in=public_tracks())
+            | Q(kind="publish_track", subscribed=True, track__in=public_tracks())
+            | Q(kind="publish_playlist", subscribed=True, playlist__in=public_playlists())
         )
-        .select_related("actor", "track", "comment")
+        .select_related("actor", "track", "comment", "playlist")
     )

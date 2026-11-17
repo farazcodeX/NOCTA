@@ -89,10 +89,15 @@ class Notification(Entity):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_notifications"
     )
     kind = models.CharField(
-        max_length=20, choices=[(k, k) for k in ["follow", "like", "repost", "comment"]]
+        max_length=20,
+        choices=[
+            (k, k)
+            for k in ["follow", "like", "repost", "comment", "publish_track", "publish_playlist"]
+        ],
     )
     track = models.ForeignKey("catalog.Track", on_delete=models.CASCADE, null=True)
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True)
+    playlist = models.ForeignKey("catalog.Playlist", on_delete=models.CASCADE, null=True)
     event_key = models.CharField(max_length=200, unique=True)
     read_at = models.DateTimeField(null=True)
     dismissed = models.BooleanField(default=False)
@@ -101,7 +106,10 @@ class Notification(Entity):
         indexes = [
             models.Index(
                 fields=["recipient", "-created_at", "-id"], name="notification_recipient_time"
-            )
+            ),
+            models.Index(
+                fields=["recipient", "read_at", "-created_at"], name="notification_unread"
+            ),
         ]
         constraints = [
             models.CheckConstraint(
@@ -109,11 +117,30 @@ class Notification(Entity):
             ),
             models.CheckConstraint(
                 condition=(
-                    models.Q(kind="follow", track__isnull=True, comment__isnull=True)
-                    | models.Q(
-                        kind__in=["like", "repost"], track__isnull=False, comment__isnull=True
+                    models.Q(
+                        kind="follow",
+                        track__isnull=True,
+                        comment__isnull=True,
+                        playlist__isnull=True,
                     )
-                    | models.Q(kind="comment", track__isnull=False, comment__isnull=False)
+                    | models.Q(
+                        kind__in=["like", "repost", "publish_track"],
+                        track__isnull=False,
+                        comment__isnull=True,
+                        playlist__isnull=True,
+                    )
+                    | models.Q(
+                        kind="comment",
+                        track__isnull=False,
+                        comment__isnull=False,
+                        playlist__isnull=True,
+                    )
+                    | models.Q(
+                        kind="publish_playlist",
+                        track__isnull=True,
+                        comment__isnull=True,
+                        playlist__isnull=False,
+                    )
                 ),
                 name="notification_target_kind",
             ),

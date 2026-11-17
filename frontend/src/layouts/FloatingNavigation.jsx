@@ -1,9 +1,12 @@
+import { useUnreadCount } from '../features/notifications/data';
+import '../styles/notifications.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Symbol } from '../components/Symbol';
 import { Appearance } from '../components/Appearance';
 
 export function FloatingNavigation({ signedIn }) {
+  const unread = useUnreadCount(true);
   const [open, setOpen] = useState(false);
   const area = useRef(null);
   const trigger = useRef(null);
@@ -59,11 +62,22 @@ export function FloatingNavigation({ signedIn }) {
           type="button"
           ref={trigger}
           aria-label="Appearance and settings"
+          aria-describedby={
+            signedIn && unread.data?.count > 0 ? 'notification-hint' : undefined
+          }
           aria-expanded={open}
           aria-controls="appearance-panel"
           onClick={() => setOpen(!open)}
         >
           <span aria-hidden="true">•••</span>
+          {signedIn && unread.data?.count > 0 && (
+            <i className="notification-indicator" aria-hidden="true" />
+          )}
+          {signedIn && unread.data?.count > 0 && (
+            <span className="visually-hidden" id="notification-hint">
+              {unread.data.count} unread notifications
+            </span>
+          )}
         </button>
       </nav>
       <section
@@ -74,6 +88,24 @@ export function FloatingNavigation({ signedIn }) {
       >
         <h2>Make yourself at home.</h2>
         <p>A little less distraction. More music.</p>
+        {signedIn && (
+          <Link
+            className="notification-entry"
+            to="/notifications"
+            onClick={() => setOpen(false)}
+          >
+            <span>Notifications</span>
+            <span>
+              {unread.isError
+                ? 'Unavailable'
+                : unread.data?.count
+                  ? unread.data.count > 99
+                    ? '99+ unread'
+                    : `${unread.data.count} unread`
+                  : 'View activity'}
+            </span>
+          </Link>
+        )}
         <Appearance />
       </section>
     </header>
