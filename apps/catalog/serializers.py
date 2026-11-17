@@ -120,6 +120,7 @@ class TrackSerializer(serializers.ModelSerializer):
 
 
 class PlaylistSerializer(serializers.ModelSerializer):
+    can_edit_items = serializers.SerializerMethodField()
     owner = serializers.UUIDField(source="owner_id", read_only=True)
     tracks = serializers.SerializerMethodField()
     artwork_url = serializers.SerializerMethodField()
@@ -136,12 +137,24 @@ class PlaylistSerializer(serializers.ModelSerializer):
             "artwork",
             "artwork_url",
             "revision",
+            "can_edit_items",
             "published_at",
             "tracks",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "revision", "created_at", "updated_at", "published_at"]
+
+    def get_can_edit_items(self, obj) -> bool:
+        user = self.context["request"].user
+        return bool(
+            user.is_authenticated
+            and user.is_active
+            and not obj.taken_down
+            and not obj.deleted
+            and obj.owner.is_active
+            and (obj.owner_id == user.pk or getattr(obj, "viewer_is_editor", False))
+        )
 
     def get_artwork_url(self, obj) -> str | None:
         return image_url("playlist", obj.pk, obj.artwork)

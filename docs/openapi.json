@@ -2205,6 +2205,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "can_edit_items": {
+            "readOnly": true,
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "readOnly": true,
@@ -2256,6 +2260,7 @@
         },
         "required": [
           "artwork_url",
+          "can_edit_items",
           "created_at",
           "id",
           "owner",
