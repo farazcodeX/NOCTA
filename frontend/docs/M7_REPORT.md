@@ -126,8 +126,14 @@ restored to the clean baseline, not included in M7 delivery.
 Hosted Actions results, PR metadata/reviews and physical devices remain unverified.
 GitHub GraphQL PR lookup returned Forbidden during this task. Tool discovery found
 no alternate authenticated GitHub connector; Git transport is tested separately.
-PR creation and Actions inspection will be attempted after push; their exact
-outcomes belong in final delivery, not an assumed green CI statement.
+The feature branch was pushed successfully and its remote SHA was independently
+checked with git ls-remote. After push, gh pr create returned
+`Post "https://api.github.com/graphql": Forbidden`; gh run list returned Forbidden
+for the branch-filtered Actions REST request. No PR creation, required-check
+conclusion or hosted success is confirmed. Manual PR creation link:
+<https://github.com/farazcodeX/NOCTA/pull/new/feat/frontend-m7-artist-social>.
+The proposed PR description and full local evidence are reflected in this report;
+no merge was performed.
 
 ## Capability limits and deliberate deferrals
 
