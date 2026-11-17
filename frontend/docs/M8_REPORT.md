@@ -107,7 +107,8 @@ An unavailable-target race delays the real read until content becomes private;
 the real server returns 404. Other network failures abort and retry real requests.
 Rapid double-clicks produce one write. All six width/theme combinations run axe,
 page loading, filters, incremental loading, individual/all reads and 200% text
-without horizontal overflow. Screenshots are captured at normal text size.
+without horizontal overflow. State screenshots use normal text size; the overflow follow-up also captures
+200% text at all six width/theme combinations.
 
 The full backend failures reproduce on untouched main, including the Bubblewrap
 UID-map preflight error. No sandbox or assertion was disabled. This full gate and
@@ -134,7 +135,7 @@ PY
 
 ## Evidence and limits
 
-**42 actual screenshots** live in `frontend/docs/screenshots/m8/`.
+**48 actual screenshots** live in `frontend/docs/screenshots/m8/`.
 
 | State       | Mobile light                                      | Tablet dark                                      | Desktop light                                       |
 | ----------- | ------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
@@ -144,6 +145,9 @@ PY
 | Filtered    | [375px](screenshots/m8/375-light-filtered.png)    | [768px](screenshots/m8/768-dark-filtered.png)    | [1440px](screenshots/m8/1440-light-filtered.png)    |
 | Navigation  | [375px](screenshots/m8/375-light-entry.png)       | [768px](screenshots/m8/768-dark-entry.png)       | [1440px](screenshots/m8/1440-light-entry.png)       |
 | Destination | [375px](screenshots/m8/375-light-destination.png) | [768px](screenshots/m8/768-dark-destination.png) | [1440px](screenshots/m8/1440-light-destination.png) |
+
+The six `{width}-{theme}-200-percent.png` captures document enlarged text after
+the hosted-CI overflow fix, including [375px light](screenshots/m8/375-light-200-percent.png).
 
 Both themes exist at every size, using the same filename convention. Also inspect
 [publication alerts](screenshots/m8/music-publications.png),

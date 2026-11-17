@@ -27,7 +27,9 @@ async function visit(page, path) {
     history.pushState({}, '', path);
     dispatchEvent(new PopStateEvent('popstate'));
   }, path);
-  await expect(page.locator('main h1')).toBeVisible();
+  await expect(page.locator('main h1')).toHaveText(
+    path.startsWith('/notifications') ? 'Notifications' : /^Welcome,/,
+  );
   await page.waitForLoadState('networkidle');
   await expect(page.locator('main .placeholder')).toHaveCount(0);
 }
@@ -290,11 +292,32 @@ for (const width of [375, 768, 1440])
       await page.evaluate(
         () => (document.documentElement.style.fontSize = '200%'),
       );
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
+      await page.evaluate(() => document.fonts.ready);
+      const layout = await page.evaluate(() => ({
+        viewport: innerWidth,
+        width: document.documentElement.scrollWidth,
+        overflowing: [
+          ...document.querySelectorAll(
+            'main *, .floating-header *, .transport-bar *',
+          ),
+        ]
+          .filter(
+            (node) =>
+              node.getClientRects().length &&
+              node.getBoundingClientRect().right > innerWidth,
+          )
+          .map((node) => ({
+            tag: node.tagName,
+            className: node.className?.baseVal ?? node.className,
+            text: node.textContent?.slice(0, 70),
+            right: node.getBoundingClientRect().right,
+            width: node.getBoundingClientRect().width,
+          })),
+      }));
+      expect(layout.width, JSON.stringify(layout, null, 2)).toBeLessThanOrEqual(
+        layout.viewport,
+      );
+      await shot(page, `${width}-${theme}-200-percent`);
       await actor.close();
     });
 test('real transport errors and loading recovery preserve unread state', async ({

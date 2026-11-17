@@ -9,9 +9,14 @@
   gap: var(--s6);
   margin-bottom: var(--s8);
 }
+.notification-heading > div {
+  min-width: 0;
+  max-width: 100%;
+}
 .notification-heading h1 {
   font-size: var(--font-home);
   margin-block: var(--s2) var(--s3);
+  overflow-wrap: anywhere;
 }
 .notification-summary {
   display: flex;

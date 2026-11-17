@@ -12,6 +12,30 @@ Only supported event types are exposed; no fake UI arrays, system announcements,
 reply model or playlist-interaction events. Publication fanout is the justified
 backend extension. Read/count/filter ownership and policy are server enforced.
 
+## Hosted-CI overflow follow-up
+
+The supplied hosted log reported 9/10 notification tests passing, with horizontal
+overflow at 375px/light after switching to 200% text. A focused local reproduction
+with a corrected route wait measured a 398px document in a 375px viewport. The
+Notifications heading's intrinsic width kept its flex child from shrinking.
+
+The feature header now allows that child to shrink within its container and wraps
+long heading text, matching the existing library/profile heading treatment. No
+font scaling is suppressed and no overflow is hidden. Normal-size styling,
+materials, navigation, backend and API are unchanged.
+
+The route helper now waits for the actual destination heading rather than any
+visible h1. Previously, a cached track heading could satisfy the wait before
+Notifications committed, so the overflow assertion sometimes measured the old
+page. The test also waits for fonts and keeps the original strict document-width
+limit, with element geometry included in failure messages. Six additional captures
+show 200% text at 375/768/1440 in both themes.
+
+Fresh verification: the focused 375px/light case passes, the full notification
+runner passes **10/10**, and `npm run check` passes **95 unit tests**, lint, format,
+source/contract validation and production build. This is local Linux Chromium
+verification; a new hosted result is not inferred from it.
+
 ## Full backend gate: not green in this cloud runtime
 
 `.venv/bin/python scripts/check_backend.py` passed Ruff, formatting and Django
