@@ -17,6 +17,7 @@ def validate_image(value):
 
 
 class ArtistIdentitySerializer(serializers.Serializer):
+    username = serializers.CharField(read_only=True)
     id = serializers.UUIDField(read_only=True)
     name = serializers.SerializerMethodField()
     avatar_url = serializers.SerializerMethodField()

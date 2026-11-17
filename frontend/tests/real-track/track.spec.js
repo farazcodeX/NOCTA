@@ -61,7 +61,7 @@ test('public detail, artist/artwork, comment paging and timestamp ordering; real
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(
     page.getByRole('link', { name: 'Mira Vale', exact: true }),
-  ).toHaveAttribute('href', /discover\?artist=/);
+  ).toHaveAttribute('href', '/profiles/m3_composer');
   await expect
     .poll(() =>
       page

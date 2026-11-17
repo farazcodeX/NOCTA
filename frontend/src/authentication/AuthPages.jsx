@@ -373,6 +373,15 @@ export function AccountPage() {
         <small>YOUR NOCTA</small>
         <h1>Welcome, {profile.username}.</h1>
         <p>Your account is connected.</p>
+        <Link
+          className="discovery-link"
+          to={`/profiles/${encodeURIComponent(profile.username)}`}
+        >
+          View public profile
+        </Link>
+        <Link className="discovery-link" to="/feed">
+          Following activity
+        </Link>
       </div>
       <div className="auth-form">
         <p>{profile.email}</p>

@@ -164,3 +164,16 @@ Like/Unlike and Add to playlist. Existing M5 playback is reused.
 See [M6 API mapping](docs/M6_API_MAPPING.md), [design audit](docs/M6_DESIGN_AUDIT.md)
 and [report](docs/M6_REPORT.md). Run the isolated library browser journey with
 `CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-library-backend.mjs`.
+
+## M7 profiles and following
+
+`/profiles/:username` presents public user identity, separate Uploads/Credits,
+Followers/Following and real Activity sections. Artists are eligible public users,
+not a new account type. Discovery, profile/artist search, track credits and comment
+authors link to profiles. Account links to your public profile and protected
+`/feed`, which shows backend-filtered activity from followed accounts plus self.
+All music uses the existing M5/M6 player, likes and playlists.
+See [capability audit](docs/M7_CAPABILITY_AUDIT.md),
+[design audit](docs/M7_DESIGN_AUDIT.md), [API mapping](docs/M7_API_MAPPING.md) and
+[report](docs/M7_REPORT.md). Run the real social suite with
+`CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-social-backend.mjs`.

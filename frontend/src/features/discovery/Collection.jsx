@@ -1,3 +1,4 @@
+import { profilePath } from '../social/data';
 import { PlayTrack } from '../playback/Controls';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -89,12 +90,9 @@ export function ArtistCard({ artist }) {
       }
       image={imageUrl(artist.avatar_url)}
       action={
-        <Link
-          className="discovery-link"
-          to={`/discover?artist=${encodeURIComponent(artist.id)}`}
-        >
-          Browse tracks
-          <span className="visually-hidden"> by {artist.username}</span>
+        <Link className="discovery-link" to={profilePath(artist.username)}>
+          View profile
+          <span className="visually-hidden"> for {artist.username}</span>
         </Link>
       }
     />
@@ -132,7 +130,9 @@ export function SearchResult({ result }) {
       {content}
     </Link>
   ) : (
-    <article className="search-result">{content}</article>
+    <Link className="search-result" to={profilePath(result.label)}>
+      {content}
+    </Link>
   );
 }
 export function CollectionState({ result, label, children, emptyMessage }) {

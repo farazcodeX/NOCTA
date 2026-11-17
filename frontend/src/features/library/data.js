@@ -79,6 +79,7 @@ export async function refreshLibrary(cache, scope) {
     cache.invalidateQueries({ queryKey: libraryKey(scope) }),
     cache.invalidateQueries({ queryKey: ['discovery'] }),
     cache.invalidateQueries({ queryKey: ['track-detail'] }),
+    cache.invalidateQueries({ queryKey: ['social', scope] }),
   ]);
 }
 // Never retry positional writes: a new revision can describe a different visible order.

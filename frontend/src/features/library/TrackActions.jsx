@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Action } from '../../components/Action';
 import { SurfaceDialog } from '../../components/SurfaceDialog';
 import { CollectionState } from '../discovery/Collection';
-import { useTrack, useViewer } from '../track/data';
+import { useViewer } from '../track/data';
 import { authClient } from '../../authentication/client';
 import { session } from '../../authentication/session';
 import {
@@ -17,9 +17,7 @@ import {
 export function LikeTrack({ track }) {
   const viewer = useViewer();
   const cache = useQueryClient();
-  const detail = useTrack(track.id, viewer.scope);
-  const current = detail.data ?? track;
-  const liked = current.social?.liked;
+  const liked = track.social?.liked;
   const mutation = useMutation({
     mutationFn: () =>
       authClient().request(
@@ -34,9 +32,7 @@ export function LikeTrack({ track }) {
       <Action
         tone="subtle"
         aria-pressed={liked === true}
-        disabled={
-          mutation.isPending || detail.isFetching || typeof liked !== 'boolean'
-        }
+        disabled={mutation.isPending || typeof liked !== 'boolean'}
         onClick={() => mutation.mutate()}
       >
         {liked ? 'Unlike' : 'Like'}

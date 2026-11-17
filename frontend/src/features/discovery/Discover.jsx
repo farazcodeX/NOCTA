@@ -24,6 +24,9 @@ export default function Discover() {
         <Link className="discovery-link" to="/search">
           Search the catalog
         </Link>
+        <Link className="discovery-link" to="/feed">
+          Following activity
+        </Link>
       </header>
       <div className="discovery-filters">
         <label>

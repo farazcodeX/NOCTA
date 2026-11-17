@@ -181,10 +181,62 @@ def seed_playback(media):
     )
 
 
+def seed_social():
+    """M7 identities and real social events, only in the disposable test database."""
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+    from apps.catalog.models import Track
+    from apps.audio.models import AudioAsset
+    from apps.social.models import Follow
+    from apps.social.services import publication, track_action
+
+    users = get_user_model()
+    owner = users.objects.get(username="m3_composer")
+    listener = users.objects.get(username="m3_listener")
+    users.objects.create_user(username="m7_empty", email="empty@example.test")
+    hidden = users.objects.create_user(
+        username="m7_hidden", email="hidden@example.test", private=True
+    )
+    Follow.objects.create(follower=hidden, followee=owner)
+    for index in range(15):
+        fan = users.objects.create_user(
+            username=f"m7_fan_{index:02}", email=f"fan{index}@example.test"
+        )
+        Follow.objects.create(follower=fan, followee=owner)
+        Follow.objects.create(follower=owner, followee=fan)
+    guest = users.objects.get(username="m7_fan_00")
+    track = Track.objects.create(
+        owner=guest,
+        title="Guest session",
+        visibility="public",
+        status="published",
+        published_at=timezone.now(),
+    )
+    track.artists.add(owner)
+    AudioAsset.objects.create(
+        track=track,
+        original_key="test-only",
+        playback_key="test-only",
+        original_bytes=1,
+        reserved_bytes=1,
+        duration=120,
+        codec="mp3",
+        sample_rate=44100,
+        state="ready",
+    )
+    public = Track.objects.get(pk="44444444-4444-4444-8444-000000000001")
+    publication(owner, public)
+    track_action(owner, public.pk, "like")
+    # Listener remains unrelated initially; follow through the real UI in the journey.
+    assert not Follow.objects.filter(follower=listener, followee=owner).exists()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--kind", choices=["auth", "discovery", "track", "playback", "library"], required=True
+        "--kind",
+        choices=["auth", "discovery", "track", "playback", "library", "social"],
+        required=True,
     )
     parser.add_argument("--port", type=int, required=True)
     args = parser.parse_args()
@@ -228,11 +280,13 @@ def main():
         state = setup_databases(verbosity=0, interactive=False)
         with TemporaryDirectory(prefix="nocta-integration-media-") as media:
             settings.MEDIA_ROOT = Path(media)
-            if args.kind in {"discovery", "track", "playback", "library"}:
+            if args.kind in {"discovery", "track", "playback", "library", "social"}:
                 seed_catalog(Path(os.environ["NOCTA_TEST_ART_DIR"]))
-                if args.kind in {"track", "playback", "library"}:
+                if args.kind in {"track", "playback", "library", "social"}:
                     seed_track_details(Path(os.environ["NOCTA_TEST_ART_DIR"]))
-                if args.kind in {"playback", "library"}:
+                if args.kind == "social":
+                    seed_social()
+                if args.kind in {"playback", "library", "social"}:
                     settings.NOCTA_PLAYBACK_TTL = 6
                     seed_playback(Path(media))
             execute_from_command_line(

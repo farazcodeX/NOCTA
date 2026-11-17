@@ -5,6 +5,7 @@ export function Cover({
   description = '',
   className = '',
   round = false,
+  fallback = 'music',
 }) {
   const [failed, setFailed] = useState(null);
   return (
@@ -21,7 +22,7 @@ export function Cover({
           decoding="async"
         />
       ) : (
-        <Symbol name="music" />
+        <Symbol name={fallback} />
       )}
     </div>
   );

@@ -195,7 +195,7 @@ it('links track cards and track search results while preserving context', () => 
         result={{ kind: 'track', entity_id: id, label: 'Result track' }}
       />
       <SearchResult
-        result={{ kind: 'artist', entity_id: 'artist', label: 'Artist result' }}
+        result={{ kind: 'artist', entity_id: 'artist', label: 'composer' }}
       />
     </MemoryRouter>,
   );
@@ -207,9 +207,10 @@ it('links track cards and track search results while preserving context', () => 
     'href',
     `/track/${id}`,
   );
-  expect(
-    screen.queryByRole('link', { name: /Artist result/ }),
-  ).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /composer/ })).toHaveAttribute(
+    'href',
+    '/profiles/composer',
+  );
 });
 it('loading and transport error states have recovery controls', async () => {
   let reject;
