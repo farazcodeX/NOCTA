@@ -153,3 +153,33 @@
     transform: none;
   }
 }
+
+/* Share the same single-line music/action rhythm across library and profiles. */
+@media (min-width: 64rem) {
+  .library-track {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s5);
+    align-items: center;
+    padding-block: var(--s3);
+  }
+  .library-track-actions {
+    padding-top: 0;
+    max-width: 26rem;
+  }
+}
+
+/* Keep long release names out from under the existing overlaid play control. */
+.library-track .track-navigation {
+  padding-inline-end: 56px;
+}
+.library-track .track-play-action {
+  --touch: 44px;
+}
+.library-track .track-text h3,
+.library-track .track-text p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}

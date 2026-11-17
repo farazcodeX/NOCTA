@@ -120,12 +120,12 @@ img {
 .material {
   background: var(--panel-raised);
   border: var(--edge) solid var(--line);
-  box-shadow: var(--float-shadow);
+  box-shadow: none;
 }
 @supports (backdrop-filter: blur(1px)) {
   .material {
     background:
-      linear-gradient(125deg, var(--glass-highlight), transparent 40%),
+      linear-gradient(180deg, var(--glass-highlight), transparent 18px),
       var(--material-fill);
     border-color: var(--material-edge);
     backdrop-filter: blur(var(--material-blur))
@@ -134,6 +134,7 @@ img {
       saturate(var(--material-saturation));
     box-shadow:
       inset 0 1px 0 var(--glass-highlight),
+      inset 0 -1px 0 var(--material-lip),
       var(--float-shadow);
   }
 }

@@ -157,23 +157,24 @@ function ProfileContents({ username, viewer }) {
         <Cover
           url={imageUrl(profile.avatar_url)}
           description={`Avatar for @${profile.username}`}
-          round
           fallback="person"
         />
         <div className="social-identity">
           <p className="social-caption">@{profile.username}</p>
           <h1>{profileName(profile)}</h1>
-          {profile.biography && (
-            <p className="social-biography">{profile.biography}</p>
-          )}
-          <div className="social-statistics">
-            <Link to={`${profilePath(profile.username)}?section=followers`}>
-              {profile.social.followers_count} followers
-            </Link>
-            <Link to={`${profilePath(profile.username)}?section=following`}>
-              {profile.social.following_count} following
-            </Link>
-          </div>
+        </div>
+        {profile.biography && (
+          <p className="social-biography">{profile.biography}</p>
+        )}
+        <div className="social-statistics">
+          <Link to={`${profilePath(profile.username)}?section=followers`}>
+            {profile.social.followers_count} followers
+          </Link>
+          <Link to={`${profilePath(profile.username)}?section=following`}>
+            {profile.social.following_count} following
+          </Link>
+        </div>
+        <div className="social-profile-action">
           <FollowControl
             profile={profile}
             viewer={viewer}

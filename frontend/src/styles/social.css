@@ -3,17 +3,22 @@
 }
 .social-profile-hero {
   display: grid;
-  grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr);
-  gap: var(--s10);
-  align-items: center;
+  grid-template-columns: 10rem minmax(0, 1fr) minmax(0, auto);
+  grid-template-areas: 'avatar identity action' 'avatar biography action' 'avatar statistics action';
+  column-gap: var(--s8);
+  row-gap: var(--s2);
+  align-items: start;
   margin-block: var(--s10);
 }
 .social-profile-hero > .cover {
+  grid-area: avatar;
+  border-radius: var(--r-feature);
   width: 100%;
   height: auto;
   aspect-ratio: 1;
 }
 .social-identity {
+  grid-area: identity;
   min-width: 0;
 }
 .social-identity h1,
@@ -22,7 +27,7 @@
   line-height: 1.08;
   letter-spacing: -0.045em;
   overflow-wrap: anywhere;
-  margin-block: var(--s3) var(--s5);
+  margin-block: var(--s2) var(--s3);
 }
 .social-caption,
 .social-biography,
@@ -33,16 +38,24 @@
   overflow-wrap: anywhere;
 }
 .social-biography {
+  grid-area: biography;
   max-width: 55ch;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.social-profile-action {
+  grid-area: action;
+  max-width: 18rem;
+}
+.social-statistics {
+  grid-area: statistics;
 }
 .social-statistics,
 .social-sections {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s5);
-  margin-block: var(--s6);
+  margin-block: var(--s2);
 }
 .social-statistics a,
 .social-sections a {
@@ -51,16 +64,19 @@
   align-items: center;
 }
 .social-sections {
-  border-bottom: 1px solid var(--line);
-  gap: var(--s6);
+  padding-block: var(--s2);
+  margin-block: var(--s8);
+  border-block: 1px solid var(--line);
+  gap: var(--s2);
 }
 .social-sections a {
   color: var(--ink-secondary);
-  border-bottom: 2px solid transparent;
+  padding-inline: var(--s4);
+  border-radius: var(--r-pill);
 }
 .social-sections a[aria-current] {
   color: var(--ink);
-  border-color: var(--ink);
+  background: var(--panel-raised);
 }
 .social-follow {
   display: grid;
@@ -133,32 +149,29 @@
 }
 @media (max-width: 900px) {
   .social-profile-hero {
-    grid-template-columns: 1fr;
-    gap: var(--s6);
+    grid-template-columns: 5rem minmax(0, 1fr);
+    grid-template-areas: 'avatar identity' 'biography biography' 'statistics statistics' 'action action';
+    column-gap: var(--s4);
+    row-gap: var(--s3);
   }
   .social-profile-hero > .cover {
-    max-width: 9rem;
+    grid-area: avatar;
+    border-radius: var(--r-feature);
+    align-self: center;
+  }
+  .social-identity h1 {
+    font-size: clamp(1.75rem, 5vw, 2.75rem);
   }
   .social-sections {
-    gap: var(--s4);
+    gap: var(--s1);
+  }
+  .social-sections a {
+    padding-inline: var(--s3);
+    font-size: var(--font-artist);
   }
   .social-loading {
     grid-template-columns: 1fr;
   }
-}
-/* Keep long release names out from under the existing overlaid play control. */
-.social-page .track-navigation {
-  padding-inline-end: 56px;
-}
-.social-page .track-play-action {
-  --touch: 44px;
-}
-.social-page .track-text h3,
-.social-page .track-text p {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 @media (max-width: 600px) {
   .social-page .track-number {
@@ -167,4 +180,19 @@
   .social-page .track-line > .cover {
     width: clamp(40px, var(--cover-row), 64px);
   }
+}
+
+.social-follow .action[aria-pressed='true'] {
+  background: var(--panel-raised);
+  border-color: var(--control-border);
+}
+.social-person:hover {
+  text-decoration: none;
+}
+.social-person:hover strong {
+  text-decoration: underline;
+}
+.social-activity article {
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: var(--s5);
 }

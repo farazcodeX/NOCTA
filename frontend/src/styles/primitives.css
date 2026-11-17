@@ -10,7 +10,8 @@
   font-weight: 600;
   transition:
     background var(--motion),
-    border-color var(--motion);
+    border-color var(--motion),
+    transform var(--motion);
 }
 .action svg {
   width: var(--symbol);
@@ -281,7 +282,6 @@
   min-width: 12rem;
   padding: var(--s2);
   border-radius: var(--r-card);
-  box-shadow: var(--float-shadow);
 }
 .action-menu [role='menuitem'] {
   display: block;
@@ -358,4 +358,23 @@
   background: var(--panel-raised);
   box-shadow: var(--float-shadow);
   z-index: 80;
+}
+
+/* Secondary glyph controls retain their full hit area without a field-like ring. */
+.icon-action.action-subtle {
+  background: transparent;
+  border-color: transparent;
+}
+.icon-action.action-subtle:hover:not(:disabled) {
+  background: var(--panel-raised);
+  border-color: transparent;
+}
+.surface-dialog .dialog-heading h2 {
+  font-size: var(--font-section);
+  letter-spacing: -0.03em;
+}
+.surface-bottom {
+  margin-bottom: max(var(--s3), var(--inset-bottom));
+  width: min(38rem, calc(100vw - var(--s6)));
+  border-radius: var(--r-panel);
 }
