@@ -1,3 +1,4 @@
+import { profilePath } from '../social/data';
 import { LikeTrack, AddToPlaylist } from '../library/TrackActions';
 import {
   PlayTrack,
@@ -350,7 +351,15 @@ function Discussion({ track, viewer, writable, refresh }) {
               </span>
               <article>
                 <div className="comment-byline">
-                  <h3>{comment.author || 'Listener'}</h3>
+                  <h3>
+                    {comment.author ? (
+                      <Link to={profilePath(comment.author)}>
+                        {comment.author}
+                      </Link>
+                    ) : (
+                      'Listener'
+                    )}
+                  </h3>
                   {dateLabel(comment.created_at) && (
                     <time dateTime={comment.created_at}>
                       {dateLabel(comment.created_at)}
@@ -414,6 +423,7 @@ function TrackContent({ track, viewer, query }) {
         queryKey: ['track-comments', track.id, viewer.scope],
       }),
       cache.invalidateQueries({ queryKey: ['discovery'] }),
+      cache.invalidateQueries({ queryKey: ['social', viewer.scope] }),
     ]);
   }
   const artists = (track.artist_details || []).filter((artist) => artist.name);
@@ -443,7 +453,11 @@ function TrackContent({ track, viewer, query }) {
               artists.map((artist) => (
                 <Link
                   key={artist.id}
-                  to={`/discover?artist=${encodeURIComponent(artist.id)}`}
+                  to={
+                    artist.username
+                      ? profilePath(artist.username)
+                      : `/discover?artist=${encodeURIComponent(artist.id)}`
+                  }
                 >
                   <Cover url={imageUrl(artist.avatar_url)} round />
                   <span>{artist.name}</span>

@@ -42,7 +42,10 @@ describe('library contracts and forms', () => {
       parameters: { id: 'playlist' },
       payload: { revision: 4, track: 'track' },
     });
-    expect(cache.invalidateQueries).toHaveBeenCalledTimes(3);
+    expect(cache.invalidateQueries).toHaveBeenCalledTimes(4);
+    expect(cache.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['social', session.scope()],
+    });
     expect(message(error)).toContain('Review it');
   });
   it('does not send writes from an expired account scope', async () => {

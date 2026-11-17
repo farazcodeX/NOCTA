@@ -1,3 +1,5 @@
+import Profile from '../features/social/Profile';
+import Feed from '../features/social/Feed';
 import Library from '../features/library/Library';
 import PlaylistDetail from '../features/library/PlaylistDetail';
 import TrackDetail from '../features/track/TrackDetail';
@@ -19,6 +21,7 @@ export function routeTree() {
       { path: 'search', element: <Search /> },
       { path: 'track/:trackId', element: <TrackDetail /> },
       { path: 'playlists/:playlistId', element: <PlaylistDetail /> },
+      { path: 'profiles/:username', element: <Profile /> },
       ...[
         'sign-in',
         'register',
@@ -34,6 +37,7 @@ export function routeTree() {
         children: [
           { path: 'account', element: <AccountPage /> },
           { path: 'library', element: <Library /> },
+          { path: 'feed', element: <Feed /> },
         ],
       },
       { path: '*', element: <MissingPage /> },
