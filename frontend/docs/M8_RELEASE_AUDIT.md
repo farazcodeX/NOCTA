@@ -38,6 +38,12 @@ in M8_REPORT.
 
 ## Delivery and hosted checks
 
+Implementation commit `2396c7f` was successfully pushed to
+`origin/feat/frontend-m8-notifications`. The subsequent `gh pr create` command
+targeted `main` with the prepared M8 description and failed with
+`Post "https://api.github.com/graphql": Forbidden`. No PR was created and nothing
+was merged. Hosted CI status could not be verified through this blocked API.
+
 The GitHub API preflight (`gh api repos/farazcodeX/NOCTA --jq .default_branch`)
 returns `Forbidden`. A successful Git push is not proof of PR creation or hosted
 CI. The final delivery response records the pushed commit and the actual PR
