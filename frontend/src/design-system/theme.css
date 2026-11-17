@@ -54,14 +54,17 @@
   --focus-color: var(--lavender);
   --focus: 2px solid var(--focus-color);
   --focus-gap: 3px;
-  --glass-highlight: rgb(255 255 255 / 12%);
+  --glass-highlight: rgb(255 255 255 / 8%);
   --control-fill: #f5f5f3;
   --control-ink: #191918;
-  --float-shadow: 0 12px 36px rgb(0 0 0 / 24%);
-  --material-fill: rgb(24 25 28 / 82%);
+  --float-shadow: 0 2px 5px rgb(0 0 0 / 16%), 0 16px 40px rgb(0 0 0 / 20%);
+  --material-lip: rgb(0 0 0 / 28%);
+  --lens-fill: #303135;
+  --lens-shadow: 0 2px 4px rgb(0 0 0 / 24%), 0 6px 12px rgb(0 0 0 / 12%);
+  --material-fill: rgb(24 25 28 / 94%);
   --material-edge: rgb(245 245 243 / 16%);
-  --material-blur: 24px;
-  --material-saturation: 1.1;
+  --material-blur: 20px;
+  --material-saturation: 1.12;
   --motion: 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
   --inset-top: env(safe-area-inset-top, 0px);
   --inset-bottom: env(safe-area-inset-bottom, 0px);
@@ -89,10 +92,13 @@
   --caution: #805b15;
   --control-fill: #242422;
   --control-ink: #f8f7f3;
-  --material-fill: rgb(248 247 243 / 84%);
+  --material-fill: rgb(248 247 243 / 96%);
   --material-edge: rgb(100 100 92 / 22%);
   --glass-highlight: rgb(255 255 255 / 65%);
-  --float-shadow: 0 12px 36px rgb(38 38 30 / 10%);
+  --float-shadow: 0 2px 5px rgb(38 38 30 / 5%), 0 16px 40px rgb(38 38 30 / 9%);
+  --material-lip: rgb(100 100 92 / 12%);
+  --lens-fill: #fbfaf7;
+  --lens-shadow: 0 2px 4px rgb(38 38 30 / 10%), 0 6px 12px rgb(38 38 30 / 6%);
 }
 
 /* Match the explicit theme selector's specificity; these rules follow both palettes. */

@@ -39,6 +39,7 @@ export function QueueControls() {
       />
       <SurfaceDialog
         heading="Queue"
+        placement="bottom"
         visible={open}
         dismiss={() => setOpen(false)}
       >
@@ -88,7 +89,7 @@ export function QueueControls() {
             </ol>
           </>
         )}
-        <label>
+        <label className="queue-range">
           Volume
           <input
             className="playback-range"
@@ -100,37 +101,39 @@ export function QueueControls() {
             onChange={(event) => player.setVolume(Number(event.target.value))}
           />
         </label>
-        <Action
-          tone="outline"
-          aria-pressed={player.muted}
-          onClick={() => player.setMuted(!player.muted)}
-        >
-          Mute
-        </Action>
-        <Action
-          tone="outline"
-          aria-pressed={player.shuffle}
-          onClick={() => player.setShuffle(!player.shuffle)}
-        >
-          Shuffle
-        </Action>
-        <Action
-          tone="outline"
-          onClick={() =>
-            player.setRepeat(
-              player.repeat === 'off'
-                ? 'all'
-                : player.repeat === 'all'
-                  ? 'one'
-                  : 'off',
-            )
-          }
-        >
-          Repeat: {player.repeat}
-        </Action>
+        <div className="row queue-options">
+          <Action
+            tone="outline"
+            aria-pressed={player.muted}
+            onClick={() => player.setMuted(!player.muted)}
+          >
+            Mute
+          </Action>
+          <Action
+            tone="outline"
+            aria-pressed={player.shuffle}
+            onClick={() => player.setShuffle(!player.shuffle)}
+          >
+            Shuffle
+          </Action>
+          <Action
+            tone="outline"
+            onClick={() =>
+              player.setRepeat(
+                player.repeat === 'off'
+                  ? 'all'
+                  : player.repeat === 'all'
+                    ? 'one'
+                    : 'off',
+              )
+            }
+          >
+            Repeat: {player.repeat}
+          </Action>
+        </div>
         {player.track && (
           <>
-            <label>
+            <label className="queue-range">
               Seek
               <input
                 className="playback-range"
@@ -142,16 +145,18 @@ export function QueueControls() {
                 onChange={(event) => player.seek(Number(event.target.value))}
               />
             </label>
-            <IconAction
-              symbol="previous"
-              label="Previous track"
-              onClick={() => player.step(-1)}
-            />
-            <IconAction
-              symbol="next"
-              label="Next track"
-              onClick={() => player.step(1)}
-            />
+            <div className="row">
+              <IconAction
+                symbol="previous"
+                label="Previous track"
+                onClick={() => player.step(-1)}
+              />
+              <IconAction
+                symbol="next"
+                label="Next track"
+                onClick={() => player.step(1)}
+              />
+            </div>
           </>
         )}
         {player.error && (

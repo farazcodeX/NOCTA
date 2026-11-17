@@ -1,0 +1,59 @@
+# M7 reference implementation audit
+
+This pass revisits the actual supplied conversation screenshots and all five
+archive images; generated concepts are kept distinct from source references and
+real app evidence. Live-site access is not implied by an attached screenshot.
+
+| Reference                                                         | Actual visual characteristics observed                                                                                                      | Applicable NOCTA principle                                                              | Target component/page                                        | Implementation                                                                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Supplied Found on Cosmos screenshot                               | Milky horizontal capsule; strongly raised circular selected snowflake lens; narrow upper highlight; quiet black glyphs; soft contact shadow | Functional selection has tangible depth while its surroundings stay quiet               | FloatingNavigation active item, selected functional controls | Directional rim and raised selected lens in shared material/selection CSS; retain horizontal capsule                                    |
+| Supplied macOS Tahoe 26 player screenshot                         | Rounded square cover; large track/artist text; timing separated from actions; transparent blue-tinted shell with a thin bright edge         | Artwork/identity first; clear transport grouping; one material plane                    | Persistent TransportBar and existing queue                   | Refine cover/control proportions, transport spacing and material rim; keep neutral NOCTA palette and real player                        |
+| Supplied Snooze audio-player screenshot                           | Ocean visible through darker frosted player; waveform above three separate circular controls; text sits on calmer regions                   | Foreground controls readable over content; transport rhythm, not decorative glass cards | Player and existing waveform/queue                           | Cohesive functional controls and stronger regular scrim; preserve real waveform data/behavior; no ocean backdrop or fabricated waveform |
+| Supplied Mohammadreza Alidoost music-navigation screenshot        | One white capsule; enlarged selected Home lens; dark inactive icons; a small red active accent and optical fringe                           | Visually distinct current destination with consistent target sizes                      | FloatingNavigation                                           | Neutral raised active lens and restrained existing accent; no red palette or bottom tab replacement                                     |
+| Supplied green Send button screenshot                             | Convex pill, fine glossy upper rim, softer lower lip and broad gentle shadow; high-contrast dark label                                      | Tactile action geometry with readable label                                             | Shared Action and follow control                             | Neutral glossy selection/press treatment using existing tokens; do not import green or put blur on every button                         |
+| ZIP 218cd13d8a8480ceace7f9d6c4e2fec9.avif                         | Smoked dark lens warps/softens large white lettering; lens edge appears thicker than center                                                 | Edge treatment separates glass from content                                             | Shared material                                              | Narrow lit/dark rim; no text distortion or copied lettering                                                                             |
+| ZIP 21bcd13d8a8480f99e73f0deb6d05606.avif                         | Multiple clear droplets over black type on white fabric; bright directional highlights, strong chromatic fringe                             | Small highlights can convey thickness without a heavy shadow                            | Light material and selected lens                             | Fine directional highlight; omit rainbow fringe, droplets and signature                                                                 |
+| ZIP 21bcd13d8a8480db9260f3712829cfb7.avif                         | Transparent convex droplets on dark monochrome composition; compressed/reflected letterforms                                                | Light and dark material need different edge contrast                                    | Dark functional layer                                        | Dark neutral fill, readable ink, controlled rim; no decorative floating blobs                                                           |
+| ZIP 21bcd13d8a848051ac36e5727f3f4f81.avif                         | Macro glass lens over woven black/white typography; texture visible through curved edge                                                     | Distinguish tactile edge from flatter center                                            | Material/controls                                            | Thin edge and depth hierarchy rather than full-surface glossy wash                                                                      |
+| ZIP 21bcd13d8a8480489a11febf3d190d1b.avif                         | Clear lenses over white background and oversized black letterforms; specular upper edges and refracted contours                             | Flat content can remain visually primary beneath functional material                    | Shared shell and content separation                          | Keep rows/text solid; reserve optical cues for navigation/player/overlays                                                               |
+| Earlier generated blue player, pink Library, green Play concepts  | Generated render studies with exaggerated convex controls and pastel backgrounds                                                            | Material direction only; not a production redesign or Apple evidence                    | Material review only                                         | Do not add their palette, mock records or device frames to the website                                                                  |
+| Apple Design Skill and mirrored HIG                               | Explicit content/functional separation, semantic color, purposeful motion, readable type, standard behavior                                 | Apply principles to React web across platforms                                          | Design tokens/primitives/shell/profile                       | docs/APPLE_DESIGN_LANGUAGE.md written before component edits; shared CSS and real browser tests                                         |
+| Live Dynamo/Caffeina URL                                          | Inaccessible: tunnel 403                                                                                                                    | No invented observation                                                                 | None based on live page                                      | No claim of viewing it; supplied images remain independent evidence                                                                     |
+| Live macOS Tahoe URL                                              | Inaccessible: tunnel 403; attached screenshot is visible                                                                                    | Use the screenshot, not guessed page behavior                                           | Player/material                                              | As mapped above; no claim to have viewed live motion                                                                                    |
+| Live Liquid Glass modal URL                                       | Inaccessible: tunnel 403                                                                                                                    | Use shared native-dialog behavior and HIG                                               | SurfaceDialog                                                | No guessed animation/geometry from inaccessible page                                                                                    |
+| Live official Materials and MotionSites album-release URL         | Inaccessible: tunnel 403                                                                                                                    | Cite accessible mirrored text; no invented motion study                                 | Material/motion rules                                        | No new animation library, scroll-jacking or claimed video review                                                                        |
+| Apple Music Now Playing/Queue videos mentioned in the broad brief | No such accessible video file is attached here                                                                                              | Do not claim video inspection                                                           | Existing M5 queue/player                                     | Use supplied still player references and actual app; disclose absent video                                                              |
+
+## Baseline findings to verify against the running application
+
+The existing neutral palette and single player are correct. Material depth varies
+between navigation and dialogs; heavy rings give unlike controls similar visual
+weight; the profile avatar/header occupies much of the first mobile viewport;
+track controls detach into a second row even when desktop space is available;
+relationship/activity pages are visually sparse but lack intentional grouping.
+These are design judgments, not claims that Apple mandates a particular web layout.
+
+The M7-specific brief explicitly preserves the horizontal capsule and rules out
+sidebars/bottom tabs. It takes precedence over the broad document's illustrative
+sidebar/mobile-tab example. APIs, authentication, data, routes and audio ownership
+are outside this visual pass. Main already merges M7 (#22); continue refinement
+on the existing branch, preserve history, create no PR, and merge nothing.
+
+## Rendered implementation review
+
+The before/after review confirms the header now brings music into the first
+375px-wide viewport, desktop music controls align with their row, navigation
+labels are readable at 1440px, and player/Queue actions have distinct hierarchy.
+The single shared material recipe replaces separate menu/navigation shadow
+recipes. The appearance lens no longer adds a second backdrop filter.
+
+Actual viewport review also exposed a pre-existing overlap between the 768px
+mobile and desktop player media queries; the mobile query now ends at 47.99rem.
+The new material browser suite asserts one visible queue control at that boundary.
+
+The capture harness waits for real requests to settle and the follow control to
+be enabled before recording profiles. Cached headings alone do not establish
+that a new collection has finished loading. This prevents skeleton frames or
+brief revalidation states from being presented as the final populated design.
+See [the refinement report](M7_DESIGN_REFINEMENT_REPORT.md) for evidence links,
+verification commands, inaccessible sources and browser limitations.
