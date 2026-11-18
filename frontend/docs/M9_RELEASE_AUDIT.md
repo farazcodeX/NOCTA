@@ -101,7 +101,17 @@ regressions can run independently. Existing integration lifecycle behavior is
 retained for the other suites. The build succeeds with its advisory about a
 JavaScript chunk slightly exceeding 500 kB; no new dependency was added.
 
-GitHub API preflight returns `Post https://api.github.com/graphql: Forbidden`.
-PR/hosted CI status is unavailable from this environment; no hosted pass or merge
-is claimed. The release branch is intended for a PR into main. The final handoff
-reports the actual pushed commit and PR creation result separately.
+Source commit `f22b6e573314b0c99e5d07f2d6502517b6d15998` was pushed to
+`origin/feat/frontend-m9-creator-studio` and verified against `git ls-remote`.
+The working tree was clean after that source commit. A documentation follow-up
+records these publication results without changing tested application code.
+
+PR creation with `gh pr create` returned GraphQL `Forbidden`. A direct REST
+`POST /repos/farazcodeX/NOCTA/pulls` also returned `Forbidden`. Hosted inspection
+with `gh run list` returned `Forbidden` for the branch's Actions runs. No PR was
+created by these attempts; hosted CI remains unverified. No merge was attempted.
+The frontend workflow includes the new secured creator job, but local success is
+not a claim of hosted success.
+
+Manual PR entry for the pushed branch:
+<https://github.com/farazcodeX/NOCTA/pull/new/feat/frontend-m9-creator-studio>
