@@ -115,3 +115,27 @@ not a claim of hosted success.
 
 Manual PR entry for the pushed branch:
 <https://github.com/farazcodeX/NOCTA/pull/new/feat/frontend-m9-creator-studio>
+
+## Hosted library CI follow-up
+
+The reported PR #25 run `44268412017` failed when the owner-journey test read
+`detail.can_edit_items`. The playlist creation callback waits for library cache
+refreshes before navigating. A refreshed Library card exposes an `h3` with the
+new playlist title during that interval. The test's unqualified heading selector
+could match that card and capture `library` from the current URL as the playlist
+ID, causing its later detail request to fail.
+
+The test now obtains the UUID from the actual successful create response, waits
+for that exact playlist URL, and requires the detail page's `h1`. It also asserts
+that the expected detail read returned data before checking permissions. The
+regression deterministically holds a real likes refetch while allowing the
+playlist collection refetch to complete, confirms the intermediate card/Library
+URL state, and then continues the real request. No API response body is mocked,
+permission assertion removed, timeout increased, or retry added.
+
+Validation: `CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node
+frontend/scripts/test-library-backend.mjs` passed **2/2 in each of three
+consecutive runs**, each with a fresh isolated database (six passing executions).
+ESLint, formatting and diff checks passed. Generated M6 screenshots were restored
+to the approved baseline. Hosted logs remain inaccessible through the GitHub API
+(`Forbidden`); these local results do not establish hosted CI success.
