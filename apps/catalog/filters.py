@@ -6,6 +6,10 @@ from .models import Playlist, Track
 
 
 class TrackFilter(django_filters.FilterSet):
+    audio_state = django_filters.ChoiceFilter(
+        field_name="audio__state",
+        choices=[(state, state) for state in ["queued", "processing", "ready", "failed"]],
+    )
     genre = django_filters.CharFilter(method="filter_genre")
     owner = django_filters.UUIDFilter(field_name="owner_id")
     artists = django_filters.UUIDFilter(method="filter_artists")

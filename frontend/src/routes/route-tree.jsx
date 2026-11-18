@@ -1,3 +1,5 @@
+import { StudioFrame, StudioTracks } from '../features/studio/Studio';
+import { StudioNew, StudioEditor } from '../features/studio/Editor';
 import Notifications from '../features/notifications/Notifications';
 import Profile from '../features/social/Profile';
 import Feed from '../features/social/Feed';
@@ -40,6 +42,16 @@ export function routeTree() {
           { path: 'library', element: <Library /> },
           { path: 'feed', element: <Feed /> },
           { path: 'notifications', element: <Notifications /> },
+          {
+            path: 'studio',
+            element: <StudioFrame />,
+            children: [
+              { index: true, element: <StudioTracks overview /> },
+              { path: 'tracks', element: <StudioTracks /> },
+              { path: 'new', element: <StudioNew /> },
+              { path: 'tracks/:trackId', element: <StudioEditor /> },
+            ],
+          },
         ],
       },
       { path: '*', element: <MissingPage /> },

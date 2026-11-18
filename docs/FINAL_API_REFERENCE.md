@@ -1,6 +1,6 @@
 # Final API reference
 
-**127 documented API operations.**
+**129 documented API operations.**
 Generated from `docs/openapi.json`; regenerate with `python scripts/export_openapi.py && python scripts/export_api_reference.py`. The schema contains complete field types, bounds, file-upload media types, parameters, response schemas and error envelopes. See REACT_INTEGRATION_GUIDE.md for complete request flows and browser/player security. Existing domain documents remain detailed policy references.
 
 All API paths are versioned under `/api/v1/`. JWT authentication and optional anonymous access follow the security column; staff routes additionally require role permission and MFA as described in MODERATION_API.md. Django Admin is an OTP/CSRF-protected administrative surface, not a React API. No private media filesystem paths are public API inputs.
@@ -49,6 +49,8 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | GET | `/api/v1/me/sessions/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | DELETE | `/api/v1/me/sessions/{id}/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | GET | `/api/v1/me/tracks/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
+| GET | `/api/v1/me/upload-settings/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
+| GET | `/api/v1/me/uploads/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/media/health/` | jwtAuth | none | 200, 400, 401, 403, 429, 500, 503 |
 | GET | `/api/v1/notifications/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | POST | `/api/v1/notifications/read-all/` | jwtAuth | application/json: ReadAllRequest; application/x-www-form-urlencoded: ReadAllRequest; multipart/form-data: ReadAllRequest | 200, 400, 401, 403, 409, 429, 500 |

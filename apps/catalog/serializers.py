@@ -8,8 +8,15 @@ from apps.social.summary import TrackSummary, TrackList
 from .policy import tracks_for
 
 
+ARTWORK_MAX_BYTES = 5 * 1024 * 1024
+ARTWORK_MAX_PIXELS = 16000000
+
+
 def validate_image(value):
-    if value.size > 5 * 1024 * 1024 or value.image.width * value.image.height > 16000000:
+    if (
+        value.size > ARTWORK_MAX_BYTES
+        or value.image.width * value.image.height > ARTWORK_MAX_PIXELS
+    ):
         raise serializers.ValidationError("Image exceeds size or dimension limit")
     if value.image.format not in {"JPEG", "PNG", "WEBP"}:
         raise serializers.ValidationError("Use JPEG, PNG or WebP")

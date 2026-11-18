@@ -7,3 +7,11 @@ __pycache__
 .ruff_cache
 .env.*
 !.env.example
+# Host-only frontend dependencies, build output and browser evidence.
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+frontend/docs/screenshots
+frontend/test-results-m9
+frontend/playwright-report-m9

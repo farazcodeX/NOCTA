@@ -2080,6 +2080,37 @@
         ],
         "type": "object"
       },
+      "PaginatedUploadStatusList": {
+        "properties": {
+          "count": {
+            "example": 123,
+            "type": "integer"
+          },
+          "next": {
+            "example": "http://api.example.org/accounts/?page=4",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?page=2",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/UploadStatus"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "results"
+        ],
+        "type": "object"
+      },
       "PatchedCommentRequest": {
         "properties": {
           "body": {
@@ -3236,8 +3267,47 @@
         ],
         "type": "object"
       },
+      "UploadSettings": {
+        "properties": {
+          "max_artwork_bytes": {
+            "type": "integer"
+          },
+          "max_artwork_pixels": {
+            "type": "integer"
+          },
+          "max_audio_bytes": {
+            "type": "integer"
+          },
+          "max_audio_seconds": {
+            "type": "integer"
+          },
+          "max_pending_jobs": {
+            "type": "integer"
+          },
+          "max_pending_uploads": {
+            "type": "integer"
+          },
+          "upload_reserve_bytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_artwork_bytes",
+          "max_artwork_pixels",
+          "max_audio_bytes",
+          "max_audio_seconds",
+          "max_pending_jobs",
+          "max_pending_uploads",
+          "upload_reserve_bytes"
+        ],
+        "type": "object"
+      },
       "UploadStatus": {
         "properties": {
+          "cancel_allowed": {
+            "readOnly": true,
+            "type": "boolean"
+          },
           "error": {
             "readOnly": true,
             "type": "string"
@@ -3256,6 +3326,18 @@
             "readOnly": true,
             "type": "string"
           },
+          "retries": {
+            "readOnly": true,
+            "type": "integer"
+          },
+          "retries_remaining": {
+            "readOnly": true,
+            "type": "integer"
+          },
+          "retry_allowed": {
+            "readOnly": true,
+            "type": "boolean"
+          },
           "sha256": {
             "readOnly": true,
             "type": "string"
@@ -3269,6 +3351,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "track_title": {
+            "readOnly": true,
+            "type": "string"
+          },
           "version": {
             "allOf": [
               {
@@ -3279,13 +3365,18 @@
           }
         },
         "required": [
+          "cancel_allowed",
           "error",
           "expected_bytes",
           "expires_at",
           "id",
+          "retries",
+          "retries_remaining",
+          "retry_allowed",
           "sha256",
           "state",
           "track",
+          "track_title",
           "version"
         ],
         "type": "object"
@@ -10152,6 +10243,20 @@
             }
           },
           {
+            "description": "* `queued` - queued\n* `processing` - processing\n* `ready` - ready\n* `failed` - failed",
+            "in": "query",
+            "name": "audio_state",
+            "schema": {
+              "enum": [
+                "failed",
+                "processing",
+                "queued",
+                "ready"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "genre",
             "schema": {
@@ -10233,6 +10338,311 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginatedTrackList"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/upload-settings/": {
+      "get": {
+        "operationId": "me_upload_settings_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSettings"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/uploads/": {
+      "get": {
+        "operationId": "me_uploads_list",
+        "parameters": [
+          {
+            "description": "A page number within the paginated result set.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "enum": [
+                "cancelled",
+                "expired",
+                "failed",
+                "initialized",
+                "pending",
+                "processing",
+                "queued",
+                "ready",
+                "receiving",
+                "rejected",
+                "uploaded"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "track",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedUploadStatusList"
                 }
               }
             },
@@ -18782,6 +19192,20 @@
             }
           },
           {
+            "description": "* `queued` - queued\n* `processing` - processing\n* `ready` - ready\n* `failed` - failed",
+            "in": "query",
+            "name": "audio_state",
+            "schema": {
+              "enum": [
+                "failed",
+                "processing",
+                "queued",
+                "ready"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "genre",
             "schema": {
@@ -25175,6 +25599,20 @@
             "name": "artists",
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "* `queued` - queued\n* `processing` - processing\n* `ready` - ready\n* `failed` - failed",
+            "in": "query",
+            "name": "audio_state",
+            "schema": {
+              "enum": [
+                "failed",
+                "processing",
+                "queued",
+                "ready"
+              ],
               "type": "string"
             }
           },

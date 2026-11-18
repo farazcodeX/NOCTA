@@ -1,0 +1,107 @@
+# M9 release audit
+
+## Source and scope
+
+Started from freshly fetched main `96f2102` (M8 merge PR #24, including overflow
+correction `3b21338`). A final fetch still resolves main to `96f2102`. Work is on
+`feat/frontend-m9-creator-studio`. Main was not merged, reset or rebased.
+
+The change adds Studio, its tests/evidence/docs, two audited additive read APIs,
+safe upload hints, the active-audio filter, generated contracts and an integration
+job. There are no model migrations, new dependencies, new player/audio elements,
+decoder bypasses or changes to the approved global navigation geometry.
+
+## Verification performed in this environment
+
+| Command / suite                                               | Result                                                                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `npm run check` in frontend                                   | Source validation, ESLint, Prettier, generated contract, 106 unit/component tests and production build |
+| `node scripts/test-auth-backend.mjs`                          | 5 passed                                                                                               |
+| `node scripts/test-discovery-backend.mjs`                     | 10 passed                                                                                              |
+| `node scripts/test-track-backend.mjs`                         | 13 passed                                                                                              |
+| `node scripts/test-playback-backend.mjs`                      | 9 passed                                                                                               |
+| `node scripts/test-library-backend.mjs`                       | 2 passed                                                                                               |
+| `node scripts/test-social-backend.mjs`                        | 9 passed                                                                                               |
+| `node scripts/test-notifications-backend.mjs`                 | 10 passed, including 375px light and enlarged-text checks                                              |
+| `npm run test:e2e`                                            | 48 passed                                                                                              |
+| `node scripts/test-creator-studio-backend.mjs`                | **11 passed** in the final complete run (5.6 minutes)                                                  |
+| Full backend pytest in supported secured CI Docker image      | 461 passed, no skipped decoder tests                                                                   |
+| `.venv/bin/python -m ruff check .`                            | Passed                                                                                                 |
+| `.venv/bin/python -m ruff format --check .`                   | 171 files formatted                                                                                    |
+| `.venv/bin/python manage.py check --database default`         | No issues                                                                                              |
+| `.venv/bin/python manage.py makemigrations --check --dry-run` | No changes                                                                                             |
+| `.venv/bin/python scripts/export_openapi.py --check`          | Strict generated schema matches                                                                        |
+| `.venv/bin/python scripts/export_api_reference.py --check`    | Matches                                                                                                |
+| `git diff --check`                                            | Passed                                                                                                 |
+
+Existing backend integration totals are **58**, plus **48** browser-shell checks.
+A targeted rerun also passed both boundary cases after correcting duplicate
+fixture construction and checking first-upload failure feedback:
+
+```sh
+node scripts/test-creator-studio-backend.mjs --grep 'real (size|maximum)'
+```
+
+The 106 unit/component cases include new transport, validation, backoff,
+restriction, duplicate-write and partial-artwork-save coverage. Unit transports
+are explicitly simulated; real integration does not replace API response bodies.
+
+The full backend command used the repository CI image and its existing confinement:
+
+```sh
+docker build --secret id=proxy_ca,src=/etc/ssl/certs/ca-certificates.crt \
+  --target ci -t nocta-m9-worker:ci .
+docker run --rm --read-only --tmpfs /tmp:mode=1777,size=512m \
+  --tmpfs /app/var:uid=1000,gid=1000,mode=0700 --cap-drop ALL \
+  --security-opt no-new-privileges:true \
+  --security-opt seccomp=deploy/media-worker-seccomp.json \
+  --memory 1g --cpus 2 --network container:nocta-db-1 --env-file .env \
+  -e DJANGO_SETTINGS_MODULE=nocta.settings.test -e POSTGRES_HOST=127.0.0.1 \
+  -e POSTGRES_PORT=5432 -e PYTHONPATH=/opt/test-deps \
+  --mount type=bind,src=/workspace/NOCTA/.venv/lib/python3.12/site-packages,dst=/opt/test-deps,readonly \
+  nocta-m9-worker:ci python -m pytest --ds=nocta.settings.test -q -p no:cacheprovider
+```
+
+`.env` stays private and ignored. The CA mount uses the existing supported build
+secret; certificate/hash checks remain enabled. The native decoder preflight
+fails this cloud host's read-only UID map. The supported container's unchanged
+`python scripts/verify_decoder_runtime.py` passes isolated probe, rendition,
+output probe and waveform checks. Local runs do not claim the named AppArmor
+profile. Hosted CI explicitly loads/verifies `deploy/media-ci.apparmor` and passes
+`NOCTA_APPARMOR_PROFILE=nocta-media-ci` to the creator runner.
+
+## Visual and regression evidence
+
+`frontend/docs/screenshots/m9/` contains 108 actual browser captures: 16 required
+states at 375/768/1440 in both themes, plus overview/editor at 200% text in each.
+The six visual scenarios pass horizontal-fit and critical/serious axe checks.
+The final full creator run passed all 11 cases after the fixture, overflow and
+first-failure feedback corrections.
+Representative mobile/tablet/desktop, dark/light, artwork, confirmation, failed,
+ready and enlarged-text images were visually inspected against M7/M8 foundations.
+
+The editor's native audio file input initially overflowed at 375px/200% text.
+Explicit width/min-width/max-width on Studio file controls fixes the actual
+control. No overflow-hiding rule or global capsule change masks the issue.
+Earlier captures and test reports were regenerated after the correction. Existing
+M7/M8 screenshot files regenerated by regressions were restored to the approved
+baseline; only M9 evidence is included.
+
+## Runtime cleanup and publication
+
+The creator runner uses an isolated database/media volume and removes its own
+containers, including anonymous PostgreSQL data volumes. Generated reports,
+dependencies, temporary audio, credentials and test databases are excluded from
+Git/Docker build context. The JavaScript-only checks also exclude generated
+creator reports, as they already exclude the existing browser reports.
+
+The frontend CI matrix includes creator-studio and preserves its browser evidence.
+Creator tests use a separate local frontend port/output directory so local
+regressions can run independently. Existing integration lifecycle behavior is
+retained for the other suites. The build succeeds with its advisory about a
+JavaScript chunk slightly exceeding 500 kB; no new dependency was added.
+
+GitHub API preflight returns `Post https://api.github.com/graphql: Forbidden`.
+PR/hosted CI status is unavailable from this environment; no hosted pass or merge
+is claimed. The release branch is intended for a PR into main. The final handoff
+reports the actual pushed commit and PR creation result separately.

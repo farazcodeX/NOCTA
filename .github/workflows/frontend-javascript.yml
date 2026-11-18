@@ -81,7 +81,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [auth, discovery, track, playback, library, social, notifications]
+        suite:
+          [
+            auth,
+            discovery,
+            track,
+            playback,
+            library,
+            social,
+            notifications,
+            creator-studio,
+          ]
     services:
       postgres:
         image: postgres:17-alpine
@@ -117,7 +127,7 @@ jobs:
           npm install --global npm@11.9.0
           npm ci --prefix frontend
       - name: Install playback fixture media tools
-        if: matrix.suite == 'playback' || matrix.suite == 'library' || matrix.suite == 'social' || matrix.suite == 'notifications'
+        if: matrix.suite == 'playback' || matrix.suite == 'library' || matrix.suite == 'social' || matrix.suite == 'notifications' || matrix.suite == 'creator-studio'
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg
@@ -129,6 +139,12 @@ jobs:
           test -x "$chrome_path"
           "$chrome_path" --version
           printf 'CHROMIUM_EXECUTABLE_PATH=%s\n' "$chrome_path" >> "$GITHUB_ENV"
+      - name: Enforce scoped creator worker AppArmor policy
+        if: matrix.suite == 'creator-studio'
+        run: |
+          sudo /usr/sbin/apparmor_parser -r deploy/media-ci.apparmor
+          sudo grep -Fx 'nocta-media-ci (enforce)' /sys/kernel/security/apparmor/profiles
+          printf 'NOCTA_APPARMOR_PROFILE=nocta-media-ci\n' >> "$GITHUB_ENV"
       - name: Verify generated backend contract
         run: |
           uv run python scripts/export_openapi.py --check
@@ -147,3 +163,6 @@ jobs:
           path: |
             frontend/playwright-report/
             frontend/test-results/
+            frontend/docs/screenshots/m9/
+            frontend/test-results-m9/
+            frontend/playwright-report-m9/

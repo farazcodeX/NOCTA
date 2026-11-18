@@ -9,6 +9,8 @@ export default [
       'dist/**',
       'test-results/**',
       'playwright-report/**',
+      'playwright-report-m9/**',
+      'test-results-m9/**',
       'coverage/**',
     ],
   },
