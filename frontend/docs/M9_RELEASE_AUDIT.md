@@ -139,3 +139,35 @@ consecutive runs**, each with a fresh isolated database (six passing executions)
 ESLint, formatting and diff checks passed. Generated M6 screenshots were restored
 to the approved baseline. Hosted logs remain inaccessible through the GitHub API
 (`Forbidden`); these local results do not establish hosted CI success.
+
+## Hosted notifications CI follow-up — 2026-11-19
+
+Reported PR #25 run `44281615697` timed out waiting to click `Try again` in
+`real transport errors and loading recovery preserve unread state`. The test
+removed its network-failure route before clicking. A focus-triggered refetch or
+unread-count refresh can then recover the notification list automatically,
+removing the error and retry button. A separate real-backend reproduction
+confirmed that a focus refresh after restoring transport removes the button
+without a click.
+
+The recovery test now keeps its simulated outage active through automatic
+refetches and restores real transport only when the actual retry button receives
+the click, before React starts refetching. It deliberately triggers a background
+focus refresh between the error screenshot and retry and verifies that the
+outage still holds. After the click it waits for a successful real list response
+and the rendered notification list. A real comment creates an unread notification;
+the test compares unread IDs and counts before/after recovery, then removes only
+that fixture notification. Route cleanup waits for active handlers.
+
+No application behavior, API response bodies, timeout or retry policy changed.
+The targeted recovery case passes, including background-refetch and unread-state
+assertions. Generated M8 screenshots are restored to the approved baseline rather
+than included as unrelated changes. Hosted run inspection still returns GitHub
+API `Forbidden`; local results do not establish hosted CI success.
+
+Final validation: `CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node
+frontend/scripts/test-notifications-backend.mjs` passed **10/10 twice** in
+consecutive fresh-database runs (**20/20 executions**, 2.1 and 2.3 minutes).
+The formerly timing-out recovery case passed in 2.8 seconds in each full run.
+Targeted ESLint, Prettier and diff checks also passed. Application code and the
+remaining integration suites were unchanged by this test-only correction.
