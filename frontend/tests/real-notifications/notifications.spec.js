@@ -322,33 +322,107 @@ for (const width of [375, 768, 1440])
     });
 test('real transport errors and loading recovery preserve unread state', async ({
   page,
+  context,
 }) => {
   await page.setViewportSize({ width: 375, height: 960 });
   await login(page, 'm3_composer', '/account');
+  const actor = await context.newPage();
+  await login(actor, 'm3_listener', '/account');
+  const comment = await api(actor, 'tracks_comments_create', {
+    parameters: { id: track },
+    payload: { body: 'An unread note through transport recovery' },
+  });
+  await page.bringToFront();
+  const before = await api(page, 'notifications_list', {
+    query: { status: 'unread', page_size: 100 },
+  });
+  const notification = before.results.find(
+    (item) => item.comment === comment.id,
+  );
+  expect(notification).toBeDefined();
+  const unreadIds = before.results.map((item) => item.id).sort();
   let release;
+  let failures = 0;
   const pending = new Promise((resolve) => (release = resolve));
-  await page.route('**/api/v1/notifications/?*', async (route) => {
-    await pending;
-    await route.abort();
-  });
+  const listUrl = '**/api/v1/notifications/?*';
   await page.evaluate(() => {
-    history.pushState({}, '', '/notifications');
-    dispatchEvent(new PopStateEvent('popstate'));
+    window.__notificationRetryRequested = false;
+    // Capture before React starts refetching; automatic requests must still fail.
+    document.addEventListener(
+      'click',
+      (event) => {
+        if (
+          event.target
+            .closest('.collection-error button')
+            ?.textContent.trim() === 'Try again'
+        )
+          window.__notificationRetryRequested = true;
+      },
+      { capture: true },
+    );
   });
-  await expect(
-    page.getByText('Loading Notifications', { exact: true }),
-  ).toBeVisible();
-  await shot(page, '375-loading');
-  release();
-  await expect(
-    page.getByText('Couldn’t load notifications', { exact: true }),
-  ).toBeVisible();
-  await shot(page, '375-error');
-  await page.unroute('**/api/v1/notifications/?*');
-  await page.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(
-    page.getByText('Couldn’t load notifications', { exact: true }),
-  ).not.toBeVisible();
+  await page.route(listUrl, async (route) => {
+    await pending;
+    if (await page.evaluate(() => window.__notificationRetryRequested)) {
+      await route.continue();
+    } else {
+      await route.abort('connectionfailed');
+      failures++;
+    }
+  });
+  try {
+    await page.evaluate(() => {
+      history.pushState({}, '', '/notifications');
+      dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(
+      page.getByText('Loading Notifications', { exact: true }),
+    ).toBeVisible();
+    await shot(page, '375-loading');
+    release();
+    const error = page.getByText('Couldn’t load notifications', {
+      exact: true,
+    });
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    await expect(error).toBeVisible();
+    await expect(retry).toBeEnabled();
+    await shot(page, '375-error');
+    // Reproduce a focus-driven refresh in the failure-to-retry interval.
+    const previousFailures = failures;
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('visibilitychange')),
+    );
+    await expect.poll(() => failures).toBeGreaterThan(previousFailures);
+    await expect(error).toBeVisible();
+    await expect(retry).toBeEnabled();
+    const recovered = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/notifications/' &&
+        response.request().method() === 'GET' &&
+        response.ok(),
+    );
+    await retry.click();
+    await recovered;
+    await expect(error).not.toBeVisible();
+    await expect(page.locator('.notification-list')).toBeVisible();
+    await expect(page.locator('.notification-summary')).toContainText(
+      `${before.count} unread`,
+    );
+    const after = await api(page, 'notifications_list', {
+      query: { status: 'unread', page_size: 100 },
+    });
+    expect(after.results.map((item) => item.id).sort()).toEqual(unreadIds);
+    expect((await api(page, 'notifications_unread_count_retrieve')).count).toBe(
+      before.count,
+    );
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+    await api(page, 'notifications_destroy', {
+      parameters: { id: notification.id },
+    });
+    await actor.close();
+  }
 });
 
 test('failed real read request leaves unread state intact and can be retried', async ({

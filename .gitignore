@@ -36,3 +36,5 @@ __pycache__/
 # Private environment variants; retain the safe template.
 .env.*
 !.env.example
+/frontend/test-results-m9/
+/frontend/playwright-report-m9/

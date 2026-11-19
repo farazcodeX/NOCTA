@@ -77,14 +77,50 @@ test('real library owner journey, likes, incremental items, conflict, playback a
     buffer: await artwork.body(),
   });
   await shot(page, 'create-playlist');
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Create playlist', exact: true })
-    .click();
+  // Refresh can render the Library card before PlaylistForm finishes navigating.
+  // Hold the actual likes refetch to exercise that intermediate state reliably.
+  let releaseLikes;
+  const likesRefresh = new Promise((resolve) => {
+    releaseLikes = resolve;
+  });
+  const likesUrl = '**/api/v1/me/likes/**';
+  await page.route(likesUrl, async (route) => {
+    await likesRefresh;
+    await route.continue();
+  });
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/v1/playlists/',
+  );
+  try {
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Create playlist', exact: true })
+      .click();
+    await expect(
+      page.getByRole('heading', {
+        name: 'Night archive',
+        exact: true,
+        level: 3,
+      }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/library$/);
+  } finally {
+    releaseLikes();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+  const response = await created;
+  expect(response.status()).toBe(201);
+  const { id } = await response.json();
+  await expect(page).toHaveURL(new RegExp(`/playlists/${id}$`));
   await expect(
-    page.getByRole('heading', { name: 'Night archive', exact: true }),
+    page.getByRole('heading', {
+      name: 'Night archive',
+      exact: true,
+      level: 1,
+    }),
   ).toBeVisible();
-  const id = page.url().split('/').at(-1);
   await visit(page, `/track/${first}`);
   await page
     .getByRole('button', { name: 'Add to playlist: Midnight Run', exact: true })
@@ -98,8 +134,11 @@ test('real library owner journey, likes, incremental items, conflict, playback a
     page.getByRole('status').filter({ hasText: 'Added to playlist.' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Close Add to playlist' }).click();
-  let detail = (await api(page, 'playlists_retrieve', { parameters: { id } }))
-    .data;
+  const retrieved = await api(page, 'playlists_retrieve', {
+    parameters: { id },
+  });
+  expect(retrieved).toHaveProperty('data');
+  let detail = retrieved.data;
   expect(detail.can_edit_items).toBe(true);
   await api(page, 'playlists_items_create', {
     parameters: { id },

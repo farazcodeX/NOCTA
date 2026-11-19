@@ -1,3 +1,4 @@
+import { sendRequest } from '../services/send';
 import { makeApi } from '../services/api';
 import { apiOrigin } from '../services/origin';
 import { session } from './session';
@@ -5,7 +6,7 @@ import { session } from './session';
 export function makeAuthClient({
   origin,
   credentials = session,
-  send = fetch,
+  send = sendRequest,
 }) {
   const anonymous = makeApi({
     origin,

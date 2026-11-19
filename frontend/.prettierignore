@@ -7,3 +7,5 @@ design/originals/
 design/archive/
 src/services/operations.json
 package-lock.json
+playwright-report-m9/
+test-results-m9/

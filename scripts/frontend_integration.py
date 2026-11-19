@@ -260,7 +260,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--kind",
-        choices=["auth", "discovery", "track", "playback", "library", "social", "notifications"],
+        choices=[
+            "auth",
+            "discovery",
+            "track",
+            "playback",
+            "library",
+            "social",
+            "notifications",
+            "creator-studio",
+        ],
         required=True,
     )
     parser.add_argument("--port", type=int, required=True)
@@ -303,7 +312,10 @@ def main():
     state = None
     try:
         state = setup_databases(verbosity=0, interactive=False)
-        with TemporaryDirectory(prefix="nocta-integration-media-") as media:
+        with TemporaryDirectory(
+            prefix="nocta-integration-media-",
+            dir=settings.MEDIA_ROOT if args.kind == "creator-studio" else None,
+        ) as media:
             settings.MEDIA_ROOT = Path(media)
             if args.kind in {
                 "discovery",
@@ -312,19 +324,58 @@ def main():
                 "library",
                 "social",
                 "notifications",
+                "creator-studio",
             }:
                 seed_catalog(Path(os.environ["NOCTA_TEST_ART_DIR"]))
-                if args.kind in {"track", "playback", "library", "social", "notifications"}:
+                if args.kind in {
+                    "track",
+                    "playback",
+                    "library",
+                    "social",
+                    "notifications",
+                    "creator-studio",
+                }:
                     seed_track_details(Path(os.environ["NOCTA_TEST_ART_DIR"]))
-                if args.kind in {"social", "notifications"}:
+                if args.kind in {"social", "notifications", "creator-studio"}:
                     seed_social()
                 if args.kind == "notifications":
                     seed_notifications()
-                if args.kind in {"playback", "library", "social", "notifications"}:
-                    settings.NOCTA_PLAYBACK_TTL = 6
+                if args.kind in {
+                    "playback",
+                    "library",
+                    "social",
+                    "notifications",
+                    "creator-studio",
+                }:
+                    if args.kind != "creator-studio":
+                        settings.NOCTA_PLAYBACK_TTL = 6
                     seed_playback(Path(media))
+            if args.kind == "creator-studio":
+                import json
+                from django.contrib.auth import get_user_model
+
+                get_user_model().objects.create_user(
+                    username="m9_empty",
+                    email="m9-empty@example.test",
+                    password="Night-music-4829!long",
+                    verified=True,
+                )
+                info = Path(os.environ["NOCTA_TEST_CREATOR_INFO"])
+                info.write_text(
+                    json.dumps(
+                        {
+                            "database": connection.settings_dict["NAME"],
+                            "media": str(settings.MEDIA_ROOT),
+                        }
+                    )
+                )
             execute_from_command_line(
-                ["manage.py", "runserver", f"127.0.0.1:{args.port}", "--noreload"]
+                [
+                    "manage.py",
+                    "runserver",
+                    f"{'0.0.0.0' if args.kind == 'creator-studio' else '127.0.0.1'}:{args.port}",
+                    "--noreload",
+                ]
             )
     finally:
         if state is not None:

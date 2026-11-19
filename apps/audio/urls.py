@@ -18,3 +18,8 @@ urlpatterns += [
     path("uploads/<uuid:pk>/retry/", upload.Retry.as_view()),
 ]
 urlpatterns += [path("media/health/", upload.PipelineHealth.as_view())]
+
+urlpatterns += [
+    path("me/uploads/", upload.MyUploads.as_view()),
+    path("me/upload-settings/", upload.UploadSettings.as_view()),
+]

@@ -1,5 +1,5 @@
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework import generics, permissions, serializers
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -32,6 +32,27 @@ class VersionSerializer(serializers.ModelSerializer):
 
 
 class UploadStatusSerializer(serializers.ModelSerializer):
+    track_title = serializers.CharField(source="track.title", read_only=True)
+    retries_remaining = serializers.SerializerMethodField()
+    retry_allowed = serializers.SerializerMethodField()
+    cancel_allowed = serializers.SerializerMethodField()
+
+    def get_retries_remaining(self, obj) -> int:
+        return max(0, uploads.MAX_EXPLICIT_RETRIES - obj.retries)
+
+    def get_retry_allowed(self, obj) -> bool:
+        return bool(
+            obj.state == "failed"
+            and obj.version_id
+            and self.get_retries_remaining(obj)
+            and obj.user.verified
+            and not obj.track.taken_down
+            and not obj.track.deleted
+        )
+
+    def get_cancel_allowed(self, obj) -> bool:
+        return obj.state not in ["ready", "cancelled", "expired"]
+
     version = VersionSerializer(read_only=True)
 
     class Meta:
@@ -39,6 +60,11 @@ class UploadStatusSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "track",
+            "track_title",
+            "retries",
+            "retries_remaining",
+            "retry_allowed",
+            "cancel_allowed",
             "state",
             "expected_bytes",
             "sha256",
@@ -68,7 +94,7 @@ class UploadBase(generics.GenericAPIView):
 
     def session(self):
         return get_object_or_404(
-            UploadSession.objects.select_related("version"),
+            UploadSession.objects.select_related("version", "track", "user"),
             pk=self.kwargs["pk"],
             user=self.request.user,
         )
@@ -170,3 +196,82 @@ class PipelineHealth(generics.GenericAPIView):
         )
         response["Cache-Control"] = "no-store"
         return response
+
+
+class UploadListFilters(serializers.Serializer):
+    track = serializers.UUIDField(required=False)
+    state = serializers.ChoiceField(
+        choices=uploads.PENDING
+        + ["ready", "failed", "rejected", "cancelled", "expired", "pending"],
+        required=False,
+    )
+
+
+class MyUploads(UploadBase, generics.ListAPIView):
+    filter_backends = []
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return UploadSession.objects.none()
+        filters = UploadListFilters(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+        rows = (
+            UploadSession.objects.filter(user=self.request.user)
+            .select_related("version", "track", "user")
+            .order_by("-created_at", "-id")
+        )
+        if "track" in filters.validated_data:
+            rows = rows.filter(track_id=filters.validated_data["track"])
+        state = filters.validated_data.get("state")
+        if state:
+            rows = (
+                rows.filter(state__in=uploads.PENDING)
+                if state == "pending"
+                else rows.filter(state=state)
+            )
+        return rows
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("track", str),
+            OpenApiParameter(
+                "state",
+                str,
+                enum=uploads.PENDING
+                + ["ready", "failed", "rejected", "cancelled", "expired", "pending"],
+            ),
+        ]
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
+
+class UploadSettingsSerializer(serializers.Serializer):
+    max_audio_bytes = serializers.IntegerField()
+    max_audio_seconds = serializers.IntegerField()
+    max_pending_uploads = serializers.IntegerField()
+    max_pending_jobs = serializers.IntegerField()
+    max_artwork_bytes = serializers.IntegerField()
+    max_artwork_pixels = serializers.IntegerField()
+    upload_reserve_bytes = serializers.IntegerField()
+
+
+class UploadSettings(UploadBase):
+    serializer_class = UploadSettingsSerializer
+
+    @extend_schema(responses=UploadSettingsSerializer)
+    def get(self, request):
+        from django.conf import settings
+        from apps.catalog.serializers import ARTWORK_MAX_BYTES, ARTWORK_MAX_PIXELS
+
+        return Response(
+            {
+                "max_audio_bytes": settings.MAX_AUDIO_BYTES,
+                "max_audio_seconds": settings.MAX_AUDIO_SECONDS,
+                "max_pending_uploads": settings.NOCTA_MAX_UPLOADS,
+                "max_pending_jobs": settings.NOCTA_MAX_PENDING_JOBS,
+                "max_artwork_bytes": ARTWORK_MAX_BYTES,
+                "max_artwork_pixels": ARTWORK_MAX_PIXELS,
+                "upload_reserve_bytes": uploads.UPLOAD_RESERVE_BYTES,
+            }
+        )

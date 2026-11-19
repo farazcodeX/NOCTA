@@ -1,10 +1,11 @@
+import { sendRequest } from './send';
 import contract from './operations.json';
 import { apiOrigin } from './origin';
 import { decodeFailure } from './failure';
 import { session } from '../authentication/session';
 
 /** Operation names and templates are read from the backend schema, not handwritten endpoints. */
-export function makeApi({ origin, credentials = session, send = fetch }) {
+export function makeApi({ origin, credentials = session, send = sendRequest }) {
   return async function request(
     operationName,
     {
@@ -14,6 +15,7 @@ export function makeApi({ origin, credentials = session, send = fetch }) {
       signal,
       idempotencyKey,
       responseType = 'json',
+      onUploadProgress,
     } = {},
   ) {
     const operation = contract.operations[operationName];
@@ -66,7 +68,17 @@ export function makeApi({ origin, credentials = session, send = fetch }) {
       typeof FormData !== 'undefined' && payload instanceof FormData;
     if (payload !== undefined && !isForm)
       headers.set('Content-Type', 'application/json');
+    if (
+      onUploadProgress &&
+      (operationName !== 'uploads_content_update' ||
+        !isForm ||
+        typeof onUploadProgress !== 'function')
+    )
+      throw new Error(
+        'Progress is only supported for multipart audio transfer.',
+      );
     const response = await send(url, {
+      ...(onUploadProgress ? { onUploadProgress } : {}),
       method: operation.method,
       credentials: 'omit',
       headers,

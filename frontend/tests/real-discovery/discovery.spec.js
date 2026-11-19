@@ -83,6 +83,60 @@ test('real public catalog, search, categories, filters, paging and history', asy
   ).toHaveValue('absentzzzzzzzz');
   expect(streaming).toEqual([]);
 });
+test('rapid category changes and debounced edits preserve search state and history', async ({
+  page,
+}) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  try {
+    await page.goto('/search?q=aurora&type=track');
+    await expect(page.getByText('M3 Aurora 14', { exact: true })).toBeVisible();
+    const input = page.getByRole('searchbox', { name: 'Search catalog' });
+    const results = page.getByRole('region', { name: 'Search results' });
+    await page.getByRole('button', { name: 'Artists', exact: true }).click();
+    await input.fill('m3_composer');
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get('q') === 'm3_composer' &&
+        url.searchParams.get('type') === 'artist',
+    );
+    await expect(
+      results.getByText('m3_composer', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Profiles', exact: true }).click();
+    // Let the actual debounce submit the next edit while the category is changing.
+    await input.fill('absentzzzzzzzz');
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get('q') === 'absentzzzzzzzz' &&
+        url.searchParams.get('type') === 'profile',
+    );
+    await expect(
+      results.getByText('No results yet', { exact: true }),
+    ).toBeVisible();
+    await page.goBack();
+    await expect(input).toHaveValue('m3_composer');
+    await expect(
+      page.getByRole('button', { name: 'Profiles', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.goForward();
+    await expect(input).toHaveValue('absentzzzzzzzz');
+    await expect(
+      results.getByText('No results yet', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await expect(input).toHaveValue('');
+    await expect(
+      page.getByText('Search for tracks, artists, profiles or playlists.', {
+        exact: true,
+      }),
+    ).toBeVisible();
+  } finally {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await cdp.detach();
+  }
+});
 test('real track filters and public catalog remain available across sign in and logout', async ({
   page,
 }) => {

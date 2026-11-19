@@ -14,6 +14,9 @@ from apps.catalog.models import Track
 from .models import AudioAsset, MediaVersion, ProcessingJob, StorageGarbage, UploadSession
 from .storage import storage
 
+MAX_EXPLICIT_RETRIES = 3
+UPLOAD_RESERVE_BYTES = 1048576
+
 PENDING = ["initialized", "receiving", "uploaded", "queued", "processing"]
 
 
@@ -71,7 +74,7 @@ def initiate(user, track_id, size, checksum="", key=None, replace=False):
         >= settings.NOCTA_MAX_PENDING_JOBS
     ):
         raise ValidationError("Pending processing limit reached")
-    reserve = size + 1048576
+    reserve = size + UPLOAD_RESERVE_BYTES
     if owner.used_bytes + reserve > owner.quota_bytes:
         raise ValidationError("Storage quota exceeded")
     session = UploadSession.objects.create(
@@ -221,7 +224,7 @@ def retry(user, pk):
     session = get_object_or_404(UploadSession, pk=pk, user=user)
     owner, _ = locked_owner(user, session.track_id)
     session = UploadSession.objects.select_for_update().get(pk=pk)
-    if session.state != "failed" or session.retries >= 3:
+    if session.state != "failed" or session.retries >= MAX_EXPLICIT_RETRIES:
         raise UploadConflict("Only transient failures can be retried, at most three times")
     if (
         UploadSession.objects.filter(track_id=session.track_id, state__in=PENDING)

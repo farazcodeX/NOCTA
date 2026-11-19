@@ -5,6 +5,8 @@ const ignored = new Set([
   'dist',
   'test-results',
   'playwright-report',
+  'playwright-report-m9',
+  'test-results-m9',
   '.git',
 ]);
 async function inspect(directory) {

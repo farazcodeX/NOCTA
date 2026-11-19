@@ -15,9 +15,12 @@ It is not a native iOS application.
 - **M3.1:** additive artist identities, search images, accurate Browse pagination
   schema and mandatory real-backend integration jobs in the frontend workflow.
 
-Uploads and playlist editing remain unavailable. Track detail, comments, reposts
-and M5 playback are implemented. Public discovery
-is not personalized: no personalized music recommendation endpoint exists.
+- **M4–M5:** track details, comments, reposts, single persistent player and queue.
+- **M6–M8:** personal library, playlist editing, following, profiles and notifications.
+- **M9:** Account → Creator Studio: private drafts, owned tracks, metadata/artwork,
+  real multipart transfer, secured processing, replacement, publication and deletion.
+
+Public discovery is not personalized: no personalized recommendation endpoint exists.
 
 ## Development
 
@@ -177,3 +180,20 @@ See [capability audit](docs/M7_CAPABILITY_AUDIT.md),
 [design audit](docs/M7_DESIGN_AUDIT.md), [API mapping](docs/M7_API_MAPPING.md) and
 [report](docs/M7_REPORT.md). Run the real social suite with
 `CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/test-social-backend.mjs`.
+
+## Creator Studio integration
+
+```sh
+node scripts/test-creator-studio-backend.mjs
+```
+
+Requires Docker and Chrome (`CHROMIUM_EXECUTABLE_PATH` when using a system binary).
+The runner builds the locked CI image, creates its own PostgreSQL container and
+private media volume, and runs the real API and worker as the image's nonroot user.
+It preserves read-only root, capability drop, no-new-privileges, seccomp and worker
+resource bounds. Set `NOCTA_APPARMOR_PROFILE=nocta-media-ci` on a host that has
+loaded `deploy/media-ci.apparmor`; hosted CI loads and verifies that exact profile.
+Creator tests use frontend port 5179 and API port 8009, with separate generated
+reports. Optional Playwright filters can follow the runner command (`--grep`).
+The runner removes only its own containers/volumes on exit. No decoder bypass is
+supported. See `docs/M9_REPORT.md` for behavior and verification limits.
