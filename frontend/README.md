@@ -19,6 +19,8 @@ It is not a native iOS application.
 - **M6–M8:** personal library, playlist editing, following, profiles and notifications.
 - **M9:** Account → Creator Studio: private drafts, owned tracks, metadata/artwork,
   real multipart transfer, secured processing, replacement, publication and deletion.
+- **M10:** Account → Safety Center for contextual reporting, owned report history,
+  restrictions and appeals. Sign-in also offers restricted review access.
 
 Public discovery is not personalized: no personalized recommendation endpoint exists.
 
@@ -197,3 +199,10 @@ Creator tests use frontend port 5179 and API port 8009, with separate generated
 reports. Optional Playwright filters can follow the runner command (`--grep`).
 The runner removes only its own containers/volumes on exit. No decoder bypass is
 supported. See `docs/M9_REPORT.md` for behavior and verification limits.
+
+## Safety Center integration
+
+Run `node scripts/test-safety-center-backend.mjs` from the frontend directory
+with Chromium and the local PostgreSQL configuration used by the other real
+integration suites. It exercises real reports, restrictions, appeals and
+restricted credentials. See [M10 report](docs/M10_REPORT.md).

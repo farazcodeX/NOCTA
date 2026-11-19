@@ -1,3 +1,4 @@
+import { ReportAction } from '../safety/ReportAction';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAccount } from '../../authentication/useAccount';
 import { Cover } from '../../components/Media';
@@ -175,6 +176,13 @@ function ProfileContents({ username, viewer }) {
           </Link>
         </div>
         <div className="social-profile-action">
+          {!profile.private && !own && (
+            <ReportAction
+              kind="account"
+              id={profile.id}
+              title={`@${profile.username}`}
+            />
+          )}
           <FollowControl
             profile={profile}
             viewer={viewer}

@@ -110,3 +110,10 @@ OpenSSL and Docker/PostgreSQL17 clients as documented; the CI image supplies GNU
 The React frontend includes a shared audio player and queue against the existing
 authorized streaming API. See [frontend setup](frontend/README.md) and the
 [M5 report](frontend/docs/M5_REPORT.md). No backend application changes are required.
+
+## Frontend Safety Center
+
+Open Safety Center from Account to inspect your own reports, restrictions and
+appeals. Report actions are available on supported content. Suspended active
+accounts can use the restricted review option at sign-in.
+[Frontend implementation report](frontend/docs/M10_REPORT.md)

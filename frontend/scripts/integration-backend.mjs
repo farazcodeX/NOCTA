@@ -69,6 +69,7 @@ export async function runIntegration({ kind, port, config }) {
         'library',
         'social',
         'notifications',
+        'safety-center',
       ].includes(kind)
     )
       await rasterizeFixtures(art);

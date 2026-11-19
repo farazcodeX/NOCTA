@@ -1,3 +1,14 @@
+import {
+  SafetyFrame,
+  SafetyOverview,
+  ReportList,
+  ReportDetail,
+  Restrictions,
+  AppealList,
+  AppealDetail,
+} from '../features/safety/Safety';
+import { ReviewAccess } from '../features/safety/ReviewAccess';
+import { Navigate } from 'react-router-dom';
 import { StudioFrame, StudioTracks } from '../features/studio/Studio';
 import { StudioNew, StudioEditor } from '../features/studio/Editor';
 import Notifications from '../features/notifications/Notifications';
@@ -39,6 +50,18 @@ export function routeTree() {
         element: <AccessBoundary />,
         children: [
           { path: 'account', element: <AccountPage /> },
+          {
+            path: 'safety',
+            element: <SafetyFrame />,
+            children: [
+              { index: true, element: <SafetyOverview /> },
+              { path: 'reports', element: <ReportList /> },
+              { path: 'reports/:id', element: <ReportDetail /> },
+              { path: 'restrictions', element: <Restrictions /> },
+              { path: 'appeals', element: <AppealList /> },
+              { path: 'appeals/:id', element: <AppealDetail /> },
+            ],
+          },
           { path: 'library', element: <Library /> },
           { path: 'feed', element: <Feed /> },
           { path: 'notifications', element: <Notifications /> },
@@ -57,8 +80,20 @@ export function routeTree() {
       { path: '*', element: <MissingPage /> },
     ],
   };
-  if (!import.meta.env.DEV) return [live];
+  const review = {
+    path: '/review-access',
+    element: <ReviewAccess />,
+    errorElement: <RouteFailure />,
+    children: [
+      { index: true, element: <Navigate replace to="restrictions" /> },
+      { path: 'restrictions', element: <Restrictions /> },
+      { path: 'appeals', element: <AppealList /> },
+      { path: 'appeals/:id', element: <AppealDetail /> },
+    ],
+  };
+  if (!import.meta.env.DEV) return [review, live];
   return [
+    review,
     live,
     {
       path: '/design-review',

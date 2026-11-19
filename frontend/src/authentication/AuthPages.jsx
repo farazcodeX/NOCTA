@@ -334,6 +334,7 @@ export default function AuthPage({ mode }) {
               <Link to="/auth/register">Create an account</Link>
               <Link to="/auth/forgot-password">Forgot password?</Link>
               <Link to="/auth/verify">Verify your email</Link>
+              <Link to="/review-access">Restricted review access</Link>
             </>
           )}
           {mode === 'forgot-password' && (
@@ -375,6 +376,9 @@ export function AccountPage() {
         <p>Your account is connected.</p>
         <Link className="discovery-link" to="/studio">
           Creator Studio
+        </Link>
+        <Link className="discovery-link" to="/safety">
+          Safety Center
         </Link>
         <Link
           className="discovery-link"
