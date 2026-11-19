@@ -61,9 +61,10 @@ are unchanged.
 
 ## GitHub verification
 
-The hosted GitHub REST preflight returned `Forbidden` for
-`GET https://api.github.com/repos/farazcodeX/NOCTA` from this environment.
-Local results are recorded above. Hosted checks for this branch require
-independent confirmation.
+The implementation branch was pushed to GitHub and its remote head was verified.
+PR creation returned `Forbidden` from both the GitHub GraphQL endpoint and the
+REST `POST /repos/farazcodeX/NOCTA/pulls` endpoint. The Actions runs API also
+returned `Forbidden` for this branch. The PR still needs to be opened and the
+hosted checks are unverified. Local results are recorded above.
 
 [Open a pull request against main](https://github.com/farazcodeX/NOCTA/compare/main...feat/frontend-m10-safety-center?expand=1)
