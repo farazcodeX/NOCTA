@@ -256,6 +256,70 @@ def seed_notifications():
     )
 
 
+def seed_safety():
+    """Cases are created only in the disposable browser integration database."""
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+
+    from apps.catalog.models import Track
+    from apps.moderation.models import AccountEnforcement, Case, ContentRestriction, Report
+    from apps.moderation.services import submit_report
+    from apps.social.models import Comment
+
+    users = get_user_model()
+    creator = users.objects.get(username="m3_composer")
+    listener = users.objects.get(username="m3_listener")
+    track = Track.objects.get(title="Midnight Run")
+    private = Track.objects.get(title="M3 Private Secret")
+    account_case = Case.objects.create(account=listener, category="other")
+    AccountEnforcement.objects.create(
+        case=account_case, account=listener, actor=creator, kind="upload", reason="Internal fixture"
+    )
+    expired_case = Case.objects.create(track=private, category="other")
+    expired = ContentRestriction.objects.create(
+        case=expired_case, track=private, actor=listener, kind="hide", reason="Internal fixture"
+    )
+    ContentRestriction.objects.filter(pk=expired.pk).update(
+        created_at=timezone.now() - timedelta(days=366)
+    )
+    report = submit_report(
+        listener, {"track": track, "reason": "fraud", "details": "Earlier report"}
+    )
+    Case.objects.filter(pk=report.case_id).update(state="investigating")
+    pagination = users.objects.create_user(
+        username="safety_paging", email="paging@example.test", password="Night-music-4829!long"
+    )
+    for comment in Comment.objects.filter(track=track, user=creator)[:13]:
+        submit_report(
+            pagination, {"comment": comment, "reason": "other", "details": "Paging record"}
+        )
+    assert Report.objects.filter(reporter=pagination).count() == 13
+
+    for index in range(7):
+        for suspended in (False, True):
+            name = f"safety_{'review' if suspended else 'visual'}_{index}"
+            member = users.objects.create_user(
+                username=name, email=f"{name}@example.test", password="Night-music-4829!long"
+            )
+            case = Case.objects.create(account=member, category="other")
+            AccountEnforcement.objects.create(
+                case=case,
+                account=member,
+                actor=creator,
+                kind="suspend" if suspended else "upload",
+                reason="Internal fixture",
+            )
+            owned = Track.objects.create(owner=member, title="Private safety fixture")
+            case = Case.objects.create(track=owned, category="other")
+            ContentRestriction.objects.create(
+                case=case,
+                track=owned,
+                actor=creator,
+                kind="hide",
+                reason="Internal fixture",
+            )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -269,6 +333,7 @@ def main():
             "social",
             "notifications",
             "creator-studio",
+            "safety-center",
         ],
         required=True,
     )
@@ -325,6 +390,7 @@ def main():
                 "social",
                 "notifications",
                 "creator-studio",
+                "safety-center",
             }:
                 seed_catalog(Path(os.environ["NOCTA_TEST_ART_DIR"]))
                 if args.kind in {
@@ -334,6 +400,7 @@ def main():
                     "social",
                     "notifications",
                     "creator-studio",
+                    "safety-center",
                 }:
                     seed_track_details(Path(os.environ["NOCTA_TEST_ART_DIR"]))
                 if args.kind in {"social", "notifications", "creator-studio"}:
@@ -347,9 +414,14 @@ def main():
                     "notifications",
                     "creator-studio",
                 }:
-                    if args.kind != "creator-studio":
+                    # Notification navigation checks compare play sources. Use the
+                    # configured lifetime there so a ticket renewal cannot mask a
+                    # navigation regression or fail a slow runner.
+                    if args.kind in {"playback", "library", "social"}:
                         settings.NOCTA_PLAYBACK_TTL = 6
                     seed_playback(Path(media))
+            if args.kind == "safety-center":
+                seed_safety()
             if args.kind == "creator-studio":
                 import json
                 from django.contrib.auth import get_user_model

@@ -1,3 +1,4 @@
+import { ReportAction } from '../safety/ReportAction';
 import { LinkedComment } from '../notifications/LinkedComment';
 import { profilePath } from '../social/data';
 import { LikeTrack, AddToPlaylist } from '../library/TrackActions';
@@ -383,6 +384,17 @@ function Discussion({ track, viewer, writable, refresh }) {
                   )}
                 </div>
                 <p>{comment.body}</p>
+                {writable && (
+                  <ReportAction
+                    kind="comment"
+                    id={comment.id}
+                    title={
+                      comment.author
+                        ? `Comment by @${comment.author}`
+                        : 'Comment'
+                    }
+                  />
+                )}
               </article>
             </li>
           ))}
@@ -483,6 +495,9 @@ function TrackContent({ track, viewer, query }) {
             <LikeTrack track={track} />
             <AddToPlaylist track={track} />
             <QueueControls />
+            {writable && (
+              <ReportAction kind="track" id={track.id} title={track.title} />
+            )}
             {viewer.signedIn ? (
               <Repost
                 track={track}

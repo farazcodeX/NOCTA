@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Action } from './Action';
 import { Symbol } from './Symbol';
-export function ActionMenu({ label, options }) {
+export function ActionMenu({ label, ariaLabel, options }) {
   const [expanded, expand] = useState(false);
   const area = useRef(null);
   const trigger = useRef(null);
@@ -50,6 +50,7 @@ export function ActionMenu({ label, options }) {
       <Action
         tone="subtle"
         ref={trigger}
+        aria-label={ariaLabel}
         aria-haspopup="menu"
         aria-expanded={expanded}
         onClick={() => expand(!expanded)}
@@ -64,7 +65,7 @@ export function ActionMenu({ label, options }) {
         <Symbol name="down" />
       </Action>
       {expanded && (
-        <div className="material" role="menu" aria-label={label}>
+        <div className="material" role="menu" aria-label={ariaLabel || label}>
           {options.map((option) => (
             <button
               key={option.label}

@@ -1,3 +1,4 @@
+import { ReportAction } from '../safety/ReportAction';
 import { PlaylistArtwork } from './PlaylistArtwork';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -26,6 +27,9 @@ export function LibraryTrack({ track, index, children }) {
         <QueueTrack track={track} />
         <LikeTrack track={track} />
         <AddToPlaylist track={track} />
+        {track.visibility === 'public' && track.status === 'published' && (
+          <ReportAction kind="track" id={track.id} title={track.title} />
+        )}
         {children}
       </div>
     </li>

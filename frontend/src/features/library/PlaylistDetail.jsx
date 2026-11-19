@@ -1,3 +1,4 @@
+import { ReportAction } from '../safety/ReportAction';
 import { PlaylistArtwork } from './PlaylistArtwork';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -190,6 +191,13 @@ function PlaylistContents({ id, viewer }) {
             Owner: {owner ? account.data.username : playlist.owner}
           </p>
           <div className="library-toolbar">
+            {playlist.visibility === 'public' && (
+              <ReportAction
+                kind="playlist"
+                id={playlist.id}
+                title={playlist.title}
+              />
+            )}
             <Action
               disabled={!player || !playlist.tracks.length || playing}
               onClick={playPlaylist}
