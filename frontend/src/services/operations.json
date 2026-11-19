@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "7accf0857aa3533fd26121b3c880d909137c9bfc8e1724e649099a97b3e57e84",
+  "sha256": "7c8c1ffec49654bd4364ec094ca6f81bff4c206d8a515d910db9bfddfa1d4973",
   "operations": {
     "appeals_list": {
       "method": "GET",

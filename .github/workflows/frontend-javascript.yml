@@ -92,6 +92,7 @@ jobs:
             notifications,
             creator-studio,
             safety-center,
+            staff-console,
           ]
     services:
       postgres:
@@ -166,5 +167,6 @@ jobs:
             frontend/test-results/
             frontend/docs/screenshots/m9/
             frontend/docs/screenshots/m10/
+            frontend/docs/screenshots/m11/
             frontend/test-results-m9/
             frontend/playwright-report-m9/

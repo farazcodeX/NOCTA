@@ -47,6 +47,10 @@ export async function runIntegration({ kind, port, config }) {
   const temporary = await mkdtemp(join(tmpdir(), 'nocta-integration-'));
   const mail = join(temporary, 'mail'),
     art = join(temporary, 'art');
+  const staff =
+    kind === 'staff-console'
+      ? { NOCTA_TEST_STAFF_FIXTURES: join(temporary, 'staff.json') }
+      : {};
   await mkdir(mail, { mode: 0o700 });
   await mkdir(art, { mode: 0o700 });
   let server,
@@ -86,6 +90,7 @@ export async function runIntegration({ kind, port, config }) {
         cwd: root,
         env: {
           ...process.env,
+          ...staff,
           NOCTA_TEST_MAIL_DIR: mail,
           NOCTA_TEST_ART_DIR: art,
         },
@@ -133,11 +138,13 @@ export async function runIntegration({ kind, port, config }) {
         'test',
         '-c',
         config,
+        ...(kind === 'staff-console' ? process.argv.slice(2) : []),
       ],
       {
         cwd: frontend,
         env: {
           ...process.env,
+          ...staff,
           NOCTA_TEST_API_ORIGIN: origin,
           NOCTA_TEST_MAIL_DIR: mail,
         },

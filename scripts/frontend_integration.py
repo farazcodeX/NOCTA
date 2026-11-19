@@ -334,6 +334,7 @@ def main():
             "notifications",
             "creator-studio",
             "safety-center",
+            "staff-console",
         ],
         required=True,
     )
@@ -360,6 +361,8 @@ def main():
             **settings.SIMPLE_JWT,
             "ACCESS_TOKEN_LIFETIME": timedelta(seconds=15),
         }
+    if args.kind == "staff-console":
+        settings.NOCTA_STAFF_MFA_SECONDS = 45
     import django
 
     django.setup()
@@ -422,6 +425,10 @@ def main():
                     seed_playback(Path(media))
             if args.kind == "safety-center":
                 seed_safety()
+            if args.kind == "staff-console":
+                from frontend_staff_fixtures import seed_staff
+
+                seed_staff(os.environ["NOCTA_TEST_STAFF_FIXTURES"])
             if args.kind == "creator-studio":
                 import json
                 from django.contrib.auth import get_user_model

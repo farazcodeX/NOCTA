@@ -185,7 +185,9 @@ def test_staff_mfa_enrollment_replay_and_session_binding(world, tmp_path):
     token = issue_session(staff)
     c = client(staff)
     c.force_authenticate(staff, token.access_token)
-    assert c.get("/api/v1/staff/cases/").status_code == 403
+    denied = c.get("/api/v1/staff/cases/")
+    assert denied.status_code == 403
+    assert denied.data["error"]["code"] == "staff_mfa_required"
     response = c.post("/api/v1/staff/mfa/", {"password": PASSWORD})
     assert response.status_code == 403 and "configuration_url" not in response.data
     from django.core.management import call_command
@@ -210,7 +212,12 @@ def test_staff_mfa_enrollment_replay_and_session_binding(world, tmp_path):
         "device": device.persistent_id,
         "token": str(totp(device.bin_key)),
     }
-    assert c.post("/api/v1/staff/mfa/", data).status_code == 200
+    verified = c.post("/api/v1/staff/mfa/", data)
+    assert verified.status_code == 200
+    assert verified["Cache-Control"] == "private, no-store"
+    assert set(verified.data) == {"detail", "expires_in", "capabilities"}
+    assert 30 <= verified.data["expires_in"] <= 600
+    assert "review_cases" in verified.data["capabilities"]
     assert c.get("/api/v1/staff/cases/").status_code == 200
     assert c.post("/api/v1/staff/mfa/", data).status_code == 403
     c.force_authenticate(staff, issue_session(staff).access_token)
@@ -488,6 +495,9 @@ def test_staff_api_permissions_and_auditor_read_only(world):
     case = report_case(world)
     r = c.get("/api/v1/staff/cases/" + str(case.pk) + "/")
     assert r.status_code == 200 and r.data["reports"][0]["details"] == "Needs review"
+    assert r.data["updated_at"]
+    assert r.data["account_actions"] == r.data["content_actions"] == []
+    assert "reporter" not in r.data["reports"][0]
     assert c.get("/api/v1/staff/cases/" + str(case.pk) + "/history/").status_code == 200
     staff.user_permissions.set(
         Permission.objects.filter(codename="read_audit", content_type__app_label="moderation")
@@ -504,6 +514,26 @@ def test_staff_api_permissions_and_auditor_read_only(world):
         ).status_code
         == 403
     )
+
+
+def test_staff_appeal_detail_uses_current_case_and_keeps_public_dto_private(world):
+    case, action = enforce(world, scope="account", kind="upload")
+    appeal = services.appeal(world[0], {"account_action": action, "reason": "Review the limit"})
+    path = f"appeals/{appeal.pk}/"
+    private = APIClient()
+    authenticate_staff(private, world[2])
+    result = private.get(f"/api/v1/staff/{path}")
+    assert result.status_code == 200
+    assert result["Cache-Control"] == "private, no-store"
+    assert result.data["case"]["id"] == case.pk
+    assert result.data["case"]["revision"] == 1
+    assert result.data["action"]["id"] == str(action.pk)
+    assert result.data["action"]["active"] is True
+    assert result.data["reason"] == "Review the limit"
+    assert "decision" not in result.data
+    public = client(world[0]).get(f"/api/v1/{path}")
+    assert public.status_code == 200
+    assert set(public.data) == {"id", "account_action", "content_action", "state", "created_at"}
 
 
 @pytest.mark.parametrize("scope,kind", [("content", "suspend"), ("account", "quarantine")])

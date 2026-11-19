@@ -454,6 +454,11 @@
             "nullable": true,
             "readOnly": true,
             "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
           }
         },
         "required": [
@@ -469,7 +474,51 @@
           "resolution",
           "revision",
           "state",
-          "track"
+          "track",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "CaseAction": {
+        "properties": {
+          "active": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "kind": {
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "active",
+          "created_at",
+          "ended_at",
+          "expires_at",
+          "id",
+          "kind"
         ],
         "type": "object"
       },
@@ -505,6 +554,119 @@
         },
         "required": [
           "revision"
+        ],
+        "type": "object"
+      },
+      "CaseDetail": {
+        "properties": {
+          "account": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "account_actions": {
+            "items": {
+              "$ref": "#/components/schemas/CaseAction"
+            },
+            "type": "array"
+          },
+          "assignee": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "category": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "comment": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "content_actions": {
+            "items": {
+              "$ref": "#/components/schemas/CaseAction"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "playlist": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/CaseReport"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "repost": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "resolution": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "revision": {
+            "readOnly": true,
+            "type": "integer"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModerationCaseStateEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "track": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "account_actions",
+          "assignee",
+          "category",
+          "comment",
+          "content_actions",
+          "created_at",
+          "id",
+          "playlist",
+          "reports",
+          "repost",
+          "resolution",
+          "revision",
+          "state",
+          "track",
+          "updated_at"
         ],
         "type": "object"
       },
@@ -895,6 +1057,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "revision": {
+            "readOnly": true,
+            "type": "integer"
+          },
           "rights_holder": {
             "readOnly": true,
             "type": "string"
@@ -911,6 +1077,11 @@
             ],
             "readOnly": true
           },
+          "track": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
           "work": {
             "readOnly": true,
             "type": "string"
@@ -926,9 +1097,11 @@
           "description",
           "evidence_references",
           "id",
+          "revision",
           "rights_holder",
           "signature",
           "state",
+          "track",
           "work"
         ],
         "type": "object"
@@ -2983,17 +3156,115 @@
         ],
         "type": "object"
       },
+      "StaffAppealCase": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "StaffAppealDetail": {
+        "properties": {
+          "account_action": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "action": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CaseAction"
+              }
+            ],
+            "readOnly": true
+          },
+          "case": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffAppealCase"
+              }
+            ],
+            "readOnly": true
+          },
+          "content_action": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AppealStateEnum"
+              }
+            ],
+            "readOnly": true
+          }
+        },
+        "required": [
+          "account_action",
+          "action",
+          "case",
+          "content_action",
+          "created_at",
+          "id",
+          "reason",
+          "state"
+        ],
+        "type": "object"
+      },
       "StaffMFAResult": {
         "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "detail": {
             "type": "string"
           },
           "device": {
             "type": "string"
+          },
+          "expires_in": {
+            "maximum": 600,
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [
-          "detail"
+          "capabilities",
+          "detail",
+          "expires_in"
         ],
         "type": "object"
       },
@@ -16371,7 +16642,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AppealStatus"
+                  "$ref": "#/components/schemas/StaffAppealDetail"
                 }
               }
             },
@@ -17202,7 +17473,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Case"
+                  "$ref": "#/components/schemas/CaseDetail"
                 }
               }
             },
