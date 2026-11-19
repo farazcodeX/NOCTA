@@ -50,4 +50,13 @@ control tool in this session. Browser walkthroughs ran against the real Django
 instance in Chromium via Playwright, with visual inspection of the resulting
 captures.
 
+## GitHub verification
+
+The branch was pushed and the remote commit verified. GitHub returned
+`Forbidden` from both its GraphQL API and REST pull request creation endpoint.
+The Actions runs API returned `Forbidden` when queried for the implementation
+commit. The PR remains to be opened and hosted CI status is unverified.
+
+[Open the PR against main](https://github.com/farazcodeX/NOCTA/compare/main...feat/frontend-m11-staff-moderation-console?expand=1)
+
 [Milestone report](M11_REPORT.md)
