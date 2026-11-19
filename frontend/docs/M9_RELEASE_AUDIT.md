@@ -171,3 +171,39 @@ consecutive fresh-database runs (**20/20 executions**, 2.1 and 2.3 minutes).
 The formerly timing-out recovery case passed in 2.8 seconds in each full run.
 Targeted ESLint, Prettier and diff checks also passed. Application code and the
 remaining integration suites were unchanged by this test-only correction.
+
+## Hosted discovery CI follow-up — 2026-11-19
+
+Reported PR #25 run `44533821985` failed the public search/history journey while
+waiting for `No results yet`. Search parameter updates used React Router's
+normal deferred rendering. Rapid category changes and subsequent form edits
+could therefore read an older category/query snapshot and overwrite the intended
+search before its empty-result request reached the correct state.
+
+The original journey reproduced a related lost-category failure in all three
+runs with sixfold browser CPU throttling: selecting Artists and editing the
+query could leave Tracks selected. Opting Search's parameter updates into the
+existing `flushSync` navigation option made that same unmodified journey pass
+all three throttled runs. Search URL/form state now commits before the next edit
+uses it. The 300 ms debounce, API queries and history semantics are retained.
+
+The original journey's assertions remain unchanged. A new real-backend regression
+uses CPU throttling to cover rapid category changes, explicit submission,
+debounced typing, actual empty results, clearing, and Back/Forward restoration.
+It resets the browser throttle afterward. No timeout increase, retry or new
+dependency was added; no backend or API contract changed.
+
+The full frontend `npm run check` passes source validation, ESLint, Prettier,
+contract validation, all 106 unit/component tests and the production build.
+Hosted logs remain inaccessible through the GitHub API (`Forbidden`); local
+passes do not establish hosted CI success. Generated screenshots are restored
+to the approved baseline, and temporary reproduction files are not committed.
+
+Final validation: `CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node
+frontend/scripts/test-discovery-backend.mjs` passed **11/11 twice** in consecutive
+fresh-database runs (**22/22 executions**). Discovery now includes the new pressure
+regression in addition to its original 10 cases. `node
+frontend/scripts/test-playback-backend.mjs` with the same Chrome selection passed
+**9/9**, covering persistent playback, route navigation and queue behavior.
+The pre/post-fix pressure experiment failed three times before the change and
+passed three times afterward. No unrelated screenshot changes are committed.

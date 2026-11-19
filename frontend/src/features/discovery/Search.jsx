@@ -38,7 +38,9 @@ export default function Search() {
     for (const [name, value] of Object.entries(next))
       if (value && !(name === 'ordering' && value === 'relevance'))
         query.set(name, value);
-    if (query.toString() !== params.toString()) setParams(query, { replace });
+    // Later edits must read the committed category and query, not an older render.
+    if (query.toString() !== params.toString())
+      setParams(query, { replace, flushSync: true });
   }
   const problem = queryProblem(state.q);
   const result = useCollection('search_list', state, !problem);
