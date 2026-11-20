@@ -59,6 +59,11 @@ The branch was pushed and the remote commit verified. GitHub returned
 showed the staff integration passing and the Safety Center integration timing
 out while waiting for a successful restricted-review response. The test now
 targets the restricted-review form after navigation and asserts the POST's
-status. Hosted results for the follow-up commit are unverified.
+status. The next [hosted run](https://github.com/farazcodeX/NOCTA/actions/runs/44616487408)
+showed Safety Center and Staff Console passing. Creator Studio was cancelled
+near the 15-minute job limit after eight of its eleven tests passed.
+Creator Studio now has a 25-minute job budget and uses the FFmpeg already
+installed in its secured Docker image. Hosted results for the budget change
+are unverified.
 
 [Milestone report](M11_REPORT.md)

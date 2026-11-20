@@ -77,7 +77,8 @@ jobs:
   integration:
     name: Real ${{ matrix.suite }} integration
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Creator Studio builds its secured Docker image before running the suite.
+    timeout-minutes: ${{ matrix.suite == 'creator-studio' && 25 || 15 }}
     strategy:
       fail-fast: false
       matrix:
@@ -129,7 +130,7 @@ jobs:
           npm install --global npm@11.9.0
           npm ci --prefix frontend
       - name: Install playback fixture media tools
-        if: matrix.suite == 'playback' || matrix.suite == 'library' || matrix.suite == 'social' || matrix.suite == 'notifications' || matrix.suite == 'creator-studio'
+        if: matrix.suite == 'playback' || matrix.suite == 'library' || matrix.suite == 'social' || matrix.suite == 'notifications'
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg
