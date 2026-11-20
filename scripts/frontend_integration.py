@@ -235,6 +235,7 @@ def seed_notifications():
     from django.contrib.auth import get_user_model
     from apps.catalog.models import Track
     from apps.audio.models import AudioAsset
+    from apps.rights.models import TrackRightsRecord
 
     owner = get_user_model().objects.get(username="m3_composer")
     draft = Track.objects.create(
@@ -254,6 +255,8 @@ def seed_notifications():
         codec="mp3",
         sample_rate=44100,
     )
+    # This fixture represents an existing ready draft across the provenance migration.
+    TrackRightsRecord.objects.create(track=draft, version=1, source="legacy_unverified")
 
 
 def seed_safety():

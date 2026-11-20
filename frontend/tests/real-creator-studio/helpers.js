@@ -113,8 +113,23 @@ export async function draft(page, title) {
   ).toBeVisible();
   return new URL(page.url()).pathname.split('/').at(-1);
 }
+export async function attestUpload(page) {
+  await page
+    .getByRole('combobox', { name: 'Composition rights basis' })
+    .selectOption('original_work');
+  await page
+    .getByRole('combobox', { name: 'Master recording rights basis' })
+    .selectOption('original_recording');
+  await page
+    .getByRole('combobox', { name: 'Artwork rights basis' })
+    .selectOption('original_work');
+  const declaration = page.getByRole('group', { name: 'Rights declaration' });
+  for (const input of await declaration.getByRole('checkbox').all())
+    await input.check();
+}
 export async function upload(page, file, replacement = false) {
   await page.getByLabel('Audio file', { exact: true }).setInputFiles(file);
+  await attestUpload(page);
   await page
     .getByRole('button', {
       name: replacement ? 'Upload replacement' : 'Upload audio',

@@ -7,6 +7,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from . import uploads
 from .models import MediaVersion, UploadSession
 from .views import UploadSerializer
+from apps.rights.api import AcceptedRightsSerializer, RightsPolicySerializer
+from apps.rights import terms as rights_policy
 
 
 class VersionSerializer(serializers.ModelSerializer):
@@ -79,6 +81,7 @@ class InitiateSerializer(serializers.Serializer):
     expected_bytes = serializers.IntegerField(min_value=1)
     sha256 = serializers.RegexField(r"^[a-fA-F0-9]{64}$", required=False)
     replace = serializers.BooleanField(default=False)
+    rights_declaration = AcceptedRightsSerializer(required=False, write_only=True)
 
 
 class UploadBase(generics.GenericAPIView):
@@ -121,6 +124,7 @@ class Initiate(UploadBase):
             data.get("sha256", "").lower(),
             key,
             data["replace"],
+            declaration=data.get("rights_declaration"),
         )
         return Response(UploadStatusSerializer(session).data, status=201)
 
@@ -254,6 +258,7 @@ class UploadSettingsSerializer(serializers.Serializer):
     max_artwork_bytes = serializers.IntegerField()
     max_artwork_pixels = serializers.IntegerField()
     upload_reserve_bytes = serializers.IntegerField()
+    rights_policy = RightsPolicySerializer()
 
 
 class UploadSettings(UploadBase):
@@ -273,5 +278,10 @@ class UploadSettings(UploadBase):
                 "max_artwork_bytes": ARTWORK_MAX_BYTES,
                 "max_artwork_pixels": ARTWORK_MAX_PIXELS,
                 "upload_reserve_bytes": uploads.UPLOAD_RESERVE_BYTES,
+                "rights_policy": {
+                    "version": rights_policy.POLICY_VERSION,
+                    "declaration_text": rights_policy.DECLARATION_TEXT,
+                    "terms_text": rights_policy.TERMS_TEXT,
+                },
             }
         )

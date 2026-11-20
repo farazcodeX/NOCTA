@@ -30,10 +30,10 @@ def probe(path):
     return data["duration"], data["codec"], data["sample_rate"]
 
 
-def upload(track, user, uploaded):
+def upload(track, user, uploaded, declaration=None):
     if not uploaded:
         raise ValidationError({"file": "Required"})
-    session = initiate(user, track.pk, uploaded.size)
+    session = initiate(user, track.pk, uploaded.size, declaration=declaration)
     try:
         receive(user, session.pk, uploaded)
         session = complete(user, session.pk)
@@ -109,12 +109,27 @@ def reserve_work(job, metadata):
 def activate(job, metadata, key, waveform, playback_bytes, checksum, profile, rendition):
     owner, track, current = lock_work(job)
     from apps.moderation.policy import require_capability, require_content
+    from apps.rights.models import TrackRightsRecord, UploadRightsDeclaration
+    from apps.rights.policy import statement_expired
+    from apps.rights.services import append_record
 
     require_capability(owner, "upload")
     require_content(track, "hide")
     if not current or track.deleted or track.taken_down or not owner.is_active:
         return False
     version = MediaVersion.objects.select_for_update().get(pk=job.version_id)
+    declaration = (
+        UploadRightsDeclaration.objects.filter(
+            upload__version=version,
+            upload__track=track,
+            declared_by=owner,
+            accepted_at__isnull=False,
+        )
+        .order_by("-version")
+        .first()
+    )
+    if track.status == "published" and (not declaration or statement_expired(declaration.answers)):
+        raise InvalidMedia("Published replacement requires a current rights declaration")
     actual = version.original_bytes + playback_bytes + len(json.dumps(waveform).encode())
     if owner.used_bytes - version.reserved_bytes + actual > owner.quota_bytes:
         raise InvalidMedia("Actual media exceeds quota")
@@ -161,6 +176,14 @@ def activate(job, metadata, key, waveform, playback_bytes, checksum, profile, re
     asset.reserved_bytes = actual
     asset.state = "ready"
     asset.save()
+    append_record(
+        track,
+        media_version_id=version.pk,
+        declaration=declaration,
+        source=TrackRightsRecord.Source.DECLARED
+        if declaration
+        else TrackRightsRecord.Source.UNDECLARED,
+    )
     current.state = "done"
     current.lease_until = None
     current.save()

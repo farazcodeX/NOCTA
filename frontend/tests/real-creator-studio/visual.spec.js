@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {
+  attestUpload,
   api,
   login,
   visit,
@@ -77,6 +78,7 @@ for (const width of [375, 768, 1440])
         await page
           .getByLabel('Audio file', { exact: true })
           .setInputFiles(file);
+        await attestUpload(page);
         await snap('file-selected');
         let release;
         const barrier = new Promise((resolve) => {
@@ -144,6 +146,7 @@ for (const width of [375, 768, 1440])
         await page
           .getByLabel('Audio file', { exact: true })
           .setInputFiles(file);
+        await attestUpload(page);
         await page
           .getByRole('heading', { name: 'Replace audio', exact: true })
           .scrollIntoViewIfNeeded();

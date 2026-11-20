@@ -1,3 +1,4 @@
+from tests.rights_helpers import attest_current
 import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
@@ -57,6 +58,7 @@ def test_track_crud_and_visibility(client, owner, other):
     client.force_authenticate(owner)
     assert client.patch(url, {"visibility": "public", "status": "published"}).status_code == 400
     ready_asset(Track.objects.get(pk=r.data["id"]))
+    attest_current(client, url)
     assert client.patch(url, {"visibility": "public", "status": "published"}).status_code == 200
     client.force_authenticate(other)
     assert client.get(url).status_code == 200

@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 import pytest
+from tests.rights_helpers import attest_current
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -106,6 +107,7 @@ def test_track_identity_is_additive_and_respects_credit_visibility(catalog):
     own = client.get(f"/api/v1/tracks/{tracks[0].pk}/").data
     assert str(private.pk) in {item["id"] for item in own["artist_details"]}
     client.force_authenticate(owner)
+    attest_current(client, f"/api/v1/tracks/{tracks[0].pk}/")
     changed = client.patch(
         f"/api/v1/tracks/{tracks[0].pk}/",
         {"artists": [str(artist.pk)], "artist_details": [{"name": "forged"}]},

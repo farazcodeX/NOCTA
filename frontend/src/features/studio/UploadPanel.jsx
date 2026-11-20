@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { UploadRights, uploadDeclaration } from './UploadRights';
 import { Action } from '../../components/Action';
 import { authClient } from '../../authentication/client';
 import { session } from '../../authentication/session';
@@ -89,7 +90,9 @@ export function UploadPanel({
       setBusy(false);
     }
   }
-  async function upload() {
+  async function upload(event) {
+    event.preventDefault();
+    const declarationFields = new FormData(event.currentTarget);
     if (lock.current || gate.wait) return;
     const invalid = validateAudio(file, settings);
     if (invalid) {
@@ -108,7 +111,14 @@ export function UploadPanel({
       key.current ??= crypto.randomUUID();
       const started = await authClient().request('tracks_uploads_create', {
         parameters: { id: track.id },
-        payload: { expected_bytes: file.size, replace: !!track.audio_state },
+        payload: {
+          expected_bytes: file.size,
+          replace: !!track.audio_state,
+          rights_declaration: uploadDeclaration(
+            declarationFields,
+            settings.rights_policy,
+          ),
+        },
         idempotencyKey: key.current,
         signal: controller.current.signal,
       });
@@ -244,7 +254,7 @@ export function UploadPanel({
         </p>
       )}
       {!pendingServer && canUpload && (
-        <>
+        <form className="column" onSubmit={upload}>
           <label className="field">
             Audio file
             <input
@@ -269,10 +279,16 @@ export function UploadPanel({
               {file.name} · {bytes(file.size)}
             </p>
           )}
-          <Action disabled={busy || gate.wait > 0 || !file} onClick={upload}>
+          {file && settings.rights_policy && (
+            <UploadRights policy={settings.rights_policy} busy={busy} />
+          )}
+          <Action
+            type="submit"
+            disabled={busy || gate.wait > 0 || !file || !settings.rights_policy}
+          >
             {track.audio_state ? 'Upload replacement' : 'Upload audio'}
           </Action>
-        </>
+        </form>
       )}
       {busy && (
         <>

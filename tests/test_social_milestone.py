@@ -3,6 +3,7 @@ from datetime import timedelta
 from unittest.mock import patch
 from urllib.parse import urlsplit
 import pytest
+from tests.rights_helpers import attest_current
 from django.contrib.auth import get_user_model
 from django.db import connection, close_old_connections, transaction
 from django.test.utils import CaptureQueriesContext
@@ -258,6 +259,7 @@ def test_followed_publications_feed_and_no_duplicates(social):
     t.status = "draft"
     t.save()
     url = f"/api/v1/tracks/{t.pk}/"
+    attest_current(c, url)
     assert c.patch(url, {"status": "published"}).status_code == 200
     assert c.patch(url, {"title": "Edit"}).status_code == 200
     p = c.post("/api/v1/playlists/", {"title": "New public playlist", "visibility": "public"})

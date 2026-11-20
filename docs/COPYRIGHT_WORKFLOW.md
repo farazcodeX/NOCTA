@@ -35,3 +35,11 @@ All supplied values remain type/length validated; track, intake key and declarat
 object are always required. Complaint rows snapshot the required-field and
 acknowledgement policy used at submission. Changing environment policy is an
 operator-controlled deployment operation; no unaudited public policy editor exists.
+
+## Uploader provenance
+
+M13.5 tracks uploader declarations and staff rights decisions separately
+from complaint and enforcement state. An authorized staff decision can
+reference a same-track copyright case. A complaint transition, appeal outcome
+or new declaration does not edit the provenance history or clear an
+independent block. See [rights provenance](M13_5_RIGHTS_PROVENANCE.md).

@@ -1,3 +1,4 @@
+import json
 import subprocess
 from datetime import timedelta
 
@@ -10,6 +11,8 @@ from rest_framework.test import APIClient
 from apps.audio.models import AudioAsset, ProcessingJob
 from apps.audio.services import claim_job, process_one
 from apps.catalog.models import Track
+
+from tests.rights_helpers import declaration
 
 pytestmark = pytest.mark.django_db
 
@@ -51,7 +54,11 @@ def make_file(path, extension):
 def test_formats_pipeline_and_seek(setup_audio, extension):
     client, user, track, tmp = setup_audio
     base = f"/api/v1/tracks/{track.pk}/"
-    r = client.post(base + "audio/", {"file": make_file(tmp, extension)}, format="multipart")
+    r = client.post(
+        base + "audio/",
+        {"file": make_file(tmp, extension), "rights_declaration": json.dumps(declaration())},
+        format="multipart",
+    )
     assert r.status_code == 202, r.data
     assert process_one()
     asset = AudioAsset.objects.get(track=track)

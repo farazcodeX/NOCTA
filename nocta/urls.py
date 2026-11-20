@@ -48,6 +48,7 @@ router.register("tracks", TrackViewSet, basename="track")
 router.register("playlists", PlaylistViewSet, basename="playlist")
 urlpatterns += [path("api/v1/", include(router.urls))]
 urlpatterns += [path("api/v1/", include("apps.audio.urls"))]
+urlpatterns += [path("api/v1/", include("apps.rights.urls"))]
 
 urlpatterns += [
     path("api/v1/", include("apps.social.urls")),

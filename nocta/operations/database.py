@@ -2,6 +2,14 @@
 
 from psycopg import sql
 
+APPEND_ONLY_TABLES = (
+    "moderation_auditevent",
+    "moderation_moderationaction",
+    "rights_trackrightsrecord",
+    "rights_uploadrightsdeclaration",
+    "rights_rightsdecision",
+)
+
 
 def provision(connection, *, database, migration, runtime, backup, passwords=None):
     roles = [migration, runtime, backup]
@@ -80,7 +88,7 @@ def provision(connection, *, database, migration, runtime, backup, passwords=Non
         )
     )
     # Audit history must not depend solely on trigger ownership assumptions.
-    for table in ["moderation_auditevent", "moderation_moderationaction"]:
+    for table in APPEND_ONLY_TABLES:
         if connection.execute("SELECT to_regclass(%s)", ("public." + table,)).fetchone()[0]:
             connection.execute(
                 sql.SQL(
@@ -107,7 +115,7 @@ def check_runtime(connection):
         "SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname='public' AND tableowner=current_user)"
     ).fetchone()[0]:
         raise ValueError("Runtime role must not own application tables")
-    for table in ["moderation_auditevent", "moderation_moderationaction"]:
+    for table in APPEND_ONLY_TABLES:
         for privilege in ["UPDATE", "DELETE", "TRUNCATE", "TRIGGER"]:
             if connection.execute(
                 "SELECT has_table_privilege(%s,%s)", (table, privilege)

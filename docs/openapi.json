@@ -12,6 +12,31 @@
         ],
         "type": "object"
       },
+      "AcceptedRightsRequest": {
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "answers": {
+            "$ref": "#/components/schemas/RightsAnswersRequest"
+          },
+          "evidence_reference": {
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]{1,100}$",
+            "type": "string",
+            "writeOnly": true
+          },
+          "policy_version": {
+            "$ref": "#/components/schemas/PolicyVersionEnum"
+          }
+        },
+        "required": [
+          "accepted",
+          "answers",
+          "policy_version"
+        ],
+        "type": "object"
+      },
       "ActionEnum": {
         "description": "* `investigate` - investigate\n* `dismiss` - dismiss\n* `resolve` - resolve\n* `takedown` - takedown\n* `suspend` - suspend",
         "enum": [
@@ -85,6 +110,37 @@
           "track",
           "track_owner",
           "track_title"
+        ],
+        "type": "object"
+      },
+      "AmendRightsRequest": {
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "answers": {
+            "$ref": "#/components/schemas/RightsAnswersRequest"
+          },
+          "evidence_reference": {
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]{1,100}$",
+            "type": "string",
+            "writeOnly": true
+          },
+          "expected_record": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "policy_version": {
+            "$ref": "#/components/schemas/PolicyVersionEnum"
+          }
+        },
+        "required": [
+          "accepted",
+          "answers",
+          "expected_record",
+          "policy_version"
         ],
         "type": "object"
       },
@@ -226,6 +282,18 @@
           "username"
         ],
         "type": "object"
+      },
+      "ArtworkBasisEnum": {
+        "description": "* `none` - none\n* `original_work` - original_work\n* `written_permission` - written_permission\n* `creative_commons` - creative_commons\n* `public_domain` - public_domain\n* `other` - other",
+        "enum": [
+          "none",
+          "original_work",
+          "written_permission",
+          "creative_commons",
+          "public_domain",
+          "other"
+        ],
+        "type": "string"
       },
       "Audio": {
         "properties": {
@@ -855,6 +923,17 @@
         ],
         "type": "object"
       },
+      "CompositionBasisEnum": {
+        "description": "* `original_work` - original_work\n* `written_permission` - written_permission\n* `creative_commons` - creative_commons\n* `public_domain` - public_domain\n* `other` - other",
+        "enum": [
+          "original_work",
+          "written_permission",
+          "creative_commons",
+          "public_domain",
+          "other"
+        ],
+        "type": "string"
+      },
       "ContentNotice": {
         "properties": {
           "comment": {
@@ -1183,6 +1262,72 @@
         ],
         "type": "object"
       },
+      "DecisionInputRequest": {
+        "properties": {
+          "case": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RightsDecisionKindEnum"
+          },
+          "previous_decision": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "record": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "previous_decision",
+          "reason",
+          "record"
+        ],
+        "type": "object"
+      },
+      "DecisionResult": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RightsDecisionKindEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "record": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "id",
+          "kind",
+          "record"
+        ],
+        "type": "object"
+      },
       "EnforcementInputKindEnum": {
         "description": "* `hide` - hide\n* `quarantine` - quarantine\n* `comments` - comments\n* `warning` - warning\n* `suspend` - suspend\n* `upload` - upload\n* `publish` - publish\n* `comment` - comment\n* `interaction` - interaction",
         "enum": [
@@ -1270,6 +1415,14 @@
             "default": false,
             "type": "boolean"
           },
+          "rights_declaration": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AcceptedRightsRequest"
+              }
+            ],
+            "writeOnly": true
+          },
           "sha256": {
             "minLength": 1,
             "pattern": "^[a-fA-F0-9]{64}$",
@@ -1320,6 +1473,21 @@
         "required": [
           "revision",
           "tracks"
+        ],
+        "type": "object"
+      },
+      "LegacyUploadRequest": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string"
+          },
+          "rights_declaration": {
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "file"
         ],
         "type": "object"
       },
@@ -1404,6 +1572,15 @@
           "password"
         ],
         "type": "object"
+      },
+      "MasterBasisEnum": {
+        "description": "* `original_recording` - original_recording\n* `written_permission` - written_permission\n* `other` - other",
+        "enum": [
+          "original_recording",
+          "written_permission",
+          "other"
+        ],
+        "type": "string"
       },
       "Me": {
         "properties": {
@@ -1693,6 +1870,79 @@
           "publish_playlist"
         ],
         "type": "string"
+      },
+      "OwnerRights": {
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "answers": {
+            "readOnly": true
+          },
+          "declaration_text": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "policy_version": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SourceEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "terms_text": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "version": {
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted_at",
+          "answers",
+          "declaration_text",
+          "id",
+          "policy_version",
+          "source",
+          "terms_text",
+          "version"
+        ],
+        "type": "object"
+      },
+      "OwnerRightsResult": {
+        "properties": {
+          "record": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OwnerRights"
+              }
+            ],
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record",
+          "status"
+        ],
+        "type": "object"
       },
       "PaginatedActivityList": {
         "properties": {
@@ -2191,6 +2441,68 @@
         ],
         "type": "object"
       },
+      "PaginatedStaffDeclarationList": {
+        "properties": {
+          "count": {
+            "example": 123,
+            "type": "integer"
+          },
+          "next": {
+            "example": "http://api.example.org/accounts/?page=4",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?page=2",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/StaffDeclaration"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedStaffRightsList": {
+        "properties": {
+          "count": {
+            "example": 123,
+            "type": "integer"
+          },
+          "next": {
+            "example": "http://api.example.org/accounts/?page=4",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?page=2",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/StaffRights"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedTaxonList": {
         "properties": {
           "count": {
@@ -2613,6 +2925,13 @@
           "visibility"
         ],
         "type": "object"
+      },
+      "PolicyVersionEnum": {
+        "description": "* `m13.5-v1` - m13.5-v1",
+        "enum": [
+          "m13.5-v1"
+        ],
+        "type": "string"
       },
       "Profile": {
         "properties": {
@@ -3084,6 +3403,98 @@
         ],
         "type": "object"
       },
+      "RightsAnswersRequest": {
+        "properties": {
+          "artwork_basis": {
+            "$ref": "#/components/schemas/ArtworkBasisEnum"
+          },
+          "attribution": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "composition_basis": {
+            "$ref": "#/components/schemas/CompositionBasisEnum"
+          },
+          "expires_on": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "license_name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "license_url": {
+            "format": "uri",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "license_version": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "master_basis": {
+            "$ref": "#/components/schemas/MasterBasisEnum"
+          },
+          "performer_clearance_acknowledged": {
+            "type": "boolean"
+          },
+          "producer_clearance_acknowledged": {
+            "type": "boolean"
+          },
+          "rights_holder": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "source_url": {
+            "format": "uri",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "third_party_material_acknowledged": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "artwork_basis",
+          "composition_basis",
+          "master_basis",
+          "performer_clearance_acknowledged",
+          "producer_clearance_acknowledged",
+          "third_party_material_acknowledged"
+        ],
+        "type": "object"
+      },
+      "RightsDecisionKindEnum": {
+        "description": "* `reviewed` - Reviewed\n* `disputed` - Disputed\n* `revoked` - Revoked\n* `expired` - Expired\n* `resolved` - Resolved",
+        "enum": [
+          "reviewed",
+          "disputed",
+          "revoked",
+          "expired",
+          "resolved"
+        ],
+        "type": "string"
+      },
+      "RightsPolicy": {
+        "properties": {
+          "declaration_text": {
+            "type": "string"
+          },
+          "terms_text": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "declaration_text",
+          "terms_text",
+          "version"
+        ],
+        "type": "object"
+      },
       "RolesEnum": {
         "description": "* `Moderator` - Moderator\n* `Senior moderator` - Senior moderator\n* `Copyright reviewer` - Copyright reviewer\n* `Auditor` - Auditor",
         "enum": [
@@ -3155,6 +3566,15 @@
           "visibility"
         ],
         "type": "object"
+      },
+      "SourceEnum": {
+        "description": "* `legacy_unverified` - Legacy\n* `undeclared` - Undeclared\n* `declared` - Declared",
+        "enum": [
+          "legacy_unverified",
+          "undeclared",
+          "declared"
+        ],
+        "type": "string"
       },
       "StaffAppealCase": {
         "properties": {
@@ -3241,6 +3661,56 @@
         ],
         "type": "object"
       },
+      "StaffDeclaration": {
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "answers": {
+            "readOnly": true
+          },
+          "declaration_text": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "policy_version": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "terms_text": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "upload": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "version": {
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted_at",
+          "answers",
+          "declaration_text",
+          "id",
+          "policy_version",
+          "terms_text",
+          "upload",
+          "version"
+        ],
+        "type": "object"
+      },
       "StaffMFAResult": {
         "properties": {
           "capabilities": {
@@ -3265,6 +3735,87 @@
           "capabilities",
           "detail",
           "expires_in"
+        ],
+        "type": "object"
+      },
+      "StaffRights": {
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "answers": {
+            "readOnly": true
+          },
+          "declaration": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "declaration_text": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "latest_decision": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "media_version_id": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "policy_version": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "previous": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SourceEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "terms_text": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "version": {
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted_at",
+          "answers",
+          "declaration",
+          "declaration_text",
+          "id",
+          "latest_decision",
+          "media_version_id",
+          "policy_version",
+          "previous",
+          "source",
+          "terms_text",
+          "version"
         ],
         "type": "object"
       },
@@ -3558,6 +4109,9 @@
           "max_pending_uploads": {
             "type": "integer"
           },
+          "rights_policy": {
+            "$ref": "#/components/schemas/RightsPolicy"
+          },
           "upload_reserve_bytes": {
             "type": "integer"
           }
@@ -3569,6 +4123,7 @@
           "max_audio_seconds",
           "max_pending_jobs",
           "max_pending_uploads",
+          "rights_policy",
           "upload_reserve_bytes"
         ],
         "type": "object"
@@ -19450,6 +20005,552 @@
         ]
       }
     },
+    "/api/v1/staff/tracks/{id}/rights/": {
+      "get": {
+        "operationId": "staff_tracks_rights_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A page number within the paginated result set.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedStaffRightsList"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "staff"
+        ]
+      },
+      "post": {
+        "operationId": "staff_tracks_rights_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionResult"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/tracks/{id}/upload-declarations/": {
+      "get": {
+        "operationId": "staff_tracks_upload_declarations_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A page number within the paginated result set.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedStaffDeclarationList"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "staff"
+        ]
+      }
+    },
     "/api/v1/tracks/": {
       "get": {
         "operationId": "tracks_list",
@@ -21062,7 +22163,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/UploadRequest"
+                "$ref": "#/components/schemas/LegacyUploadRequest"
               }
             }
           },
@@ -22685,6 +23786,358 @@
         "responses": {
           "204": {
             "description": "No response body",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "tracks"
+        ]
+      }
+    },
+    "/api/v1/tracks/{id}/rights/": {
+      "get": {
+        "operationId": "tracks_rights_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerRightsResult"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "tracks"
+        ]
+      },
+      "post": {
+        "operationId": "tracks_rights_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AmendRightsRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AmendRightsRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AmendRightsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerRightsResult"
+                }
+              }
+            },
+            "description": "",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",

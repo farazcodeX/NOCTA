@@ -23,6 +23,7 @@ from apps.audio.models import AudioAsset, MediaVersion, ProcessingJob, StorageGa
 from apps.audio.services import activate, claim_job, process_one
 from apps.audio.storage import storage
 from apps.catalog.models import Track
+from tests.rights_helpers import declaration
 from tests.test_audio import make_file
 
 pytestmark = pytest.mark.django_db
@@ -69,6 +70,7 @@ def initiate(c, t, data, replace=False, key=None):
             "expected_bytes": len(data),
             "sha256": hashlib.sha256(data).hexdigest(),
             "replace": replace,
+            "rights_declaration": declaration(),
         },
         format="json",
         **headers,

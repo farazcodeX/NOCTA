@@ -61,20 +61,27 @@ def check_publication(user, data, instance=None):
         raise PermissionDenied("Verify your email before publishing")
     # This is the existing pipeline's metadata boundary, not file processing.
     from apps.audio.models import AudioAsset
+    from apps.rights.policy import require_publication_rights
 
-    if (
-        instance is None
-        or not AudioAsset.objects.select_for_update(no_key=True)
+    asset = (
+        AudioAsset.objects.select_for_update(no_key=True)
         .filter(track=instance, state="ready")
-        .exists()
-    ):
+        .first()
+        if instance
+        else None
+    )
+    if asset is None:
         raise ValidationError({"status": "Publishing requires a ready audio asset"})
+    require_publication_rights(instance, asset)
     if instance.published_at is None:
         data["published_at"] = timezone.now()
 
 
 @transaction.atomic
 def create_track(user, serializer):
+    from apps.rights.models import TrackRightsRecord
+    from apps.rights.services import append_record
+
     actor = lock_actor(user)
     require_capability(actor, "upload")
     # Preserve the established verified-creator rule from M0/M2.
@@ -82,7 +89,8 @@ def create_track(user, serializer):
         raise PermissionDenied("Verify your email before uploading or publishing")
     check_artists(actor, serializer.validated_data.get("artists"))
     check_publication(actor, serializer.validated_data)
-    serializer.save(owner=actor)
+    track = serializer.save(owner=actor)
+    append_record(track, source=TrackRightsRecord.Source.UNDECLARED)
 
 
 @transaction.atomic

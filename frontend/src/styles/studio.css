@@ -54,6 +54,7 @@
 }
 .studio-form textarea,
 .studio-form select,
+.studio-rights select,
 .studio-filters select {
   width: 100%;
   min-height: var(--touch);
@@ -74,6 +75,17 @@
 }
 .studio-filters select {
   border-radius: var(--r-pill);
+}
+.studio-rights {
+  min-width: 0;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-small);
+}
+.studio-rights select {
+  min-width: 0;
+  font: inherit;
+  color: inherit;
 }
 .studio-tracks,
 .studio-uploads {

@@ -117,3 +117,11 @@ Open Safety Center from Account to inspect your own reports, restrictions and
 appeals. Report actions are available on supported content. Suspended active
 accounts can use the restricted review option at sign-in.
 [Frontend implementation report](frontend/docs/M10_REPORT.md)
+
+## M13.5 rights provenance
+
+Creator uploads can carry an accepted rights declaration. New audio requires an
+accepted declaration for publication, while migrated existing tracks retain
+`legacy_unverified` provenance and ordinary playback. See [rights
+provenance](docs/M13_5_RIGHTS_PROVENANCE.md) for the API, staff permissions and
+migration procedure.
