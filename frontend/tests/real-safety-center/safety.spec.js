@@ -322,11 +322,25 @@ test('real owned appeals, eligibility and restricted review credential boundarie
   await credentials(page, 'safety_review_6', 'Sign in');
   expect((await refused).ok()).toBe(false);
   await page.getByRole('link', { name: 'Restricted review access' }).click();
-  const issued = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === '/api/v1/review-access/' && r.ok(),
-  );
-  await credentials(page, 'safety_review_6', 'Continue to review');
-  const token = (await (await issued).json()).access;
+  // Both routes have identically labeled credential fields. Wait for the
+  // restricted route so the inputs on the departing form cannot match.
+  const reviewPage = page.getByRole('main').filter({
+    has: page.getByRole('heading', {
+      name: 'Restricted review access',
+      exact: true,
+    }),
+  });
+  await expect(reviewPage).toBeVisible();
+  const [issued] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/review-access/' &&
+        response.request().method() === 'POST',
+    ),
+    credentials(reviewPage, 'safety_review_6', 'Continue to review'),
+  ]);
+  expect(issued.status()).toBe(200);
+  const token = (await issued.json()).access;
   await expect(
     page.getByRole('heading', { name: 'Account suspension' }),
   ).toBeVisible();

@@ -38,3 +38,4 @@ __pycache__/
 !.env.example
 /frontend/test-results-m9/
 /frontend/playwright-report-m9/
+/frontend/test-results-m11/

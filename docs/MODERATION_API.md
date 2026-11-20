@@ -27,7 +27,7 @@ rate429. No anonymous copyright or public evidence endpoint is created.
 | GET staff/appeals/, staff/appeals/{id}/ | MFA + review_appeals | paging | Appeal status/action references |
 | POST staff/appeals/{id}/decide/ | independent MFA reviewer + review_appeals + enforcement (+copyright where needed) | revision, state, note, expires_at for modification | Appeal; appeal.reviewed |
 | GET staff/audit/, staff/audit/{id}/ | MFA + read_audit | paging | immutable event DTO, including internal notes |
-| POST staff/mfa/ | live staff JWT + password | password plus offline-provisioned device/token | verification detail only; no seed; MFA audit |
+| POST staff/mfa/ | live staff JWT + password | password plus offline-provisioned device/token | verification detail, lifetime, and console capabilities; MFA audit |
 | POST staff/roles/ | MFA superuser + manage_staff | staff account, roles, reason, confirm=true | detail; role audit and session revocation |
 | POST review-access/ | existing active account credentials | username/password | restricted access token; review.access |
 | GET me/restrictions/ | owner, normal/restricted session | paging | own account action IDs/kinds/timing |
@@ -56,3 +56,11 @@ Case responses include related report ID/reason/details/status/timestamps, witho
 claimant contact or reporter identity. Staff must use copyright-specific permission
 for the sensitive complaint DTO. `NOCTA_RATE_MODERATION` and
 `NOCTA_RATE_STAFF_MFA` configure the default budgets with validated rate syntax.
+
+Staff reads with insufficient MFA proof respond with 403 and
+`staff_mfa_required`. The step-up response provides `expires_in` seconds and
+the current console capability snapshot. Every operation still verifies the
+live session, MFA and applicable permissions. Case detail includes recorded
+action IDs and timing. Staff copyright responses include the case revision
+and track, and staff appeal detail includes the current case revision,
+referenced action and submitted reason. The appellant's own DTO is unchanged.

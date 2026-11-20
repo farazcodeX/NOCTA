@@ -25,6 +25,7 @@ import { ShellFrame } from '../layouts/ShellFrame';
 import Welcome from '../features/home/Welcome';
 import { MissingPage, RouteFailure } from './Fallback';
 import { Placeholder } from '../components/Notice';
+import { staffRoutes } from '../features/staff/routes';
 export function routeTree() {
   const live = {
     element: <ShellFrame />,
@@ -50,6 +51,7 @@ export function routeTree() {
         element: <AccessBoundary />,
         children: [
           { path: 'account', element: <AccountPage /> },
+          staffRoutes,
           {
             path: 'safety',
             element: <SafetyFrame />,

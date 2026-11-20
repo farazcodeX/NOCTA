@@ -5,8 +5,9 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django_otp.plugins.otp_totp.models import TOTPDevice
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers, permissions, generics, viewsets, mixins
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -43,13 +44,18 @@ def mfa_key(request):
     return f"staff-mfa:{request.user.pk}:{request.auth['sid']}:{request.user.token_version}"
 
 
+class StaffMFAVerificationRequired(PermissionDenied):
+    default_detail = "Staff MFA verification required"
+    default_code = "staff_mfa_required"
+
+
 class StaffPermission(permissions.BasePermission):
     def has_permission(self, request, view):
         if not request.user.is_authenticated:
             return False
         services.authorize(request.user, getattr(view, "staff_permission", "review_cases"))
         if not cache.get(mfa_key(request)):
-            raise PermissionDenied("Staff MFA verification required")
+            raise StaffMFAVerificationRequired()
         return True
 
 
@@ -70,6 +76,8 @@ class StaffMFA(PrivateResponse, generics.GenericAPIView):
             fields={
                 "detail": serializers.CharField(),
                 "device": serializers.CharField(required=False),
+                "expires_in": serializers.IntegerField(min_value=1, max_value=600),
+                "capabilities": serializers.ListField(child=serializers.CharField()),
             },
         )
     )
@@ -120,9 +128,28 @@ class StaffMFA(PrivateResponse, generics.GenericAPIView):
         device.refresh_from_db()
         device.confirmed = True
         device.save()
-        cache.set(key, True, settings.NOCTA_STAFF_MFA_SECONDS)
+        expires_in = settings.NOCTA_STAFF_MFA_SECONDS
+        cache.set(key, True, expires_in)
         services.audit(request.user, "mfa.verified", device, request=request)
-        return Response({"detail": "Staff verification complete"})
+        capabilities = [
+            permission
+            for permission in (
+                "review_cases",
+                "enforce_content",
+                "enforce_accounts",
+                "review_copyright",
+                "review_appeals",
+                "read_audit",
+            )
+            if request.user.has_perm(f"moderation.{permission}")
+        ]
+        return Response(
+            {
+                "detail": "Staff verification complete",
+                "expires_in": expires_in,
+                "capabilities": capabilities,
+            }
+        )
 
 
 class CaseReportSerializer(serializers.ModelSerializer):
@@ -151,7 +178,32 @@ class CaseSerializer(serializers.ModelSerializer):
             "resolution",
             "reports",
             "created_at",
+            "updated_at",
         ]
+        read_only_fields = fields
+
+
+class CaseActionSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    kind = serializers.CharField(read_only=True)
+    created_at = serializers.DateTimeField(read_only=True)
+    expires_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    ended_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    active = serializers.SerializerMethodField()
+
+    @staticmethod
+    def get_active(action) -> bool:
+        return action.ended_at is None and (
+            action.expires_at is None or action.expires_at > timezone.now()
+        )
+
+
+class CaseDetailSerializer(CaseSerializer):
+    account_actions = CaseActionSerializer(source="accountenforcement_set", many=True)
+    content_actions = CaseActionSerializer(source="contentrestriction_set", many=True)
+
+    class Meta(CaseSerializer.Meta):
+        fields = [*CaseSerializer.Meta.fields, "account_actions", "content_actions"]
         read_only_fields = fields
 
 
@@ -215,6 +267,11 @@ class CaseViewSet(
     serializer_class = CaseSerializer
     queryset = Case.objects.prefetch_related("report_set").order_by("created_at", "id")
     filter_backends = []
+
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return CaseDetailSerializer
+        return super().get_serializer_class()
 
     @extend_schema(responses=CaseSerializer)
     @action(detail=True, methods=["post"], serializer_class=CaseChange)
@@ -283,12 +340,17 @@ class CopyrightStatus(serializers.ModelSerializer):
 
 
 class CopyrightStaff(serializers.ModelSerializer):
+    revision = serializers.IntegerField(source="case.revision", read_only=True)
+    track = serializers.UUIDField(source="case.track_id", read_only=True)
+
     class Meta:
         model = CopyrightComplaint
         fields = [
             "id",
             "claimant",
             "case",
+            "revision",
+            "track",
             "contact_email",
             "claimant_name",
             "rights_holder",
@@ -339,7 +401,7 @@ class CopyrightReviewViewSet(
     permission_classes = [StaffPermission]
     staff_permission = "review_copyright"
     serializer_class = CopyrightStaff
-    queryset = CopyrightComplaint.objects.order_by("created_at", "id")
+    queryset = CopyrightComplaint.objects.select_related("case").order_by("created_at", "id")
 
     @extend_schema(responses=CopyrightStaff)
     @action(detail=True, methods=["post"], serializer_class=CopyrightChange)
@@ -368,6 +430,36 @@ class AppealStatus(serializers.ModelSerializer):
         model = Appeal
         fields = ["id", "account_action", "content_action", "state", "created_at"]
         read_only_fields = fields
+
+
+class StaffAppealDetail(AppealStatus):
+    case = serializers.SerializerMethodField()
+    action = serializers.SerializerMethodField()
+
+    class Meta(AppealStatus.Meta):
+        fields = [*AppealStatus.Meta.fields, "case", "action", "reason"]
+        read_only_fields = fields
+
+    @staticmethod
+    def _action(appeal):
+        return appeal.account_action or appeal.content_action
+
+    @extend_schema_field(
+        inline_serializer(
+            name="StaffAppealCase",
+            fields={
+                "id": serializers.UUIDField(),
+                "revision": serializers.IntegerField(),
+                "category": serializers.CharField(),
+            },
+        )
+    )
+    def get_case(self, appeal):
+        case = self._action(appeal).case
+        return {"id": case.pk, "revision": case.revision, "category": case.category}
+
+    def get_action(self, appeal) -> CaseActionSerializer:
+        return CaseActionSerializer(self._action(appeal)).data
 
 
 class AppealChange(serializers.Serializer):
@@ -402,7 +494,14 @@ class AppealReviewViewSet(
     permission_classes = [StaffPermission]
     staff_permission = "review_appeals"
     serializer_class = AppealStatus
-    queryset = Appeal.objects.order_by("created_at", "id")
+    queryset = Appeal.objects.select_related(
+        "account_action__case", "content_action__case"
+    ).order_by("created_at", "id")
+
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return StaffAppealDetail
+        return super().get_serializer_class()
 
     @extend_schema(responses=AppealStatus)
     @action(detail=True, methods=["post"], serializer_class=AppealChange)

@@ -206,3 +206,12 @@ Run `node scripts/test-safety-center-backend.mjs` from the frontend directory
 with Chromium and the local PostgreSQL configuration used by the other real
 integration suites. It exercises real reports, restrictions, appeals and
 restricted credentials. See [M10 report](docs/M10_REPORT.md).
+
+## Staff Moderation Console
+
+Authorized operators use `/staff` with ordinary sign-in and a provisioned
+TOTP device. The console provides case review, enforcement, restoration,
+copyright review, appeal decisions and read-only audit. The backend remains
+the authority for staff access and operations. Run
+`node scripts/test-staff-console-backend.mjs` from frontend for the disposable
+PostgreSQL integration suite. [M11 report](docs/M11_REPORT.md)
