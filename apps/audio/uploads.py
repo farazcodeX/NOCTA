@@ -40,15 +40,27 @@ def locked_owner(user, track_id):
 
 
 @transaction.atomic
-def initiate(user, track_id, size, checksum="", key=None, replace=False):
+def initiate(user, track_id, size, checksum="", key=None, replace=False, declaration=None):
+    from apps.rights.services import append_declaration
+
     owner, track = locked_owner(user, track_id)
     key = key or uuid.uuid4().hex
     previous = UploadSession.objects.filter(user=owner, idempotency_key=key).first()
     if previous:
+        accepted = previous.declarations.filter(at_initiation=True).first()
         if (
             previous.track_id != track.pk
             or previous.expected_bytes != size
             or previous.expected_sha256 != checksum
+            or bool(accepted) != bool(declaration)
+            or (
+                accepted
+                and (
+                    accepted.answers != declaration["answers"]
+                    or accepted.policy_version != declaration["policy_version"]
+                    or accepted.evidence_reference != declaration.get("evidence_reference", "")
+                )
+            )
         ):
             raise UploadConflict("Idempotency key has a different payload")
         return previous
@@ -86,6 +98,8 @@ def initiate(user, track_id, size, checksum="", key=None, replace=False):
         reserved_bytes=reserve,
         expires_at=timezone.now() + timedelta(seconds=settings.NOCTA_UPLOAD_TTL),
     )
+    if declaration:
+        append_declaration(session, owner, declaration, at_initiation=True)
     owner.used_bytes += reserve
     owner.save(update_fields=["used_bytes"])
     return session

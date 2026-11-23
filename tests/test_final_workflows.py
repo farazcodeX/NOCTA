@@ -17,6 +17,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework.test import APIClient
 from apps.audio.models import AudioAsset, MediaVersion
 from apps.moderation.models import Case, Evidence, AuditEvent
+from tests.rights_helpers import declaration
 
 pytestmark = pytest.mark.django_db(transaction=True)
 PASSWORD = "Final-Integration-Only-Password-8264!"
@@ -80,8 +81,10 @@ def upload(c, track, content, settings, key="first", replace=False):
             "expected_bytes": len(content),
             "sha256": hashlib.sha256(content).hexdigest(),
             "replace": replace,
+            "rights_declaration": declaration(),
         },
         HTTP_IDEMPOTENCY_KEY=key,
+        format="json",
     )
     assert response.status_code == 201, response.data
     path = f"/api/v1/uploads/{response.data['id']}/"

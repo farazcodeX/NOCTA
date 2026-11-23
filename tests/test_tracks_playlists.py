@@ -3,6 +3,7 @@
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
+from tests.rights_helpers import attest_current
 import pytest
 from django.contrib import admin
 from django.contrib.auth import get_user_model
@@ -150,6 +151,7 @@ def test_publish_unpublish_and_first_publication_timestamp(owner):
     ready_asset(obj)
     c = client(owner)
     url = BASE + f"tracks/{obj.pk}/"
+    attest_current(c, url)
     assert c.patch(url, {"status": "published", "visibility": "public"}).status_code == 200
     obj.refresh_from_db()
     first = obj.published_at
@@ -220,6 +222,7 @@ def test_artist_constraints_and_private_profile_credit_privacy(owner, other):
     assert response.status_code == 201 and response.data["artists"] == [str(other.pk)]
     obj = Track.objects.get(pk=response.data["id"])
     ready_asset(obj)
+    attest_current(c, BASE + f"tracks/{obj.pk}/")
     assert (
         c.patch(
             BASE + f"tracks/{obj.pk}/", {"status": "published", "visibility": "public"}

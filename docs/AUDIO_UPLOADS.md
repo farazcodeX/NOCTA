@@ -30,3 +30,11 @@ Quota is administratively managed per User (`quota_bytes`, default 1 GiB). Initi
 Replacement uses `replace:true` at initiation. Playback and published readiness continue using the old ready version while the candidate processes, including failure. Final activation switches the pointer atomically. Explicit deletion uses the audio endpoint, not cancellation of a ready session.
 
 Validation/quota errors are 400, authentication 401, permission 403/404, lifecycle conflicts 409, rate limits 429; storage outages may yield 5xx and can leave safely retained state for retry/expiry. Retrying completion after a lost response is safe. Initiation/content/status/cancel share `NOCTA_RATE_UPLOAD` (30/hour); completion and retry use independent 30/hour budgets. Database-backed DRF throttles are approximate under concurrency; row locks and constraints enforce hard storage/workload limits. Poll conservatively or tune the shared upload budget for your client.
+
+## Rights declarations
+
+M13.5 adds `rights_declaration` to upload initiation and the compatibility
+multipart upload. Read the current policy from `me/upload-settings/`.
+Undeclared audio can be processed as a draft, but publication requires
+attestation for the active rendition. An undeclared replacement cannot
+activate on a published track. See [rights provenance](M13_5_RIGHTS_PROVENANCE.md).

@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "apps.social",
     "apps.moderation",
     "apps.discovery",
+    "apps.rights",
 ]
 MIDDLEWARE = [
     "nocta.observability.RequestLoggingMiddleware",
@@ -292,6 +293,13 @@ SPECTACULAR_SETTINGS["ENUM_NAME_OVERRIDES"].update(
         "CopyrightDecisionEnum": ["review", "information", "accepted", "rejected", "resolved"],
         "AppealStateEnum": ["pending", "upheld", "reversed", "referred", "modified"],
         "AppealDecisionEnum": ["upheld", "reversed", "modified", "referred"],
+        "RightsDecisionKindEnum": [
+            ("reviewed", "Reviewed"),
+            ("disputed", "Disputed"),
+            ("revoked", "Revoked"),
+            ("expired", "Expired"),
+            ("resolved", "Resolved"),
+        ],
     }
 )
 
@@ -339,3 +347,21 @@ SPECTACULAR_SETTINGS["POSTPROCESSING_HOOKS"] = [
 
 for name in ("gunicorn.error", "gunicorn.access"):
     LOGGING["loggers"][name] = {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False}
+
+
+# M13.5 provenance is independent of demo and external catalog capabilities.
+NOCTA_DEMO_MODE = env_bool("NOCTA_DEMO_MODE")
+NOCTA_EXTERNAL_CATALOG_ENABLED = env_bool("NOCTA_EXTERNAL_CATALOG_ENABLED")
+NOCTA_LABEL_CATALOG_ENABLED = env_bool("NOCTA_LABEL_CATALOG_ENABLED")
+NOCTA_ROYALTY_REPORTING_ENABLED = env_bool("NOCTA_ROYALTY_REPORTING_ENABLED")
+NOCTA_COMMERCIAL_LICENSING_ENABLED = env_bool("NOCTA_COMMERCIAL_LICENSING_ENABLED")
+if any(
+    (
+        NOCTA_DEMO_MODE,
+        NOCTA_EXTERNAL_CATALOG_ENABLED,
+        NOCTA_LABEL_CATALOG_ENABLED,
+        NOCTA_ROYALTY_REPORTING_ENABLED,
+        NOCTA_COMMERCIAL_LICENSING_ENABLED,
+    )
+):
+    raise ImproperlyConfigured("M13.5 demo and external catalog capabilities are disabled")

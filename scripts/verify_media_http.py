@@ -261,10 +261,16 @@ http {
                 check=True,
                 capture_output=True,
             )
+            from tests.rights_helpers import declaration
+
             content = tone.read_bytes()
             status, session, _ = call(
                 path + "uploads/",
-                {"expected_bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()},
+                {
+                    "expected_bytes": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                    "rights_declaration": declaration(),
+                },
                 pair["access"],
             )
             assert status == 201

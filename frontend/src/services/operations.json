@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "7c8c1ffec49654bd4364ec094ca6f81bff4c206d8a515d910db9bfddfa1d4973",
+  "sha256": "252d62f203017d9d1ccc5618ac8b1fe150453d14c46fd11d16e0165b6b8d3a1b",
   "operations": {
     "appeals_list": {
       "method": "GET",
@@ -1874,6 +1874,74 @@
         }
       ]
     },
+    "staff_tracks_rights_list": {
+      "method": "GET",
+      "path": "/api/v1/staff/tracks/{id}/rights/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_tracks_rights_create": {
+      "method": "POST",
+      "path": "/api/v1/staff/tracks/{id}/rights/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "staff_tracks_upload_declarations_list": {
+      "method": "GET",
+      "path": "/api/v1/staff/tracks/{id}/upload-declarations/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
     "tracks_list": {
       "method": "GET",
       "path": "/api/v1/tracks/",
@@ -2223,6 +2291,38 @@
     "tracks_repost_update": {
       "method": "PUT",
       "path": "/api/v1/tracks/{id}/repost/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_rights_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/tracks/{id}/rights/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "tracks_rights_create": {
+      "method": "POST",
+      "path": "/api/v1/tracks/{id}/rights/",
       "parameters": [
         {
           "name": "id",

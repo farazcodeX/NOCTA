@@ -217,3 +217,22 @@ def test_application_entrypoints_initialize(entrypoint):
         script=f"from {entrypoint} import application; assert callable(application)",
     )
     assert process.returncode == 0, process.stderr
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        "NOCTA_DEMO_MODE",
+        "NOCTA_EXTERNAL_CATALOG_ENABLED",
+        "NOCTA_LABEL_CATALOG_ENABLED",
+        "NOCTA_ROYALTY_REPORTING_ENABLED",
+        "NOCTA_COMMERCIAL_LICENSING_ENABLED",
+    ],
+)
+def test_provenance_excludes_demo_and_commercial_flags(flag):
+    assert settings_process("nocta.settings.test", {flag: "false"}).returncode == 0
+    enabled = settings_process("nocta.settings.test", {flag: "true"})
+    assert enabled.returncode != 0
+    assert "M13.5 demo and external catalog capabilities are disabled" in enabled.stderr
+    malformed = settings_process("nocta.settings.test", {flag: "broken"})
+    assert malformed.returncode != 0 and f"{flag} must be a boolean" in malformed.stderr

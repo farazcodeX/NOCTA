@@ -28,3 +28,8 @@ capacity, not unlimited cloud storage. One worker consumes one job at a time;
 multiple consumers use SKIP LOCKED but must share the same media volume. Adding hosts
 requires a designed storage/delivery adapter and privacy/consistency verification.
 See INTEGRATION_AUDIT.md, PRODUCTION_DEPLOYMENT.md and the release checklist.
+
+M13.5 adds immutable track provenance, upload declarations and staff rights
+decisions. Audio activation switches the active rendition and appends its
+provenance in one transaction. Playback and publication consult the rights
+policy alongside their existing checks. See [rights provenance](M13_5_RIGHTS_PROVENANCE.md).

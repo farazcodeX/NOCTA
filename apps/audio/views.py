@@ -8,7 +8,7 @@ from rest_framework_simplejwt.utils import get_md5_hash_password
 from apps.accounts.sessions import valid_session
 from apps.catalog.models import Track
 from django.core import signing
-from django.http import HttpResponse, StreamingHttpResponse
+from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.utils.http import http_date
 from urllib.parse import quote
 from .storage import storage
@@ -38,6 +38,18 @@ class UploadSerializer(serializers.Serializer):
     file = serializers.FileField()
 
 
+class LegacyUploadSerializer(UploadSerializer):
+    # Multipart clients send a JSON string in this optional field.
+    rights_declaration = serializers.JSONField(required=False, write_only=True)
+
+    def validate_rights_declaration(self, value):
+        from apps.rights.api import AcceptedRightsSerializer
+
+        declaration = AcceptedRightsSerializer(data=value)
+        declaration.is_valid(raise_exception=True)
+        return declaration.validated_data
+
+
 class AudioSerializer(serializers.ModelSerializer):
     class Meta:
         model = AudioAsset
@@ -46,7 +58,7 @@ class AudioSerializer(serializers.ModelSerializer):
 
 class AudioView(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
-    serializer_class = UploadSerializer
+    serializer_class = LegacyUploadSerializer
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "upload"
 
@@ -57,7 +69,12 @@ class AudioView(generics.GenericAPIView):
             raise PermissionDenied("Track is under moderation")
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        asset = upload(track, request.user, serializer.validated_data["file"])
+        asset = upload(
+            track,
+            request.user,
+            serializer.validated_data["file"],
+            serializer.validated_data.get("rights_declaration"),
+        )
         return Response(AudioSerializer(asset).data, status=202)
 
     def get(self, request, pk):
@@ -80,10 +97,16 @@ class AudioView(generics.GenericAPIView):
 
 
 def playable(request, pk):
+    from apps.rights.policy import require_playback_rights
+
     track = get_object_or_404(tracks_for(request.user), pk=pk)
     if track.taken_down or not track.owner.is_active:
         raise PermissionDenied("Playback unavailable")
-    return get_object_or_404(AudioAsset, track=track, state="ready")
+    asset = getattr(track, "audio", None)
+    if not asset or asset.state != "ready":
+        raise Http404()
+    require_playback_rights(track, asset)
+    return asset
 
 
 class Stream(generics.GenericAPIView):
@@ -186,7 +209,7 @@ class Waveform(generics.GenericAPIView):
 
 AudioView = extend_schema_view(
     post=extend_schema(
-        request={"multipart/form-data": UploadSerializer}, responses={202: AudioSerializer}
+        request={"multipart/form-data": LegacyUploadSerializer}, responses={202: AudioSerializer}
     ),
     get=extend_schema(responses=AudioSerializer),
     delete=extend_schema(responses={204: None}),

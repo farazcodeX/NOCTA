@@ -1,3 +1,4 @@
+import json
 import hashlib
 from datetime import timedelta
 from unittest.mock import patch
@@ -13,6 +14,8 @@ from apps.audio.services import process_one
 from apps.catalog.models import Track
 from tests.test_audio import make_file
 
+from tests.rights_helpers import declaration
+
 pytestmark = pytest.mark.django_db
 
 
@@ -26,7 +29,13 @@ def fixture(tmp_path, settings):
     c.force_authenticate(user)
     t = Track.objects.create(owner=user, title="Edge", visibility="public", status="published")
     url = f"/api/v1/tracks/{t.pk}/"
-    assert c.post(url + "audio/", {"file": make_file(tmp_path, "wav")}).status_code == 202
+    assert (
+        c.post(
+            url + "audio/",
+            {"file": make_file(tmp_path, "wav"), "rights_declaration": json.dumps(declaration())},
+        ).status_code
+        == 202
+    )
     assert process_one()
     return c, user, t, url
 
@@ -78,7 +87,13 @@ def test_worker_failure_attempt_limit(fixture, tmp_path):
     c, user, t, url = fixture
     # Exercise initial-job failure; a replacement failure must preserve ready audio.
     assert c.delete(url + "audio/").status_code == 204
-    assert c.post(url + "audio/", {"file": make_file(tmp_path, "wav")}).status_code == 202
+    assert (
+        c.post(
+            url + "audio/",
+            {"file": make_file(tmp_path, "wav"), "rights_declaration": json.dumps(declaration())},
+        ).status_code
+        == 202
+    )
     asset = AudioAsset.objects.get(track=t)
     ProcessingJob.objects.filter(asset=asset).update(state="queued", attempts=0)
     with patch("apps.audio.services.subprocess.run", side_effect=OSError("unavailable")):

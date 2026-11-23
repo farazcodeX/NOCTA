@@ -37,6 +37,7 @@ def child(phase, state):
     from apps.moderation.models import Evidence, AuditEvent
     from apps.moderation import services
     from rest_framework.test import APIClient
+    from tests.rights_helpers import declaration
 
     User = get_user_model()
     password = os.environ["NOCTA_DRILL_PASSWORD"]
@@ -77,19 +78,23 @@ def child(phase, state):
             check=True,
             capture_output=True,
         )
-        assert (
-            c.post(
-                path + "audio/", {"file": SimpleUploadedFile("tone.wav", tone.read_bytes())}
-            ).status_code
-            == 202
+        uploaded = c.post(
+            path + "audio/",
+            {
+                "file": SimpleUploadedFile("tone.wav", tone.read_bytes()),
+                "rights_declaration": json.dumps(declaration()),
+            },
+            format="multipart",
         )
+        assert uploaded.status_code == 202, uploaded.data
         queued_before = ProcessingJob.objects.filter(state="queued").count()
         started = time.perf_counter()
         assert process_one()
         worker_seconds = round(time.perf_counter() - started, 4)
         asset = AudioAsset.objects.get(track_id=pk)
         assert asset.state == "ready"
-        assert c.patch(path, {"status": "published"}, format="json").status_code == 200
+        published = c.patch(path, {"status": "published"}, format="json")
+        assert published.status_code == 200, published.data
         playlist = c.post(
             "/api/v1/playlists/", {"title": "Restored list", "visibility": "public"}
         ).data
