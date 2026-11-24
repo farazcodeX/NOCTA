@@ -296,3 +296,29 @@ it.each([false, true])(
     );
   },
 );
+
+it.each([
+  ['/profiles/composer?section=credits', 'profile'],
+  ['/library#liked-tracks', 'library'],
+  [`/playlists/${id}`, 'playlist'],
+  ['/search?q=ambient&kind=track', 'search'],
+  ['//outside.example/path', 'discovery'],
+])('resolves the track return link for %s', async (returnTo, label) => {
+  setup(track, { pathname: `/track/${id}`, state: { returnTo } });
+  expect(
+    screen.getByRole('link', { name: `← Back to ${label}` }),
+  ).toHaveAttribute('href', label === 'discovery' ? '/discover' : returnTo);
+  await screen.findByRole('heading', { name: 'Test title' });
+});
+it('preserves a track discussion deep link when signing in', async () => {
+  const url = `/track/${id}?comment=removed#discussion-heading`;
+  setup(track, url);
+  for (const name of ['Sign in', 'Sign in to repost']) {
+    expect(
+      await screen.findByRole('link', { name, exact: true }),
+    ).toHaveAttribute(
+      'href',
+      `/auth/sign-in?returnTo=${encodeURIComponent(url)}`,
+    );
+  }
+});

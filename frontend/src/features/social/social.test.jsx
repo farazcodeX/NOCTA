@@ -9,7 +9,8 @@ import Profile from './Profile';
 import { ActivityList } from './ActivityList';
 import { profileName, validUsername } from './data';
 const request = vi.hoisted(() => vi.fn());
-vi.mock('../../authentication/client', () => ({
+vi.mock('../../authentication/client', async (original) => ({
+  ...(await original()),
   authClient: () => ({ request }),
 }));
 const person = {
@@ -52,13 +53,16 @@ it('uses real identity fields and allows Unicode usernames without inventing art
   expect(validUsername('../me')).toBe(false);
 });
 it('renders a public profile without a badge and offers contextual sign in', async () => {
-  mount();
+  mount('/profiles/composer?section=uploads#profile-section-title');
   expect(
     await screen.findByRole('heading', { name: 'Mira Vale' }),
   ).toBeVisible();
   expect(
     screen.getByRole('link', { name: 'Sign in to follow' }),
-  ).toHaveAttribute('href', '/auth/sign-in?returnTo=%2Fprofiles%2Fcomposer');
+  ).toHaveAttribute(
+    'href',
+    '/auth/sign-in?returnTo=%2Fprofiles%2Fcomposer%3Fsection%3Duploads%23profile-section-title',
+  );
   expect(screen.getByRole('link', { name: '2 followers' })).toHaveAttribute(
     'href',
     '/profiles/composer?section=followers',

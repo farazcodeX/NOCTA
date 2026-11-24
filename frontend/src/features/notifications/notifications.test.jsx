@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryCache } from '../../application/query';
 import { session } from '../../authentication/session';
@@ -142,6 +142,33 @@ describe('notification center', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'no longer available',
     );
+  });
+  it('does not redirect after the listener leaves while a read is pending', async () => {
+    answer();
+    function CurrentPage() {
+      const location = useLocation();
+      return (
+        <>
+          <p data-testid="location">{location.pathname}</p>
+          {location.pathname === '/notifications' && <Notifications />}
+          <Link to="/library">Library</Link>
+        </>
+      );
+    }
+    render(<CurrentPage />, { wrapper });
+    const target = await screen.findByRole('link', { name: 'Quiet hours' });
+    const existingAnswer = request.getMockImplementation();
+    let complete;
+    request.mockImplementation((operation) =>
+      operation === 'notifications_create'
+        ? new Promise((resolve) => (complete = resolve))
+        : existingAnswer(operation),
+    );
+    await userEvent.click(target);
+    expect(complete).toBeTypeOf('function');
+    await userEvent.click(screen.getByRole('link', { name: 'Library' }));
+    await act(async () => complete({}));
+    expect(screen.getByTestId('location')).toHaveTextContent('/library');
   });
   it('uses the server cutoff for mark-all rather than the client clock or current filter', async () => {
     answer();

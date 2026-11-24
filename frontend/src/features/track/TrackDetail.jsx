@@ -12,6 +12,7 @@ import { usePlayer } from '../playback/Player';
 import { useEffect, useRef, useState } from 'react';
 import {
   Link,
+  matchPath,
   useLocation,
   useNavigationType,
   useParams,
@@ -21,7 +22,11 @@ import { Action } from '../../components/Action';
 import { Cover } from '../../components/Media';
 import { Placeholder } from '../../components/Notice';
 import { Symbol } from '../../components/Symbol';
-import { authClient, safeDestination } from '../../authentication/client';
+import {
+  authClient,
+  safeDestination,
+  signInPath,
+} from '../../authentication/client';
 import { session } from '../../authentication/session';
 import { imageUrl, CollectionState } from '../discovery/Collection';
 import {
@@ -305,6 +310,7 @@ function Composer({ track, viewer, refresh }) {
   );
 }
 function Discussion({ track, viewer, writable, refresh }) {
+  const signIn = signInPath(useLocation());
   const player = usePlayer();
   const [ordering, setOrdering] = useState('-created_at');
   const comments = useComments(track.id, viewer.scope, ordering);
@@ -336,12 +342,8 @@ function Discussion({ track, viewer, writable, refresh }) {
         )
       ) : (
         <p className="discussion-note">
-          <Link
-            to={`/auth/sign-in?returnTo=${encodeURIComponent(`/track/${track.id}`)}`}
-          >
-            Sign in
-          </Link>{' '}
-          to leave a comment or repost this track.
+          <Link to={signIn}>Sign in</Link> to leave a comment or repost this
+          track.
         </p>
       )}
       <LinkedComment scope={viewer.scope} />
@@ -404,6 +406,7 @@ function Discussion({ track, viewer, writable, refresh }) {
   );
 }
 function TrackContent({ track, viewer, query }) {
+  const signIn = signInPath(useLocation());
   const cache = useQueryClient();
   const [opaque, setOpaque] = useState(false);
   const surface = useRef(null);
@@ -506,10 +509,7 @@ function TrackContent({ track, viewer, query }) {
                 refresh={refresh}
               />
             ) : (
-              <Link
-                className="action action-outline"
-                to={`/auth/sign-in?returnTo=${encodeURIComponent(`/track/${track.id}`)}`}
-              >
+              <Link className="action action-outline" to={signIn}>
                 <Symbol name="repeat" />
                 Sign in to repost
               </Link>
@@ -568,6 +568,14 @@ function TrackContent({ track, viewer, query }) {
     </div>
   );
 }
+const trackOrigins = [
+  ['/', 'home'],
+  ['/discover', 'discovery'],
+  ['/search', 'search'],
+  ['/profiles/:username', 'profile'],
+  ['/library', 'library'],
+  ['/playlists/:playlistId', 'playlist'],
+];
 export default function TrackDetail() {
   const { trackId } = useParams();
   const viewer = useViewer();
@@ -577,24 +585,16 @@ export default function TrackDetail() {
   useEffect(() => {
     if (navigationType !== 'POP') window.scrollTo(0, 0);
   }, [trackId, navigationType]);
-  const back = location.state?.returnTo;
-  // Reject arbitrary destinations and keep direct/deep links useful.
-  const destination =
-    typeof back === 'string' &&
-    ['/discover', '/search', '/'].includes(back.split(/[?#]/)[0])
-      ? safeDestination(back)
-      : '/discover';
+  const back = safeDestination(location.state?.returnTo);
+  const source = trackOrigins.find(([path]) =>
+    matchPath(path, back.split(/[?#]/)[0]),
+  );
   const unavailable =
     !validId(trackId) || [403, 404].includes(query.error?.status);
   return (
     <div className="track-page">
-      <Link className="track-back" to={destination}>
-        ← Back to{' '}
-        {destination.startsWith('/search')
-          ? 'search'
-          : destination === '/'
-            ? 'home'
-            : 'discovery'}
+      <Link className="track-back" to={source ? back : '/discover'}>
+        ← Back to {source?.[1] ?? 'discovery'}
       </Link>
       {unavailable ? (
         <section className="track-unavailable">
