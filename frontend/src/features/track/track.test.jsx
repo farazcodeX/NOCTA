@@ -44,7 +44,9 @@ function setup(value = track, url = `/track/${id}`) {
   request.mockImplementation(async (operation) =>
     operation === 'tracks_retrieve'
       ? value
-      : { count: 1, next: null, results: [comment] },
+      : operation === 'tracks_comments_list'
+        ? { count: 1, next: null, results: [comment] }
+        : empty,
   );
   const cache = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -111,6 +113,12 @@ it('uses neutral missing-artist and description fallbacks and private owner read
     visibility: 'private',
   });
   await screen.findByText('Artist details unavailable');
+  expect(screen.queryByRole('region', { name: 'Related music' })).toBeNull();
+  expect(
+    request.mock.calls.some(
+      ([operation]) => operation === 'discovery_tracks_retrieve',
+    ),
+  ).toBe(false);
   expect(screen.getByText('No description added.')).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'Repost', exact: true }),

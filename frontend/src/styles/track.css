@@ -560,3 +560,51 @@
   --dock: 0px;
   --mini-height: 0px;
 }
+
+.track-related {
+  display: grid;
+  gap: var(--s4);
+  padding-block: var(--s6);
+  border-top: 1px solid var(--line);
+}
+.track-related > .action {
+  justify-self: start;
+}
+.related-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.related-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--s2);
+  align-items: center;
+  padding-block: var(--s1);
+}
+.related-list li + li {
+  border-top: 1px solid var(--line);
+}
+.related-list .track-navigation:hover h3 {
+  text-decoration: underline;
+}
+.related-placeholder {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding-block: var(--s3);
+}
+.related-placeholder > :first-child {
+  width: var(--cover-row);
+  height: var(--cover-row);
+}
+.related-placeholder > :last-child {
+  width: min(40%, 14rem);
+}
+.related-list .track-text h3,
+.related-list .track-text p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}

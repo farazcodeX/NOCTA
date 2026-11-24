@@ -1,3 +1,4 @@
+import { RelatedMusic } from './RelatedMusic';
 import { ReportAction } from '../safety/ReportAction';
 import { LinkedComment } from '../notifications/LinkedComment';
 import { profilePath } from '../social/data';
@@ -542,6 +543,7 @@ function TrackContent({ track, viewer, query }) {
             </ul>
           )}
         </section>
+        {writable && <RelatedMusic seed={track.id} />}
         <Discussion
           track={track}
           viewer={viewer}
@@ -571,6 +573,7 @@ function TrackContent({ track, viewer, query }) {
 const trackOrigins = [
   ['/', 'home'],
   ['/discover', 'discovery'],
+  ['/track/:trackId', 'track'],
   ['/search', 'search'],
   ['/profiles/:username', 'profile'],
   ['/library', 'library'],
