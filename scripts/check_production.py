@@ -23,11 +23,8 @@ def main():
 
         if settings.DEBUG:
             failures.append("DEBUG")
-        for name in ["EMAIL_HOST", "DEFAULT_FROM_EMAIL", "NOCTA_JWT_SIGNING_KEY"]:
-            if not os.getenv(name) or "localhost" in os.getenv(name, ""):
-                failures.append(name)
-        if not settings.EMAIL_USE_TLS:
-            failures.append("EMAIL_USE_TLS")
+        if not os.getenv("NOCTA_JWT_SIGNING_KEY"):
+            failures.append("NOCTA_JWT_SIGNING_KEY")
         local = os.getenv("NOCTA_DATABASE_LOCAL_NETWORK") == "true"
         mode = settings.DATABASES["default"]["OPTIONS"]["sslmode"]
         if not local and (

@@ -51,8 +51,10 @@ committed transitions. There is no database lock held during SMTP.
 ## Operator workflow
 
 Apply migration `accounts.0003_accountemaildelivery` before starting the updated
-web and email worker. Run the worker independently with the same Django settings,
-database and key as the web process.
+web and email worker. Production Compose supervises `email-worker`, which uses
+the same Django signing key and runtime role as web. Follow the
+[release and SMTP network setup](PRODUCTION_DEPLOYMENT.md#smtp-network-and-supervision)
+before enabling the email profile.
 
 ```sh
 uv run python manage.py process_email
@@ -66,7 +68,11 @@ and the most recent recorded failure category per delivery in the last 24 hours.
 It exposes no delivery IDs, addresses or message data. A recent failure can also
 belong to a delivery that later succeeded. Application logs use fixed event
 names and omit provider exceptions and message data. No public metrics endpoint
-is added.
+is added. The private `operations_status` command also reports worker heartbeat
+age and liveness, due count and age, expired leases, recent terminal failures and
+uncertain handoffs. Due age starts at the scheduled availability time. A heartbeat
+or due delivery is considered stale after 120 seconds. A live worker can still
+raise an old-queue or handoff alert.
 
 After correcting a temporary outage, restart the worker or use `--once` to
 recover one expired lease or process one due delivery. This honors the schedule,
@@ -83,7 +89,7 @@ Treat the files as sensitive and remove them when no longer needed. Tests use
 the in-memory backend, a disposable private file mailbox for the browser suite,
 and controlled SMTP failure injection.
 
-Production still requires a supervised worker, trusted SMTP TLS, securely
+Production still requires host SMTP egress policy, trusted SMTP TLS, securely
 injected `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER` and
 `EMAIL_HOST_PASSWORD`, and a provider-authorized `DEFAULT_FROM_EMAIL`.
 Configure DNS for the sender as required by the provider, typically SPF, DKIM and

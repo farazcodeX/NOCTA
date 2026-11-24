@@ -245,6 +245,11 @@ def delivery_status():
     oldest = Delivery.objects.filter(state=State.PENDING).aggregate(value=Min("created_at"))[
         "value"
     ]
+    due = Delivery.objects.filter(state=State.PENDING, available_at__lte=now).aggregate(
+        count=Count("pk"), oldest=Min("available_at")
+    )
+    recent = now - timedelta(days=1)
+    terminal = Delivery.objects.filter(last_failure_at__gte=recent)
     totals = Delivery.objects.aggregate(
         retries=Sum("retries", default=0), lease_recoveries=Sum("lease_recoveries", default=0)
     )
@@ -252,11 +257,13 @@ def delivery_status():
         "states": states,
         **totals,
         "oldest_pending_seconds": int((now - oldest).total_seconds()) if oldest else None,
+        "due": due["count"],
+        "oldest_due_seconds": int((now - due["oldest"]).total_seconds()) if due["oldest"] else None,
+        "recent_uncertain": terminal.filter(state=State.UNCERTAIN).count(),
+        "recent_failed": terminal.filter(state=State.FAILED).count(),
         "expired_leases": Delivery.objects.filter(lease_until__lte=now).count(),
         "recent_failure_categories": {
             row["last_failure"]: row["count"]
-            for row in Delivery.objects.filter(last_failure_at__gte=now - timedelta(days=1))
-            .values("last_failure")
-            .annotate(count=Count("pk"))
+            for row in terminal.values("last_failure").annotate(count=Count("pk"))
         },
     }
