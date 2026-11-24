@@ -684,3 +684,34 @@ def test_playlist_editor_capability_is_scoped_read_only(owner, other):
     assert client(other).get(path).data["can_edit_items"] is False
     client(owner).patch(path, {"can_edit_items": False}, format="json")
     assert client(owner).get(path).data["can_edit_items"] is True
+
+
+def test_shared_library_and_owner_roster_follow_live_membership(owner, other):
+    p = playlist(owner)
+    public = playlist(owner, visibility="public")
+    playlist(other)
+    outsider = User.objects.create_user(username="unrelated", email="unrelated@example.test")
+    roster = f"{BASE}playlists/{p.pk}/collaborators/"
+    shared = BASE + "me/playlists/shared/"
+    admin_client, editor, stranger = client(owner), client(other), client(outsider)
+    assert client().get(shared).status_code == 401
+    assert editor.get(shared).data["count"] == 0
+    for _ in range(2):
+        assert admin_client.put(roster, {"user": str(other.pk)}).status_code == 204
+    assert admin_client.get(roster).data["results"] == [
+        {"id": str(other.pk), "username": other.username}
+    ]
+    assert editor.get(roster).status_code == 403
+    assert stranger.get(roster).status_code == 404
+    assert stranger.get(f"{BASE}playlists/{public.pk}/collaborators/").status_code == 403
+    assert stranger.get(shared, {"owner": str(owner.pk)}).data["count"] == 0
+    assert [entry["id"] for entry in editor.get(shared).data["results"]] == [str(p.pk)]
+    other.private = True
+    other.save(update_fields=["private"])
+    assert admin_client.get(roster).data["results"][0]["username"] is None
+    for _ in range(2):
+        assert (
+            admin_client.delete(roster, {"user": str(other.pk)}, format="json").status_code == 204
+        )
+    assert editor.get(shared).data["count"] == 0
+    assert editor.get(f"{BASE}playlists/{p.pk}/").status_code == 404

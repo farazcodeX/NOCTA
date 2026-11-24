@@ -1,7 +1,8 @@
+import { Collaboration } from './Collaboration';
 import { ReportAction } from '../safety/ReportAction';
 import { PlaylistArtwork } from './PlaylistArtwork';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAccount } from '../../authentication/useAccount';
 import { authClient } from '../../authentication/client';
@@ -92,16 +93,17 @@ function Item({ item, index, count, owner, pending, mutate, scope }) {
   );
 }
 function PlaylistContents({ id, viewer }) {
-  const detail = usePlaylist(id, viewer.scope);
+  const account = useAccount();
+  const detail = usePlaylist(id, viewer.scope, account.data?.id);
   const items = useLibraryCollection(
     'playlists_items_list',
     viewer.scope,
     validId(id),
     id,
   );
-  const account = useAccount();
   const cache = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const player = usePlayer();
   const [edit, setEdit] = useState(false);
   const [remove, setRemove] = useState(false);
@@ -134,12 +136,12 @@ function PlaylistContents({ id, viewer }) {
     );
   if (detail.isPending)
     return <Placeholder label="Loading playlist" kind="card" />;
-  if (detail.isError)
+  if (detail.isError || [403, 404].includes(items.error?.status))
     return (
       <BlankState
         error
         heading="Playlist unavailable"
-        onRetry={() => detail.refetch()}
+        onRetry={() => Promise.all([detail.refetch(), items.refetch()])}
       >
         It may be private, deleted, or temporarily unavailable.
       </BlankState>
@@ -151,7 +153,11 @@ function PlaylistContents({ id, viewer }) {
     setPlayError('');
     try {
       const tracks = [];
-      for (const trackId of playlist.tracks.slice(0, 100)) {
+      const current = owner
+        ? playlist
+        : (await detail.refetch({ throwOnError: true })).data;
+      if (session.scope() !== viewer.scope) return;
+      for (const trackId of current.tracks.slice(0, 100)) {
         const track = await authClient().request('tracks_retrieve', {
           parameters: { id: trackId },
         });
@@ -173,7 +179,10 @@ function PlaylistContents({ id, viewer }) {
   }
   return (
     <div className="library-page">
-      <Link className="discovery-link" to="/library">
+      <Link
+        className="discovery-link"
+        to={location.state?.sharedLibrary ? '/library?view=shared' : '/library'}
+      >
         Back to Library
       </Link>
       <header className="playlist-hero">
@@ -181,7 +190,11 @@ function PlaylistContents({ id, viewer }) {
         <div>
           <p className="library-caption">
             {playlist.visibility} playlist ·{' '}
-            {owner ? 'Your playlist' : 'Shared collection'}
+            {owner
+              ? 'Your playlist'
+              : playlist.can_edit_items
+                ? 'Shared with you · Editor'
+                : 'Public collection'}
           </p>
           <h1>{playlist.title}</h1>
           {playlist.description && (
@@ -210,6 +223,7 @@ function PlaylistContents({ id, viewer }) {
             </Action>
             {owner && (
               <>
+                <Collaboration playlist={playlist} scope={viewer.scope} />
                 <Action tone="outline" onClick={() => setEdit(true)}>
                   Edit playlist
                 </Action>

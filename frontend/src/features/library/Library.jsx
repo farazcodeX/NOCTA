@@ -1,7 +1,8 @@
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { ReportAction } from '../safety/ReportAction';
 import { PlaylistArtwork } from './PlaylistArtwork';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useViewer } from '../track/data';
 import { TrackCard, CollectionState } from '../discovery/Collection';
 import { Action } from '../../components/Action';
@@ -10,10 +11,20 @@ import { useLibraryCollection } from './data';
 import { PlaylistForm } from './PlaylistForm';
 import { LikeTrack, AddToPlaylist } from './TrackActions';
 import '../../styles/library.css';
-export function PlaylistCard({ playlist }) {
+export function PlaylistCard({ playlist, shared = false }) {
   return (
-    <Link className="library-playlist" to={`/playlists/${playlist.id}`}>
-      <PlaylistArtwork playlist={playlist} />
+    <Link
+      className="library-playlist"
+      to={`/playlists/${playlist.id}`}
+      state={shared ? { sharedLibrary: true } : undefined}
+    >
+      {shared ? (
+        <div className="shelf-sleeve">
+          <PlaylistArtwork playlist={playlist} />
+        </div>
+      ) : (
+        <PlaylistArtwork playlist={playlist} />
+      )}
       <h3>{playlist.title}</h3>
       <p>{playlist.description || `${playlist.visibility} playlist`}</p>
     </Link>
@@ -38,7 +49,12 @@ export function LibraryTrack({ track, index, children }) {
 function LibraryContents({ viewer }) {
   const [create, setCreate] = useState(false);
   const likes = useLibraryCollection('me_likes_list', viewer.scope);
-  const playlists = useLibraryCollection('me_playlists_list', viewer.scope);
+  const [params, setParams] = useSearchParams();
+  const shared = params.get('view') === 'shared';
+  const playlists = useLibraryCollection(
+    shared ? 'me_playlists_shared_list' : 'me_playlists_list',
+    viewer.scope,
+  );
   return (
     <div className="library-page">
       <header className="library-heading">
@@ -54,17 +70,34 @@ function LibraryContents({ viewer }) {
           <h2 id="library-playlists">My playlists</h2>
           <a href="#liked-tracks">Go to liked tracks</a>
         </div>
-        <CollectionState
-          result={playlists}
-          label="Playlists"
-          emptyMessage="Create a playlist to bring your favorite tracks together."
+        <SegmentedControl
+          label="Playlist collection"
+          choices={['Owned', 'Shared']}
+          selected={shared ? 'Shared' : 'Owned'}
+          onSelect={(view) =>
+            setParams(view === 'Shared' ? { view: 'shared' } : {})
+          }
         >
-          <div className="library-grid">
-            {playlists.items.map((playlist) => (
-              <PlaylistCard key={playlist.id} playlist={playlist} />
-            ))}
-          </div>
-        </CollectionState>
+          <CollectionState
+            result={playlists.isError ? { ...playlists, items: [] } : playlists}
+            label={shared ? 'Shared playlists' : 'Playlists'}
+            emptyMessage={
+              shared
+                ? 'Playlists other people share with you appear here.'
+                : 'Create a playlist to bring your favorite tracks together.'
+            }
+          >
+            <div className={shared ? 'shared-shelf' : 'library-grid'}>
+              {playlists.items.map((playlist) => (
+                <PlaylistCard
+                  key={playlist.id}
+                  playlist={playlist}
+                  shared={shared}
+                />
+              ))}
+            </div>
+          </CollectionState>
+        </SegmentedControl>
       </section>
       <section
         className="content-section"

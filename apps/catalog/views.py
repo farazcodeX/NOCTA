@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.db.models import F, Prefetch, Window, prefetch_related_objects
+from django.db.models import Case, F, Prefetch, When, Window, prefetch_related_objects
 from django.db.models.functions import RowNumber
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -7,15 +7,18 @@ from rest_framework import generics, permissions, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.discovery.queries import public_profiles
+
 from . import services
 from .filters import PlaylistFilter, TrackFilter
 from .models import PlaylistItem
-from .policy import playlists_for, tracks_for
+from .policy import playlists_for, require_owner, tracks_for
 from .serializers import (
     CollaboratorSerializer,
     ItemEditSerializer,
     ItemMutationSerializer,
     PlaylistItemSerializer,
+    PlaylistMemberSerializer,
     PlaylistSerializer,
     PublicationSerializer,
     TrackSerializer,
@@ -75,7 +78,7 @@ class PlaylistViewSet(CatalogResponseMixin, viewsets.ModelViewSet):
     filterset_class = PlaylistFilter
 
     def get_queryset(self):
-        if getattr(self, "action", None) == "items":
+        if getattr(self, "action", None) in {"items", "collaborators"}:
             return playlists_for(self.request.user).order_by("-created_at", "id")
         return (
             playlists_for(self.request.user)
@@ -139,15 +142,30 @@ class PlaylistViewSet(CatalogResponseMixin, viewsets.ModelViewSet):
         )
         return Response({"revision": revision})
 
-    @extend_schema(responses={204: None})
+    @extend_schema(
+        methods=["GET"],
+        operation_id="playlists_collaborators_list",
+        responses=PlaylistMemberSerializer(many=True),
+        filters=False,
+    )
+    @extend_schema(methods=["PUT", "DELETE"], responses={204: None})
     @action(
         detail=True,
-        methods=["put", "delete"],
+        methods=["get", "put", "delete"],
         serializer_class=CollaboratorSerializer,
         permission_classes=[permissions.IsAuthenticated],
     )
     def collaborators(self, request, pk=None):
         playlist = self.get_object()
+        if request.method == "GET":
+            require_owner(request.user, playlist)
+            members = playlist.collaborators.annotate(
+                public_username=Case(
+                    When(pk__in=public_profiles().values("pk"), then=F("username"))
+                )
+            ).order_by("id")
+            page = self.paginate_queryset(members)
+            return self.get_paginated_response(PlaylistMemberSerializer(page, many=True).data)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         services.change_collaborator(
@@ -183,6 +201,17 @@ class MyPlaylists(CatalogResponseMixin, generics.ListAPIView):
         if getattr(self, "swagger_fake_view", False):
             return playlists_for(self.request.user).none()
         return PlaylistViewSet.get_queryset(self).filter(owner=self.request.user)
+
+
+class SharedPlaylists(MyPlaylists):
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return playlists_for(self.request.user).none()
+        return (
+            PlaylistViewSet.get_queryset(self)
+            .filter(viewer_is_editor=True)
+            .exclude(owner=self.request.user)
+        )
 
 
 class ProfileTracks(MyTracks):

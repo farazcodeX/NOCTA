@@ -183,3 +183,69 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+
+.shared-shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(10rem, 60%);
+  justify-content: start;
+  overflow-x: auto;
+  gap: var(--s3);
+  padding: var(--s4) var(--s2);
+  scroll-snap-type: x proximity;
+}
+.shared-shelf .library-playlist {
+  scroll-snap-align: start;
+}
+.shared-shelf .cover {
+  border-radius: var(--r-small);
+  border-bottom: var(--s1) solid var(--line);
+  box-shadow: 0 var(--s1) var(--s1) var(--line);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .shared-shelf .library-playlist:is(:hover, :focus-visible) .cover {
+    transform: perspective(32rem) rotateY(-6deg) translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shared-shelf .library-playlist:hover .cover {
+    transform: none;
+  }
+}
+.collaboration-sheet,
+.collaboration-sheet form {
+  display: grid;
+  gap: var(--s3);
+  overflow-wrap: anywhere;
+}
+.collaboration-sheet form .action {
+  justify-self: start;
+}
+.collaboration-members {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.collaboration-members li {
+  display: grid;
+  grid-template-columns: var(--touch) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  padding-block: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.shelf-sleeve {
+  position: relative;
+  padding-bottom: var(--s1);
+}
+.shelf-sleeve::after {
+  content: '';
+  position: absolute;
+  inset: auto calc(-0.5 * var(--s3)) 0;
+  height: var(--s1);
+  background: var(--panel-raised);
+  border-top: 1px solid var(--line);
+}
+.segments:has(.shared-shelf) > [role='tabpanel'] {
+  min-width: 0;
+}

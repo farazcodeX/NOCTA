@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "1001181fb0e1b0924573a8a500134f0e33799b5b4c828f9bcd1a8de59b979cba",
+  "sha256": "2763d5da0a26a893db50a74538e7b85109833a6db59b00abc8cb79e4f52245cc",
   "operations": {
     "appeals_list": {
       "method": "GET",
@@ -725,6 +725,47 @@
         }
       ]
     },
+    "me_playlists_shared_list": {
+      "method": "GET",
+      "path": "/api/v1/me/playlists/shared/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "owner",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "visibility",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
     "me_reposts_list": {
       "method": "GET",
       "path": "/api/v1/me/reposts/",
@@ -1213,6 +1254,32 @@
           "name": "id",
           "location": "path",
           "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_collaborators_list": {
+      "method": "GET",
+      "path": "/api/v1/playlists/{id}/collaborators/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
         }
       ],
       "security": [

@@ -318,3 +318,103 @@ test('editor and viewer capabilities, private tracks and stale DELETE JSON', asy
     page.getByRole('button', { name: 'Delete playlist', exact: true }),
   ).toHaveCount(0);
 });
+
+for (const width of [375, 768, 1440]) {
+  test(`collaboration lifecycle and keyboard access at ${width}px`, async ({
+    page,
+    browser,
+  }) => {
+    const editorContext = await browser.newContext({
+      baseURL: test.info().project.use.baseURL,
+      viewport: { width, height: 900 },
+      reducedMotion: 'reduce',
+    });
+    const editor = await editorContext.newPage();
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      await login(page);
+      const title = `Shared night mixes ${width}`;
+      const { data: playlist } = await api(page, 'playlists_create', {
+        payload: { title, visibility: 'private' },
+      });
+      const path = `/playlists/${playlist.id}`;
+      await api(page, 'playlists_items_create', {
+        parameters: { id: playlist.id },
+        payload: { track: first, revision: playlist.revision },
+      });
+      await visit(page, path);
+      await page.getByRole('button', { name: 'Collaborate…' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Manage collaboration' });
+      const username = sheet.getByLabel('Username or account ID');
+      await expect(
+        sheet.getByText('Only you can edit this playlist.'),
+      ).toBeVisible();
+      await username.fill('m3_composer');
+      await username.press('Enter');
+      const revoke = sheet.getByRole('button', {
+        name: 'Remove access for m3_composer',
+      });
+      await expect(revoke).toBeVisible();
+      expect(
+        (await new AxeBuilder({ page }).include('dialog').analyze()).violations,
+      ).toEqual([]);
+      const bounds = await sheet.boundingBox();
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      expect((await revoke.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      await page.keyboard.press('Escape');
+      await expect(
+        page.getByRole('button', { name: 'Manage collaboration' }),
+      ).toBeFocused();
+      await login(editor, 'm3_composer');
+      const owned = editor.getByRole('tab', { name: 'Owned' });
+      await owned.focus();
+      await editor.keyboard.press('ArrowRight');
+      const card = editor.getByRole('link', { name: new RegExp(title) });
+      await expect(card).toBeVisible();
+      expect(
+        await editor.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+      expect(
+        (
+          await new AxeBuilder({ page: editor })
+            .include('.shared-shelf')
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      await card.click();
+      await expect(editor.getByText(/Shared with you · Editor/)).toBeVisible();
+      await expect(
+        editor.getByRole('button', {
+          name: /collaborat|Edit playlist|Delete playlist/i,
+        }),
+      ).toHaveCount(0);
+      await expect(
+        editor.getByRole('link', { name: 'Find tracks to add' }),
+      ).toBeVisible();
+      await editor
+        .getByRole('button', { name: 'Play playlist', exact: true })
+        .click();
+      await expect
+        .poll(() =>
+          editor
+            .locator('audio')
+            .evaluate((node) => !node.paused && node.currentTime > 0),
+        )
+        .toBe(true);
+      await page.getByRole('button', { name: 'Manage collaboration' }).click();
+      await revoke.click();
+      await expect(sheet.getByText('Editor access removed.')).toBeVisible();
+      await editor.getByRole('link', { name: 'Back to Library' }).click();
+      await expect(editor.getByText('No shared playlists yet')).toBeVisible();
+      await expect(card).toHaveCount(0);
+      await visit(editor, path);
+      await expect(
+        editor.getByRole('heading', { name: 'Playlist unavailable' }),
+      ).toBeVisible();
+      await expect(editor.getByText(title)).toHaveCount(0);
+    } finally {
+      await editorContext.close();
+    }
+  });
+}

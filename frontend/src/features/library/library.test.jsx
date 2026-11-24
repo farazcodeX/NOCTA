@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { session } from '../../authentication/session';
 import { editItem, message } from './data';
 import { PlaylistForm } from './PlaylistForm';
 import Library from './Library';
+import { Collaboration } from './Collaboration';
 const request = vi.hoisted(() => vi.fn());
 vi.mock('../../authentication/client', () => ({
   authClient: () => ({ request }),
@@ -122,4 +123,120 @@ describe('library contracts and forms', () => {
     ).toBeVisible();
     expect(dismiss).not.toHaveBeenCalled();
   });
+});
+
+describe('playlist access management', () => {
+  const playlist = {
+    id: '11111111-1111-4111-8111-111111111111',
+    owner: 'owner',
+    title: 'Night mixes',
+  };
+  const member = {
+    id: '22222222-2222-4222-8222-222222222222',
+    username: 'listener',
+  };
+  const list = (results) => ({ count: results.length, next: null, results });
+  async function open(members = []) {
+    request.mockResolvedValue(list(members));
+    renderPage(<Collaboration scope={session.scope()} playlist={playlist} />);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: members.length ? 'Manage collaboration' : 'Collaborate…',
+      }),
+    );
+    return screen.findByLabelText('Username or account ID');
+  }
+  it('keeps the roster on failed revoke and suppresses a duplicate grant', async () => {
+    const input = await open([member]);
+    await userEvent.type(input, member.id);
+    await userEvent.click(screen.getByRole('button', { name: 'Grant access' }));
+    expect(
+      await screen.findByText('This person already has access.'),
+    ).toBeVisible();
+    expect(
+      request.mock.calls.filter(([op]) => op.endsWith('_update')),
+    ).toHaveLength(0);
+    request.mockRejectedValueOnce({ status: 403 });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove access for listener' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('permission');
+    expect(screen.getByText('listener')).toBeVisible();
+    expect(screen.queryByText('Editor access removed.')).toBeNull();
+  });
+  it('retains the input on failed grant and disables repeated pending submissions', async () => {
+    const input = await open();
+    await userEvent.type(input, member.id);
+    let reject;
+    request.mockImplementationOnce(
+      () =>
+        new Promise((_, fail) => {
+          reject = fail;
+        }),
+    );
+    const grant = screen.getByRole('button', { name: 'Grant access' });
+    await userEvent.dblClick(grant);
+    expect(grant).toBeDisabled();
+    expect(
+      request.mock.calls.filter(([op]) => op.endsWith('_update')),
+    ).toHaveLength(1);
+    reject({ status: 400 });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'active account',
+    );
+    expect(input).toHaveValue(member.id);
+  });
+  it('stops a pending username lookup before writing under another account', async () => {
+    const input = await open();
+    await userEvent.type(input, 'listener');
+    let finish;
+    request.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Grant access' }));
+    session.forget();
+    session.set({ access: 'new', refresh: 'new' });
+    finish(member);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Account changed',
+    );
+    expect(
+      request.mock.calls.filter(([op]) => op.endsWith('_update')),
+    ).toHaveLength(0);
+  });
+});
+
+it('discards a late shared-library response when the account changes', async () => {
+  let finish, signal;
+  const scope = session.scope();
+  const empty = { count: 0, next: null, results: [] };
+  request.mockImplementation((operation, options) => {
+    if (operation === 'me_playlists_shared_list' && scope === session.scope()) {
+      signal = options.signal;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    }
+    return Promise.resolve(empty);
+  });
+  renderPage(<Library />);
+  await userEvent.click(screen.getByRole('tab', { name: 'Shared' }));
+  expect(screen.getByText('Loading Shared playlists')).toBeInTheDocument();
+  act(() => {
+    session.forget();
+    session.set({ access: 'next', refresh: 'next' });
+  });
+  expect(signal.aborted).toBe(true);
+  await act(async () =>
+    finish({
+      count: 1,
+      next: null,
+      results: [{ id: 'previous', title: 'Previous private playlist' }],
+    }),
+  );
+  expect(await screen.findByText('No shared playlists yet')).toBeVisible();
+  expect(screen.queryByText('Previous private playlist')).toBeNull();
 });

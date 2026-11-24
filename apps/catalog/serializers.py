@@ -183,6 +183,11 @@ class ItemMutationSerializer(serializers.Serializer):
         return value
 
 
+class PlaylistMemberSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    username = serializers.CharField(source="public_username", allow_null=True)
+
+
 class CollaboratorSerializer(serializers.Serializer):
     user = serializers.UUIDField()
 

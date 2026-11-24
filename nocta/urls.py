@@ -20,7 +20,14 @@ from rest_framework.routers import DefaultRouter
 
 from apps.catalog.discovery import ArtistDiscovery, Discovery, PlaylistDiscovery
 from apps.catalog.media import Avatar, ImageView, PlaylistArtwork
-from apps.catalog.views import MyPlaylists, MyTracks, PlaylistViewSet, ProfileTracks, TrackViewSet
+from apps.catalog.views import (
+    MyPlaylists,
+    MyTracks,
+    PlaylistViewSet,
+    ProfileTracks,
+    SharedPlaylists,
+    TrackViewSet,
+)
 from apps.moderation.views import ReportViewSet
 
 from . import schema  # noqa: F401
@@ -71,6 +78,7 @@ urlpatterns += [
 
 urlpatterns += [
     path("api/v1/me/tracks/", MyTracks.as_view()),
+    path("api/v1/me/playlists/shared/", SharedPlaylists.as_view()),
     path("api/v1/me/playlists/", MyPlaylists.as_view()),
     path("api/v1/users/<str:username>/tracks/", ProfileTracks.as_view()),
 ]
