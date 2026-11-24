@@ -78,12 +78,17 @@ test('real session ticket, private owner authorization, logout clears media and 
     .click();
   await ticket;
   await started(page);
+  const source = await page.locator('audio').getAttribute('src');
   const renewed = page.waitForResponse(
     (response) =>
       response.url().endsWith('/playback-ticket/') && response.status() === 200,
   );
-  await renewed;
+  const renewalResponse = await renewed;
+  expect(typeof renewalResponse.request().postDataJSON()?.ticket).toBe(
+    'string',
+  );
   await started(page);
+  expect(await page.locator('audio').getAttribute('src')).toBe(source);
   expect(
     await page
       .locator('audio')

@@ -1,4 +1,5 @@
 import re
+from collections.abc import Mapping
 
 from django.conf import settings
 from django.db import transaction
@@ -226,14 +227,23 @@ Waveform = extend_schema_view(
 Stream.authentication_classes = [PlaybackTicketAuthentication, Authentication]
 
 
+class PlaybackTicketRequest(serializers.Serializer):
+    ticket = serializers.CharField(required=False, max_length=2048, trim_whitespace=False)
+
+
 class PlaybackTicket(generics.GenericAPIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "playback_ticket"
     permission_classes = [permissions.IsAuthenticated]
-    serializer_class = UploadSerializer
+    serializer_class = PlaybackTicketRequest
+
+    def get_throttles(self):
+        if isinstance(self.request.data, Mapping) and "ticket" in self.request.data:
+            self.throttle_scope = "playback_ticket_renewal"
+        return super().get_throttles()
 
     @extend_schema(
-        request=None,
+        request=PlaybackTicketRequest,
         responses=inline_serializer(
             name="PlaybackTicket",
             fields={"url": serializers.CharField(), "expires_in": serializers.IntegerField()},
@@ -244,16 +254,26 @@ class PlaybackTicket(generics.GenericAPIView):
         if request.auth is None:
             raise AuthenticationFailed("Playback tickets require a JWT session")
         valid_session(request.auth, request.user)
-        token = signing.dumps(
-            {
-                "track": str(pk),
-                "user": str(request.user.pk),
-                "version": request.user.token_version,
-                "sid": request.auth.get("sid"),
-                "password": get_md5_hash_password(request.user.password),
-            },
-            salt=SALT,
-        )
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        claims = {
+            "track": str(pk),
+            "user": str(request.user.pk),
+            "version": request.user.token_version,
+            "sid": request.auth.get("sid"),
+            "password": get_md5_hash_password(request.user.password),
+        }
+        prior = serializer.validated_data.get("ticket")
+        if prior is not None:
+            try:
+                # A short grace period is only for proof accompanying a live JWT.
+                # PlaybackTicketAuthentication still enforces the normal media TTL.
+                previous = signing.loads(prior, salt=SALT, max_age=2 * settings.NOCTA_PLAYBACK_TTL)
+            except signing.BadSignature:
+                raise serializers.ValidationError({"ticket": "Invalid renewal proof."}) from None
+            if previous != claims:
+                raise serializers.ValidationError({"ticket": "Invalid renewal proof."})
+        token = signing.dumps(claims, salt=SALT)
         response = Response(
             {
                 "url": f"/api/v1/tracks/{pk}/stream/?ticket={token}",

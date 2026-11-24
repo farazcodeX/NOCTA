@@ -1,3 +1,4 @@
+from math import ceil
 import os
 import re
 from datetime import timedelta
@@ -244,6 +245,12 @@ for scope in ("upload", "media", "upload_complete", "media_retry", "playback_tic
     if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
         raise ImproperlyConfigured("Invalid media throttle rate for " + scope)
     REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope] = rate
+
+# A separate, bounded account budget for same-track/session proof. Size it for
+# one player at its supported refresh cadence plus two requests for jitter.
+_playback_refresh_seconds = NOCTA_PLAYBACK_TTL - min(10, NOCTA_PLAYBACK_TTL / 5)
+_renewals_per_hour = ceil(3600 / _playback_refresh_seconds) + 2
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["playback_ticket_renewal"] = f"{_renewals_per_hour}/hour"
 
 NOCTA_TRENDING_DAYS = env_int("NOCTA_TRENDING_DAYS", 7, minimum=1, maximum=30)
 NOCTA_METRIC_RETENTION_DAYS = env_int("NOCTA_METRIC_RETENTION_DAYS", 90, minimum=30, maximum=365)

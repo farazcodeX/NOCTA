@@ -215,10 +215,12 @@ playback does not produce public credits.
    validator yields full200. No browser filesystem/CDN/original-file URL is exposed.
 4. Each new stream/seek revalidates live user/session/content policy. Expired ticket401,
    restricted/hidden source404 or policy403 must stop or renew authorization appropriately.
-   A media element may give an opaque error rather than JSON; request fresh metadata/
-   ticket through fetch, preserve intended playback position only if still authorized,
-   and replace its URL without an unbounded retry loop. Renewal requires a live JWT;
-   refresh/login first if needed. Honor user playback/autoplay browser rules.
+   The same ticket endpoint accepts JSON renewal proof from the preceding ticket and
+   requires the same live JWT session. Keep one warm ticket in memory and replace
+   the audio source only when it needs a valid ticket for new media requests.
+   A media element may give an opaque error. Preserve playback position only
+   after authorization and avoid unbounded retries. See [streaming](AUDIO_STREAMING.md)
+   for the separate renewal budget and proof expiry. Honor user pause and autoplay rules.
 5. Optional playback_session can be added to that ticket URL using normal URL query
    handling. It must match the same user/AuthSession/track/version. A ticket binds a
    real session; using it with a different Authorization session fails. HEAD, ticket

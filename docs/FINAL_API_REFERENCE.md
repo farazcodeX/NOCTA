@@ -114,7 +114,7 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | DELETE | `/api/v1/tracks/{id}/like/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | PUT | `/api/v1/tracks/{id}/like/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | POST | `/api/v1/tracks/{id}/playback-sessions/` | jwtAuth | none | 201, 400, 401, 403, 404, 409, 429, 500 |
-| POST | `/api/v1/tracks/{id}/playback-ticket/` | jwtAuth | none | 200, 400, 401, 403, 404, 409, 429, 500 |
+| POST | `/api/v1/tracks/{id}/playback-ticket/` | jwtAuth | application/json: PlaybackTicketRequestRequest; application/x-www-form-urlencoded: PlaybackTicketRequestRequest; multipart/form-data: PlaybackTicketRequestRequest | 200, 400, 401, 403, 404, 409, 429, 500 |
 | POST | `/api/v1/tracks/{id}/publication/` | jwtAuth | application/json: PublicationRequest; application/x-www-form-urlencoded: PublicationRequest; multipart/form-data: PublicationRequest | 200, 400, 401, 403, 404, 409, 429, 500 |
 | DELETE | `/api/v1/tracks/{id}/repost/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | PUT | `/api/v1/tracks/{id}/repost/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |

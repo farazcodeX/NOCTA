@@ -34,6 +34,10 @@ function Controls() {
         Add
       </button>
       <button onClick={player.clear}>Clear</button>
+      <button onClick={() => player.seek(12)}>Seek</button>
+      <button onClick={() => player.play({ ...track, id: 'second' })}>
+        Switch
+      </button>
       <output aria-label="Queue count">{player.queue.length}</output>
       <output aria-label="Player error">{player.error}</output>
     </>
@@ -51,6 +55,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  vi.useRealTimers();
   session.forget();
 });
 it('validates ticket origin, path and query before assigning a media source', () => {
@@ -152,4 +157,127 @@ it('hides resource distinctions and does not surface raw server messages', async
     ),
   );
   expect(document.body).not.toHaveTextContent('credentials');
+});
+
+function setupRenewal() {
+  vi.useFakeTimers();
+  session.set({ access: 'access', refresh: 'refresh' });
+  let issued = 0;
+  request.mockImplementation(async (name, options) => {
+    if (name === 'tracks_retrieve')
+      return { ...track, id: options.parameters.id };
+    if (name === 'tracks_playback_ticket_create')
+      return {
+        url: `/api/v1/tracks/${options.parameters.id}/stream/?ticket=sample-${++issued}`,
+        expires_in: 60,
+      };
+    return { peaks: [] };
+  });
+  const view = render(
+    <PlayerProvider>
+      <Controls />
+    </PlayerProvider>,
+  );
+  return { ...view, audio: view.container.querySelector('audio') };
+}
+const grants = () =>
+  request.mock.calls.filter(
+    ([name]) => name === 'tracks_playback_ticket_create',
+  );
+const advance = (ms) => act(async () => vi.advanceTimersByTimeAsync(ms));
+const click = (name) =>
+  act(async () => fireEvent.click(screen.getByText(name)));
+
+it('warms one ticket at the expiry margin without pausing or replacing healthy audio', async () => {
+  const { audio } = setupRenewal();
+  await click('Start');
+  fireEvent.loadedMetadata(audio);
+  fireEvent.playing(audio);
+  const loads = audio.load.mock.calls.length;
+  await advance(49_999);
+  expect(grants()).toHaveLength(1);
+  await advance(1);
+  expect(grants()).toHaveLength(2);
+  expect(grants()[1][1].payload).toEqual({ ticket: 'sample-1' });
+  expect(audio).toHaveAttribute('src', expect.stringContaining('sample-1'));
+  expect(audio.load).toHaveBeenCalledTimes(loads);
+  expect(audio.pause).toHaveBeenCalledTimes(1);
+  await advance(11_000);
+  await click('Seek');
+  expect(grants()).toHaveLength(2);
+  expect(audio).toHaveAttribute('src', expect.stringContaining('sample-2'));
+  fireEvent.loadedMetadata(audio);
+  expect(audio.currentTime).toBe(12);
+});
+
+it('preserves the current source on a transient failure and keeps one scheduled retry after visibility changes', async () => {
+  const { audio, unmount } = setupRenewal();
+  await click('Start');
+  request.mockRejectedValueOnce({ status: 429, waitSeconds: 4 });
+  await advance(50_000);
+  expect(grants()).toHaveLength(2);
+  expect(audio).toHaveAttribute('src', expect.stringContaining('sample-1'));
+  expect(screen.getByLabelText('Player error')).toBeEmptyDOMElement();
+  fireEvent(document, new Event('visibilitychange'));
+  fireEvent(document, new Event('visibilitychange'));
+  await advance(3999);
+  expect(grants()).toHaveLength(2);
+  await advance(1);
+  expect(grants()).toHaveLength(3);
+  expect(audio).toHaveAttribute('src', expect.stringContaining('sample-1'));
+  unmount();
+  await advance(120_000);
+  expect(grants()).toHaveLength(3);
+});
+
+it('coalesces a delayed renewal with a seek and aborts a stale response on track change', async () => {
+  const { audio } = setupRenewal();
+  await click('Start');
+  let complete;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  );
+  await advance(61_000);
+  fireEvent(document, new Event('visibilitychange'));
+  await click('Seek');
+  await click('Seek');
+  expect(grants()).toHaveLength(2);
+  const signal = grants()[1][1].signal;
+  await click('Switch');
+  expect(signal.aborted).toBe(true);
+  await act(async () =>
+    complete({
+      url: `/api/v1/tracks/${track.id}/stream/?ticket=stale`,
+      expires_in: 60,
+    }),
+  );
+  expect(audio).toHaveAttribute('src', expect.stringContaining('/second/'));
+});
+
+it('recovers after suspension with a bounded new start when renewal proof is too old', async () => {
+  const { audio } = setupRenewal();
+  await click('Start');
+  audio.currentTime = 18;
+  vi.setSystemTime(Date.now() + 130_000);
+  await act(async () => fireEvent.error(audio));
+  expect(grants()).toHaveLength(2);
+  expect(grants()[1][1]).not.toHaveProperty('payload');
+  expect(audio).toHaveAttribute('src', expect.stringContaining('sample-2'));
+  fireEvent.loadedMetadata(audio);
+  expect(audio.currentTime).toBe(18);
+});
+
+it('stops playback on explicit renewal authorization denial', async () => {
+  const { audio } = setupRenewal();
+  await click('Start');
+  request.mockRejectedValueOnce({ status: 403 });
+  await advance(50_000);
+  expect(grants()).toHaveLength(2);
+  expect(audio).not.toHaveAttribute('src');
+  expect(screen.getByLabelText('Player error')).toHaveTextContent(
+    'Track unavailable.',
+  );
 });
