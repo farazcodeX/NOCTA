@@ -10,6 +10,7 @@ from PIL import Image
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
+from apps.accounts.email_delivery import process_one as process_email
 from apps.audio.models import AudioAsset, StorageGarbage
 from apps.audio.services import process_one, upload
 from apps.catalog.models import Playlist, PlaylistItem, Track
@@ -65,6 +66,7 @@ def test_weak_reset_is_validation_error():
     u = user()
     c = APIClient()
     c.post("/api/v1/auth/password-reset/", {"email": u.email})
+    assert process_email()
     token = mail.outbox[-1].body.split()[-1]
     r = c.post("/api/v1/auth/password-reset/confirm/", {"token": token, "password": "123"})
     assert r.status_code == 400
