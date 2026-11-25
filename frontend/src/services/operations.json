@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "e724d3a33fea2fd0f2116edfab40d8844e34cc49330521cf140af4ca2bc1f571",
+  "sha256": "be7d6b5db1c54c1c8b951f49dad4a8b8bdd2d5250328071cf8e9c988ca1fa6a6",
   "operations": {
     "appeals_list": {
       "method": "GET",
@@ -421,6 +421,27 @@
           "jwtAuth": []
         },
         {}
+      ]
+    },
+    "discovery_recommendations_list": {
+      "method": "GET",
+      "path": "/api/v1/discovery/recommendations/",
+      "parameters": [
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
       ]
     },
     "discovery_taxonomy_list": {

@@ -2175,6 +2175,37 @@
         ],
         "type": "object"
       },
+      "PaginatedRecommendationList": {
+        "properties": {
+          "count": {
+            "example": 123,
+            "type": "integer"
+          },
+          "next": {
+            "example": "http://api.example.org/accounts/?page=4",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?page=2",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Recommendation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedReportList": {
         "properties": {
           "count": {
@@ -2811,6 +2842,48 @@
           "impersonation",
           "unsafe",
           "inappropriate"
+        ],
+        "type": "string"
+      },
+      "Recommendation": {
+        "properties": {
+          "artist_details": {
+            "items": {
+              "$ref": "#/components/schemas/ArtistIdentity"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "artwork_url": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "recommendation_reason": {
+            "$ref": "#/components/schemas/RecommendationReasonEnum"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artist_details",
+          "artwork_url",
+          "id",
+          "recommendation_reason",
+          "title"
+        ],
+        "type": "object"
+      },
+      "RecommendationReasonEnum": {
+        "description": "* `followed_artist` - followed_artist\n* `liked_creator` - liked_creator",
+        "enum": [
+          "followed_artist",
+          "liked_creator"
         ],
         "type": "string"
       },
@@ -7985,6 +8058,155 @@
             "jwtAuth": []
           },
           {}
+        ],
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/recommendations/": {
+      "get": {
+        "operationId": "discovery_recommendations_list",
+        "parameters": [
+          {
+            "description": "A page number within the paginated result set.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedRecommendationList"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
         ],
         "tags": [
           "discovery"

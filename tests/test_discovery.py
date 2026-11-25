@@ -496,3 +496,76 @@ def test_m4_upgrade_preserves_active_version_and_session():
         assert not PlaybackSession.objects.exists()
     finally:
         MigrationExecutor(connection).migrate(latest)
+
+
+def test_recommendations_personalized_visibility_order_and_pagination(catalog):
+    from apps.social.models import Follow, Like
+
+    client, owner, listener, seed, _ = catalog
+    users = get_user_model()
+    followed = users.objects.create_user(username="followed", email="followed@example.com")
+    outsider = users.objects.create_user(username="outsider", email="outsider@example.com")
+    private_artist = users.objects.create_user(
+        username="private_artist", email="private@example.com", private=True
+    )
+
+    def candidate(creator, title, **changes):
+        values = {
+            "visibility": "public",
+            "status": "published",
+            "published_at": seed.published_at,
+        }
+        track = Track.objects.create(owner=creator, title=title, **(values | changes))
+        AudioAsset.objects.create(
+            track=track,
+            original_key="original",
+            original_bytes=1,
+            reserved_bytes=1,
+            state="ready",
+        )
+        return track
+
+    url = "/api/v1/discovery/recommendations/"
+    assert client.get(url).status_code == 401
+    client.force_authenticate(listener)
+    assert client.get(url).data["results"] == []
+    liked_peer = candidate(owner, "Liked creator")
+    credited = candidate(outsider, "Public collaboration")
+    credited.artists.add(followed, private_artist)
+    release = candidate(followed, "Followed release")
+    candidate(followed, "Private", visibility="private")
+    candidate(followed, "Draft", status="draft")
+    candidate(followed, "Taken down", taken_down=True)
+    candidate(listener, "Own track").artists.add(followed)
+    unavailable = candidate(followed, "Unavailable")
+    unavailable.audio.delete()
+    private_credit = candidate(outsider, "Private credit only")
+    private_credit.artists.add(private_artist)
+    Follow.objects.create(follower=listener, followee=followed)
+    Follow.objects.create(follower=listener, followee=private_artist)
+    Like.objects.create(user=listener, track=seed)
+
+    with CaptureQueriesContext(connection) as sql:
+        page = client.get(url, {"page_size": 2})
+    assert page.status_code == 200
+    assert page["Cache-Control"] == "private, no-store"
+    assert len(sql) <= 3
+    assert page.data["count"] == 3 and page.data["next"]
+    assert [row["id"] for row in page.data["results"]] == [
+        str(pk) for pk in sorted([release.pk, credited.pk])
+    ]
+    assert {row["recommendation_reason"] for row in page.data["results"]} == {"followed_artist"}
+    assert private_artist.username not in str(page.data)
+    second = client.get(url, {"page_size": 2, "page": 2}).data
+    assert [(row["id"], row["recommendation_reason"]) for row in second["results"]] == [
+        (str(liked_peer.pk), "liked_creator")
+    ]
+    assert client.get(url, {"page_size": 2}).data == page.data
+    client.force_authenticate(outsider)
+    assert client.get(url, {"user": str(listener.pk)}).data["results"] == []
+    client.force_authenticate(listener)
+    Follow.objects.filter(follower=listener, followee=followed).delete()
+    assert [row["id"] for row in client.get(url).data["results"]] == [str(liked_peer.pk)]
+    seed.visibility = "private"
+    seed.save(update_fields=["visibility"])
+    assert client.get(url).data["results"] == []

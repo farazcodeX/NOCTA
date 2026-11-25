@@ -336,3 +336,91 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+
+.discover-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-bottom: var(--s6);
+  border-bottom: 1px solid var(--line);
+}
+.discover-heading h1 {
+  font-size: clamp(2.5rem, 7vw, var(--font-display));
+}
+.discover-heading p {
+  margin-top: var(--s2);
+}
+.discover-links,
+.sleeve-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.discovery-shelf {
+  min-width: 0;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.discovery-shelf ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(9.5rem, 38vw, 13.5rem);
+  gap: var(--s4);
+  list-style: none;
+  margin: 0;
+  padding: var(--s3) var(--s2);
+}
+.discovery-sleeve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-margin-inline: var(--s2);
+}
+.discovery-sleeve .cover-card {
+  width: auto;
+}
+.discovery-sleeve .cover {
+  width: 100%;
+  height: auto;
+  border-bottom: var(--s1) solid var(--line);
+  transition: transform var(--motion);
+}
+.discovery-sleeve h3,
+.discovery-sleeve p {
+  overflow-wrap: anywhere;
+}
+.sleeve-reason {
+  color: var(--ink-secondary);
+  font-size: var(--font-meta);
+}
+.sleeve-actions {
+  margin-top: auto;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .discovery-sleeve .track-navigation:is(:hover, :focus-visible) .cover {
+    transform: translateY(-3px);
+  }
+}
+.discovery-sleeve .cover-card h3,
+.discovery-sleeve .cover-card p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.discovery-sleeve .cover-card h3 {
+  -webkit-line-clamp: 2;
+}
+.discovery-sleeve .cover-card p {
+  -webkit-line-clamp: 1;
+}
+.shelf-placeholder {
+  overflow: hidden;
+  padding-bottom: calc(var(--touch) + var(--s10));
+}
+.shelf-placeholder .placeholder-cover {
+  width: 100%;
+}
