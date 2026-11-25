@@ -387,7 +387,8 @@
   box-shadow: inset 0 1px 1px rgb(255 255 255 / 35%);
   transition: transform var(--motion);
 }
-.material-toggle[aria-pressed='true'] .material-toggle-thumb::before {
+.material-toggle:is([aria-pressed='true'], [aria-checked='true'])
+  .material-toggle-thumb::before {
   transform: translateX(0.875rem);
   background: var(--lavender);
 }

@@ -10,10 +10,11 @@ from apps.catalog.services import lock_actor
 from apps.moderation.policy import require_capability, require_content
 from apps.discovery.queries import public_tracks, public_playlists
 from .models import Follow, Like, Repost, Comment, Activity, Notification
+from .preferences import opted_out
 
 
 def notify(actor, recipient, kind, track=None, comment=None):
-    if actor.pk == recipient.pk:
+    if actor.pk == recipient.pk or opted_out(kind).filter(user_id=recipient.pk).exists():
         return
     target = str(comment.pk) if comment else str(track.pk) if track else str(recipient.pk)
     key = f"{kind}:{actor.pk}:{recipient.pk}:{target}:{timezone.now().date()}"
@@ -172,8 +173,10 @@ def publication(actor, obj):
     )
     if not created:
         return
-    recipients = Follow.objects.filter(followee=actor, follower__is_active=True).values_list(
-        "follower_id", flat=True
+    recipients = (
+        Follow.objects.filter(followee=actor, follower__is_active=True)
+        .exclude(follower_id__in=opted_out(kind))
+        .values_list("follower_id", flat=True)
     )
     batch = []
     for recipient in recipients.iterator(chunk_size=500):

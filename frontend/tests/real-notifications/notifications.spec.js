@@ -461,3 +461,92 @@ test('failed real read request leaves unread state intact and can be retried', a
   await expect(page.locator('.notification-summary')).toContainText('0 unread');
   await actor.close();
 });
+
+for (const width of [375, 768, 1440]) {
+  test(`notification preferences persist and suppress new delivery at ${width}px`, async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({ baseURL });
+    const actor = await context.newPage();
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({
+        reducedMotion: 'reduce',
+        colorScheme: width === 768 ? 'light' : 'dark',
+      });
+      await login(page, 'm3_composer', '/account');
+      await login(actor, 'm3_listener', '/account');
+      const previous = `Before preference ${width}`;
+      await api(actor, 'tracks_comments_create', {
+        parameters: { id: track },
+        payload: { body: previous },
+      });
+      const history = await api(page, 'notifications_list');
+      const before = history.results.find((row) => row.kind === 'comment');
+      expect(before).toBeDefined();
+      await api(page, 'me_notification_preferences_partial_update', {
+        payload: { social: true },
+      });
+      await page.reload();
+      await login(page, 'm3_composer', '/account');
+      const control = page.getByRole('switch', {
+        name: 'Social activity',
+        checked: true,
+      });
+      await control.focus();
+      await expect(control).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(
+        page.getByRole('switch', { name: 'Social activity', checked: false }),
+      ).toBeVisible();
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.notification-preferences')
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+      expect(
+        (
+          await page
+            .getByRole('switch', { name: 'Social activity' })
+            .boundingBox()
+        ).height,
+      ).toBeGreaterThanOrEqual(44);
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await expect(page.getByRole('switch')).toHaveCount(0);
+      await login(page, 'm3_composer', '/account');
+      await expect(
+        page.getByRole('switch', { name: 'Social activity', checked: false }),
+      ).toBeVisible();
+      await expect(
+        actor.getByRole('switch', { name: 'Social activity', checked: true }),
+      ).toBeVisible();
+      await api(actor, 'tracks_comments_create', {
+        parameters: { id: track },
+        payload: { body: `After preference ${width}` },
+      });
+      const after = await api(page, 'notifications_list');
+      expect(after.results.map((row) => row.id)).toEqual(
+        history.results.map((row) => row.id),
+      );
+      expect(
+        (await api(actor, 'notifications_list')).results.some(
+          (row) => row.id === before.id,
+        ),
+      ).toBe(false);
+      await visit(page, '/notifications');
+      await expect(page.locator('main')).toContainText(/commented/i);
+      await api(page, 'me_notification_preferences_partial_update', {
+        payload: { social: true },
+      });
+    } finally {
+      await context.close();
+    }
+  });
+}

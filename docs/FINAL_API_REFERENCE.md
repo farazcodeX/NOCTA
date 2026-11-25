@@ -1,6 +1,6 @@
 # Final API reference
 
-**131 documented API operations.**
+**133 documented API operations.**
 Generated from `docs/openapi.json`; regenerate with `python scripts/export_openapi.py && python scripts/export_api_reference.py`. The schema contains complete field types, bounds, file-upload media types, parameters, response schemas and error envelopes. See REACT_INTEGRATION_GUIDE.md for complete request flows and browser/player security. Existing domain documents remain detailed policy references.
 
 All API paths are versioned under `/api/v1/`. JWT authentication and optional anonymous access follow the security column; staff routes additionally require role permission and MFA as described in MODERATION_API.md. Django Admin is an OTP/CSRF-protected administrative surface, not a React API. No private media filesystem paths are public API inputs.
@@ -43,6 +43,8 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | PUT | `/api/v1/me/` | jwtAuth | application/json: MeRequest; application/x-www-form-urlencoded: MeRequest; multipart/form-data: MeRequest | 200, 400, 401, 403, 409, 429, 500 |
 | GET | `/api/v1/me/content-restrictions/` | reviewJwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/me/likes/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
+| GET | `/api/v1/me/notification-preferences/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
+| PATCH | `/api/v1/me/notification-preferences/` | jwtAuth | application/json: PatchedNotificationPreferenceRequest; application/x-www-form-urlencoded: PatchedNotificationPreferenceRequest; multipart/form-data: PatchedNotificationPreferenceRequest | 200, 400, 401, 403, 409, 429, 500 |
 | GET | `/api/v1/me/playlists/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/me/playlists/shared/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/me/reposts/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |

@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "2763d5da0a26a893db50a74538e7b85109833a6db59b00abc8cb79e4f52245cc",
+  "sha256": "e724d3a33fea2fd0f2116edfab40d8844e34cc49330521cf140af4ca2bc1f571",
   "operations": {
     "appeals_list": {
       "method": "GET",
@@ -678,6 +678,26 @@
           "required": false
         }
       ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_notification_preferences_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/me/notification-preferences/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_notification_preferences_partial_update": {
+      "method": "PATCH",
+      "path": "/api/v1/me/notification-preferences/",
+      "parameters": [],
       "security": [
         {
           "jwtAuth": []

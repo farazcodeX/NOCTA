@@ -1,3 +1,4 @@
+import { NotificationPreferences } from '../features/notifications/NotificationPreferences';
 import { useEffect, useRef, useState } from 'react';
 import {
   Link,
@@ -402,6 +403,7 @@ export function AccountPage() {
           Sign out
         </button>
       </div>
+      <NotificationPreferences />
     </section>
   );
 }

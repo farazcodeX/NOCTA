@@ -24,6 +24,7 @@ urlpatterns += [
 
 
 urlpatterns += [
+    path("me/notification-preferences/", n.NotificationPreferences.as_view()),
     path("notifications/", n.NotificationList.as_view()),
     path("notifications/unread-count/", n.UnreadCount.as_view()),
     path("notifications/read/", n.BulkRead.as_view()),
