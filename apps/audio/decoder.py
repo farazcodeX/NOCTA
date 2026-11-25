@@ -4,6 +4,7 @@ import json
 import math
 import os
 import subprocess
+import tempfile
 
 from django.conf import settings
 
@@ -81,14 +82,30 @@ def run(binary, arguments, source, workspace, *, timeout):
         "/usr/bin/" + binary,
         *arguments,
     ]
-    return subprocess.run(
-        command,
-        capture_output=True,
-        timeout=timeout,
-        check=True,
-        start_new_session=True,
-        env={"PATH": "/usr/bin:/bin", "LANG": "C"},
-    )
+    # Keep decoder output out of the worker heap. Anonymous spool files inherit
+    # the decoder's per-file rlimit and disappear as soon as their handles close.
+    with (
+        tempfile.TemporaryFile(dir=workspace) as stdout,
+        tempfile.TemporaryFile(dir=workspace) as stderr,
+    ):
+        result = subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=stdout,
+            stderr=stderr,
+            timeout=timeout,
+            start_new_session=True,
+            env={"PATH": "/usr/bin:/bin", "LANG": "C"},
+        )
+        if result.returncode:
+            stderr.seek(0)
+            raise subprocess.CalledProcessError(result.returncode, binary, stderr=stderr.read(256))
+        stdout.seek(0)
+        # Only the selected probe fields are consumed; FFmpeg writes media to files.
+        result.stdout = stdout.read(65537)
+        if len(result.stdout) > 65536:
+            raise InvalidMedia("Unexpected decoder response size")
+        return result
 
 
 def inspect(source, workspace):
@@ -114,8 +131,14 @@ def inspect(source, workspace):
     try:
         data = json.loads(result.stdout)
         streams = data["streams"]
+        if not isinstance(data["format"], dict):
+            raise ValueError()
+        if not isinstance(streams, list) or not all(isinstance(s, dict) for s in streams):
+            raise ValueError()
         audio = [s for s in streams if s.get("codec_type") == "audio"]
         if len(audio) != 1 or audio[0]["codec_name"] not in settings.NOCTA_ALLOWED_CODECS:
+            raise ValueError()
+        if any(not isinstance(s.get("disposition", {}), dict) for s in streams):
             raise ValueError()
         if any(
             s.get("codec_type") != "audio" and not s.get("disposition", {}).get("attached_pic")
@@ -139,7 +162,7 @@ def inspect(source, workspace):
             "container": data["format"]["format_name"],
             "bit_depth": int(audio[0].get("bits_per_raw_sample") or 0) or None,
         }
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, OverflowError):
         raise InvalidMedia("Unsupported or invalid audio metadata") from None
 
 

@@ -489,3 +489,143 @@ def test_concurrent_upload_initiation_cannot_overbook_quota(owner):
     owner.refresh_from_db()
     assert owner.used_bytes <= owner.quota_bytes
     assert UploadSession.objects.count() == 1 and reconcile()["mismatched"] == 0
+
+
+def test_superseded_failed_candidate_cannot_retry(owner, tmp_path):
+    data = make_file(tmp_path, "wav").read()
+    t = track(owner)
+    first = staged(client(owner), t, data)
+    with patch("apps.audio.services.inspect", side_effect=OSError):
+        for _ in range(3):
+            assert process_one()
+    newer = staged(client(owner), t, data, replace=True)
+    assert process_one()
+    assert AudioAsset.objects.get(track=t).active_version_id == newer.version_id
+    assert client(owner).post(BASE + f"uploads/{first.pk}/retry/").status_code == 409
+    # A retry accepted by the previous release may already be in the queue.
+    ProcessingJob.objects.filter(version_id=first.version_id).update(state="queued", attempts=0)
+    assert process_one()
+    assert ProcessingJob.objects.get(version_id=first.version_id).error == "superseded"
+    assert AudioAsset.objects.get(track=t).active_version_id == newer.version_id
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_claims_fence_one_attempt(owner, tmp_path):
+    from threading import Barrier
+
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    start = Barrier(2)
+
+    def claim():
+        try:
+            start.wait(timeout=10)
+            claimed = claim_job()
+            return claimed.pk if claimed else None
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        claims = [pool.submit(claim) for _ in range(2)]
+        results = [future.result() for future in claims]
+    job = ProcessingJob.objects.get(version=session.version)
+    assert results.count(job.pk) == results.count(None) == 1
+    assert job.attempts == 1
+
+
+def test_decoder_runtime_limits_and_timeout(tmp_path, settings):
+    source = tmp_path / "original"
+    source.write_bytes(b"fixture")
+    work = tmp_path / "work"
+    work.mkdir()
+    result = run(
+        "prlimit",
+        [
+            "--raw",
+            "--noheadings",
+            "--output",
+            "RESOURCE,SOFT",
+            "--as",
+            "--cpu",
+            "--fsize",
+            "--nofile",
+        ],
+        source,
+        work,
+        timeout=10,
+    )
+    limits = dict(line.split() for line in result.stdout.decode().splitlines())
+    assert {name: int(value) for name, value in limits.items()} == {
+        "AS": settings.NOCTA_MEDIA_MEMORY,
+        "CPU": 600,
+        "FSIZE": settings.NOCTA_MEDIA_SCRATCH,
+        "NOFILE": 64,
+    }
+    import time
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        run("sh", ["-c", "sleep 1; touch /work/output/survived"], source, work, timeout=0.25)
+    time.sleep(1.1)  # A surviving namespace would have written the marker by now.
+    assert not list(work.iterdir())
+
+
+def test_decoder_rejects_oversized_probe_response(tmp_path):
+    from apps.audio.decoder import InvalidMedia
+
+    source = tmp_path / "original"
+    source.touch()
+    work = tmp_path / "work"
+    work.mkdir()
+    with pytest.raises(InvalidMedia):
+        run("python3", ["-c", "print('a' * 65536)"], source, work, timeout=10)
+    assert not list(work.iterdir())
+
+
+def test_resource_termination_retains_source_and_cleans_attempt(owner, tmp_path):
+    t = track(owner)
+    session = staged(client(owner), t, make_file(tmp_path, "wav").read())
+    with patch(
+        "apps.audio.services.run",
+        side_effect=subprocess.CalledProcessError(137, "ffmpeg", stderr=b""),
+    ):
+        for _ in range(3):
+            assert process_one()
+    session.refresh_from_db()
+    assert session.state == "failed" and session.error == "decoder_terminated"
+    assert storage().path(session.version.original_key).is_file()
+    assert not AudioAsset.objects.get(track=t).active_version_id
+    assert not list((storage().root / "work").iterdir())
+    assert not list((storage().root / "playback").iterdir())
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("duration", "3601"),
+        ("duration", "nan"),
+        ("sample_rate", "7999"),
+        ("channels", 9),
+        ("codec_name", "unsupported"),
+        ("bit_rate", float("inf")),
+        ("disposition", "invalid"),
+        ("streams", [None]),
+        ("streams", [{"codec_type": "audio", "codec_name": "mp3"}] * 2),
+    ],
+)
+def test_invalid_probe_fields_fail_closed(tmp_path, field, value):
+    import json
+    from apps.audio.decoder import InvalidMedia, inspect
+
+    audio = {"codec_type": "audio", "codec_name": "mp3", "sample_rate": "44100", "channels": 2}
+    report = {
+        "format": {"duration": "3", "bit_rate": "128000", "format_name": "mp3"},
+        "streams": [audio],
+    }
+    if field == "streams":
+        report[field] = value
+    elif field == "duration":
+        report["format"][field] = value
+    else:
+        audio[field] = value
+    response = subprocess.CompletedProcess([], 0, stdout=json.dumps(report).encode())
+    with patch("apps.audio.decoder.run", return_value=response), pytest.raises(InvalidMedia):
+        inspect(tmp_path / "input", tmp_path)

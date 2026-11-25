@@ -219,6 +219,16 @@ def cancel(user, pk):
     return session
 
 
+def superseded(version):
+    return (
+        AudioAsset.objects.filter(
+            track_id=version.track_id, active_version__created_at__gte=version.created_at
+        )
+        .exclude(active_version=version)
+        .exists()
+    )
+
+
 @transaction.atomic
 def retry(user, pk):
     session = get_object_or_404(UploadSession, pk=pk, user=user)
@@ -226,6 +236,8 @@ def retry(user, pk):
     session = UploadSession.objects.select_for_update().get(pk=pk)
     if session.state != "failed" or session.retries >= MAX_EXPLICIT_RETRIES:
         raise UploadConflict("Only transient failures can be retried, at most three times")
+    if superseded(session.version):
+        raise UploadConflict("A newer version is already active")
     if (
         UploadSession.objects.filter(track_id=session.track_id, state__in=PENDING)
         .exclude(pk=pk)

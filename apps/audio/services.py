@@ -2,6 +2,7 @@
 
 import json
 import math
+import signal
 import subprocess
 import uuid
 from datetime import timedelta
@@ -17,7 +18,7 @@ from apps.catalog.models import Track
 from .decoder import InvalidMedia, inspect, peaks, run
 from .models import AudioAsset, MediaVersion, ProcessingJob, StorageGarbage, UploadSession
 from .storage import storage
-from .uploads import cancel, complete, initiate, receive
+from .uploads import cancel, complete, initiate, receive, superseded
 
 
 def media_path(key):
@@ -169,7 +170,7 @@ def activate(job, metadata, key, waveform, playback_bytes, checksum, profile, re
 
 
 @transaction.atomic
-def fail(job, permanent=False):
+def fail(job, permanent=False, reason="processing_failed", terminal=False):
     try:
         owner, track, current = lock_work(job)
     except (MediaVersion.DoesNotExist, Track.DoesNotExist, get_user_model().DoesNotExist):
@@ -177,7 +178,7 @@ def fail(job, permanent=False):
     if not current:
         return
     version = MediaVersion.objects.select_for_update().get(pk=job.version_id)
-    terminal = permanent or current.attempts >= 3
+    terminal = terminal or permanent or current.attempts >= 3
     if terminal:
         keep = 0 if permanent else version.original_bytes
         owner.used_bytes -= version.reserved_bytes - keep
@@ -188,7 +189,7 @@ def fail(job, permanent=False):
     version.state = ("rejected" if permanent else "failed") if terminal else "queued"
     version.save()
     current.state = "failed" if terminal else "queued"
-    current.error = "invalid_media" if permanent else "processing_failed"
+    current.error = "invalid_media" if permanent else reason
     current.available_at = timezone.now() + timedelta(
         seconds=settings.NOCTA_RETRY_BACKOFF * 2 ** min(current.attempts, 3)
     )
@@ -207,6 +208,9 @@ def process_one():
         return False
     version = MediaVersion.objects.filter(pk=job.version_id).first()
     if not version:
+        return True
+    if superseded(version):
+        fail(job, reason="superseded", terminal=True)
         return True
     store = storage()
     key = "playback/" + str(version.pk) + "-" + str(job.lease_token) + ".mp3"
@@ -260,6 +264,8 @@ def process_one():
             )
             output = work / "playback.mp3"
             verified = inspect(output, work)
+            if verified["codec"] != "mp3":
+                raise InvalidMedia("Invalid playback codec")
             if abs(verified["duration"] - metadata["duration"]) > max(
                 1, metadata["duration"] * 0.02
             ):
@@ -295,7 +301,14 @@ def process_one():
             )
             if sum(p.stat().st_size for p in work.iterdir()) > settings.NOCTA_MEDIA_SCRATCH:
                 raise InvalidMedia("Scratch limit exceeded")
-            waveform = peaks(work / "peaks.pcm")
+            pcm = work / "peaks.pcm"
+            # Mono 8 kHz signed 16-bit PCM must account for the inspected audio.
+            size = pcm.stat().st_size
+            if size % 2 or abs(size / 16000 - metadata["duration"]) > max(
+                1, metadata["duration"] * 0.02
+            ):
+                raise InvalidMedia("Incomplete decoded audio")
+            waveform = peaks(pcm)
             store.put_file(key, output)
             checksum = store.checksum(key)
             if not activate(
@@ -317,12 +330,29 @@ def process_one():
         fail(job, permanent=True)
     except subprocess.CalledProcessError as error:
         store.delete(key)
-        # Missing sandbox capability is an infrastructure failure, never input rejection.
-        fail(
-            job,
-            permanent=error.returncode not in (126, 127, -9)
-            and not error.stderr.startswith(b"bwrap:"),
-        )
+        diagnostic = error.stderr or b""
+        if error.returncode < 0 or error.returncode in (
+            128 + signal.SIGKILL,
+            128 + signal.SIGXCPU,
+            128 + signal.SIGXFSZ,
+        ):
+            fail(job, reason="decoder_terminated")
+        elif error.returncode in (126, 127) or diagnostic.startswith((b"bwrap:", b"prlimit:")):
+            fail(job)
+        elif any(
+            message in diagnostic
+            for message in (
+                b"No space left on device",
+                b"Cannot allocate memory",
+                b"Input/output error",
+            )
+        ):
+            fail(job)
+        else:
+            fail(job, permanent=True)
+    except subprocess.TimeoutExpired:
+        store.delete(key)
+        fail(job, reason="decoder_timeout")
     except (OSError, subprocess.SubprocessError, ValueError):
         store.delete(key)
         fail(job)
