@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { SearchField } from '../../components/Fields';
 import { Action } from '../../components/Action';
 import { CollectionState, SearchResult } from './Collection';
+import { DiscoveryShelf } from './DiscoveryShelf';
+import './search.css';
 import { Taxonomy } from './Taxonomy';
 import {
   categories,
@@ -11,6 +13,37 @@ import {
   searchState,
   useCollection,
 } from './data';
+const groupNames = {
+  track: 'Tracks',
+  artist: 'Artists',
+  profile: 'Profiles',
+  playlist: 'Playlists',
+};
+
+function Explore() {
+  const recent = useCollection(
+    'discovery_tracks_retrieve',
+    { mode: 'recent' },
+    true,
+    6,
+  );
+  return (
+    <div className="search-explore">
+      {(recent.isPending || recent.isError || recent.items.length > 0) && (
+        <DiscoveryShelf
+          title="Recently released"
+          subtitle="Latest in the catalog"
+          result={recent}
+        />
+      )}
+      <div className="taxonomy-pair search-topics">
+        <Taxonomy kind="genre" hideEmpty />
+        <Taxonomy kind="tag" hideEmpty />
+      </div>
+    </div>
+  );
+}
+
 export default function Search() {
   const [params, setParams] = useSearchParams();
   const state = searchState(params);
@@ -20,6 +53,8 @@ export default function Search() {
     setPreviousQuery(state.q);
     setDraft(state.q);
   }
+  const input = useRef(null);
+  const results = useRef(null);
   const timer = useRef(null);
   const urlQuery = state.q;
   useEffect(() => {
@@ -54,56 +89,108 @@ export default function Search() {
     clearTimeout(timer.current);
     update({ q: draft });
   }
+  const current = state.q === draft;
+  const groups = new Map();
+  for (const item of result.items) {
+    if (!groups.has(item.kind)) groups.set(item.kind, []);
+    groups.get(item.kind).push(item);
+  }
+  function navigateMatches(event) {
+    if (
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.nativeEvent.isComposing
+    )
+      return;
+    const links = Array.from(
+      results.current?.querySelectorAll('a.search-result') ?? [],
+    );
+    const index = links.indexOf(event.target);
+    if (event.key === 'Escape') {
+      if (index >= 0) {
+        event.preventDefault();
+        input.current?.focus();
+      } else if (event.target === input.current) {
+        event.preventDefault();
+        setDraft('');
+        update({ q: '' });
+      }
+    } else if (
+      (index >= 0 || event.target === input.current) &&
+      links.length &&
+      current
+    ) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        links[Math.min(index + 1, links.length - 1)].focus();
+      } else if (event.key === 'ArrowUp' && index >= 0) {
+        event.preventDefault();
+        (links[index - 1] || input.current).focus();
+      }
+    }
+  }
   return (
-    <div className="discovery-page search-page">
-      <header className="discovery-page-heading">
-        <small>FIND YOUR SOUND</small>
-        <h1>Search NOCTA</h1>
-        <p>Tracks, artists, profiles and public playlists.</p>
-      </header>
-      <form className="catalog-search material" role="search" onSubmit={submit}>
-        <SearchField
-          label="Search catalog"
-          value={draft}
-          maxLength={200}
-          onChange={(event) => change(event.target.value)}
-          autoComplete="off"
-          enterKeyHint="search"
-        />
-        <button
-          className="action action-subtle"
-          type="button"
-          disabled={!draft}
-          onClick={() => {
-            clearTimeout(timer.current);
-            setDraft('');
-            update({ q: '' });
-          }}
+    <div className="discovery-page search-page" onKeyDown={navigateMatches}>
+      <div className="search-console">
+        <header className="discovery-page-heading">
+          <h1>Search NOCTA</h1>
+          <p>Find tracks, artists and public playlists.</p>
+        </header>
+        <form
+          className="catalog-search material"
+          role="search"
+          onSubmit={submit}
         >
-          Clear
-        </button>
-        <Action type="submit">Search</Action>
-      </form>
-      <div
-        className="search-categories"
-        role="group"
-        aria-label="Search categories"
-      >
-        {categories.map((type) => (
+          <SearchField
+            aria-describedby="search-keyboard-help"
+            ref={input}
+            label="Search catalog"
+            value={draft}
+            maxLength={200}
+            onChange={(event) => change(event.target.value)}
+            autoComplete="off"
+            enterKeyHint="search"
+          />
           <button
-            key={type}
-            className="taxonomy-chip"
-            aria-pressed={state.type === type}
+            className="action action-subtle"
+            type="button"
+            disabled={!draft}
             onClick={() => {
               clearTimeout(timer.current);
-              update({ type, q: draft });
+              setDraft('');
+              update({ q: '' });
             }}
           >
-            {type === 'all'
-              ? 'All results'
-              : `${type[0].toUpperCase()}${type.slice(1)}s`}
+            Clear
           </button>
-        ))}
+          <Action type="submit">Search</Action>
+          <span id="search-keyboard-help" className="visually-hidden">
+            Use the down arrow to browse matching results. Escape returns to
+            search.
+          </span>
+        </form>
+        <div
+          className="search-categories"
+          role="group"
+          aria-label="Search categories"
+        >
+          {categories.map((type) => (
+            <button
+              key={type}
+              className="taxonomy-chip"
+              aria-pressed={state.type === type}
+              onClick={() => {
+                clearTimeout(timer.current);
+                update({ type, q: draft });
+              }}
+            >
+              {type === 'all'
+                ? 'All results'
+                : `${type[0].toUpperCase()}${type.slice(1)}s`}
+            </button>
+          ))}
+        </div>
       </div>
       {state.type === 'track' && (
         <>
@@ -149,30 +236,46 @@ export default function Search() {
           </details>
         </>
       )}
+      {!draft.trim() && state.type === 'all' && <Explore />}
       <section
+        ref={results}
         className="content-section discovery-section"
         aria-label="Search results"
       >
         <div className="section-heading">
-          <h2>Search results</h2>
+          {draft.trim() && <h2>Search results</h2>}
           <p role="status">
-            {!problem && result.isFetching
+            {!current || (!problem && result.isFetching)
               ? 'Searching…'
               : !problem && result.data
                 ? `${result.data.pages[0].count} results`
                 : ''}
           </p>
         </div>
-        {problem ? (
+        {!current ? null : problem ? (
           <p className="search-guidance">{problem}</p>
         ) : (
-          <CollectionState result={result} label="Results">
-            <div className="search-result-list">
-              {result.items.map((item) => (
-                <SearchResult
-                  key={`${item.kind}:${item.entity_id}`}
-                  result={item}
-                />
+          <CollectionState
+            result={result}
+            label="Results"
+            emptyMessage="Try a different title, artist name or category."
+          >
+            <div className="match-groups">
+              {Array.from(groups, ([kind, items]) => (
+                <section
+                  className="match-group"
+                  key={kind}
+                  aria-label={groupNames[kind]}
+                >
+                  <h3>{groupNames[kind]}</h3>
+                  <ul className="search-result-list">
+                    {items.map((item) => (
+                      <li key={item.entity_id}>
+                        <SearchResult result={item} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
             </div>
           </CollectionState>

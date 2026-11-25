@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { CollectionState } from './Collection';
 import { useCollection } from './data';
-export function Taxonomy({ kind, active, onSelect }) {
+export function Taxonomy({ kind, active, onSelect, hideEmpty }) {
   const result = useCollection('discovery_taxonomy_list', { kind });
+  if (hideEmpty && result.isSuccess && !result.items.length) return null;
   return (
     <section
       className="taxonomy"

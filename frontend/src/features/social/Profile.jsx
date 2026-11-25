@@ -143,6 +143,7 @@ function ProfileContents({ username, viewer }) {
   const back = safeDestination(state?.returnTo);
   const backPath = back.split(/[?#]/)[0];
   const fromArtist = Boolean(matchPath('/profiles/:username', backPath));
+  const fromSearch = backPath === '/search';
   const fromDiscovery = backPath === '/discover';
   const [params] = useSearchParams();
   const section = sections.includes(params.get('section'))
@@ -181,9 +182,13 @@ function ProfileContents({ username, viewer }) {
     <div className="social-page">
       <Link
         className="discovery-link"
-        to={fromArtist || fromDiscovery ? back : '/discover'}
+        to={fromArtist || fromDiscovery || fromSearch ? back : '/discover'}
       >
-        {fromArtist ? 'Back to artist' : 'Back to Discover'}
+        {fromArtist
+          ? 'Back to artist'
+          : fromSearch
+            ? 'Back to Search'
+            : 'Back to Discover'}
       </Link>
       <header
         className={`social-profile-hero ${artwork ? 'artist-has-portrait' : ''}`}

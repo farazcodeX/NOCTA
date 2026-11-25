@@ -389,10 +389,12 @@ def test_read_time_credit_privacy_and_live_metadata_update(catalog):
         username="secretperformer", email="secret@example.com", private=True
     )
     t.artists.add(credit)
+    assert c.get("/api/v1/search/", {"q": "moon"}).data["results"][0]["byline"] == owner.username
     assert c.get("/api/v1/search/", {"q": "secretperformer", "type": "track"}).data["count"] == 0
     credit.private = False
     credit.save()
     assert c.get("/api/v1/search/", {"q": "secretperformer", "type": "track"}).data["count"] == 1
+    assert c.get("/api/v1/search/", {"q": "moon"}).data["results"][0]["byline"] == credit.username
     t.title = "Brand New Symphony"
     t.save()
     assert c.get("/api/v1/search/", {"q": "brand new", "type": "track"}).data["count"] == 1

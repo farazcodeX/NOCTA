@@ -3248,6 +3248,10 @@
       },
       "Result": {
         "properties": {
+          "byline": {
+            "readOnly": true,
+            "type": "string"
+          },
           "entity_id": {
             "type": "string"
           },
@@ -3276,6 +3280,7 @@
           }
         },
         "required": [
+          "byline",
           "entity_id",
           "image_url",
           "kind",

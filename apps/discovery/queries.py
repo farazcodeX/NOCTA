@@ -223,6 +223,15 @@ def unified(text, kinds, params):
                 summary=F(description),
                 kind=Value(kind),
                 sort_date=Cast(date, DateTimeField()),
+                byline=Coalesce(
+                    public_profiles()
+                    .filter(credits=OuterRef("pk"))
+                    .order_by("username", "id")
+                    .values("username")[:1],
+                    F("owner__username"),
+                )
+                if kind == "track"
+                else Value("", output_field=CharField()),
                 image_reference=F("avatar" if kind in {"profile", "artist"} else "artwork"),
                 image_identity=F("username")
                 if kind in {"profile", "artist"}
@@ -235,6 +244,7 @@ def unified(text, kinds, params):
                 "kind",
                 "sort_date",
                 "rank",
+                "byline",
                 "image_reference",
                 "image_identity",
             )

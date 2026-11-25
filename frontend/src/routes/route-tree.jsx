@@ -1,6 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import Discover from '../features/discovery/Discover';
-import Search from '../features/discovery/Search';
 import PlaylistDetail from '../features/library/PlaylistDetail';
 import TrackDetail from '../features/track/TrackDetail';
 import AuthPage, { AccountPage } from '../authentication/AuthPages';
@@ -34,6 +33,7 @@ const StudioEditor = deferred(loadEditor, 'StudioEditor');
 const Notifications = deferred(
   () => import('../features/notifications/Notifications'),
 );
+const Search = deferred(() => import('../features/discovery/Search'));
 const Profile = deferred(() => import('../features/social/Profile'));
 const Feed = deferred(() => import('../features/social/Feed'));
 const Library = deferred(() => import('../features/library/Library'));
@@ -45,7 +45,7 @@ export function routeTree() {
     children: [
       { index: true, element: <Welcome /> },
       { path: 'discover', element: <Discover /> },
-      { path: 'search', element: <Search /> },
+      { path: 'search', lazy: Search },
       { path: 'track/:trackId', element: <TrackDetail /> },
       { path: 'playlists/:playlistId', element: <PlaylistDetail /> },
       { path: 'profiles/:username', lazy: Profile },

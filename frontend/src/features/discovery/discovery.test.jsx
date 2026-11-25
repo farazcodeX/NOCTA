@@ -144,7 +144,7 @@ it('debounces typing and synchronizes shareable URL state', async () => {
   const send = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async () => json(empty));
-  renderSearch();
+  renderSearch('/search?q=n');
   vi.useFakeTimers();
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search catalog' }), {
     target: { value: 'night' },
@@ -429,4 +429,23 @@ it('ignores a delayed recommendation response after logout', async () => {
   await waitFor(() => expect(signal.aborted).toBe(true));
   await act(async () => resolveRecommendation(json(collection(featured))));
   expect(screen.queryByRole('region', { name: 'For you' })).toBeNull();
+});
+
+it('keeps pre-query track filters separate from generic exploration', async () => {
+  const send = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => json(empty));
+  renderSearch('/search?type=track&genre=ambient');
+  await waitFor(() => expect(send).toHaveBeenCalled());
+  expect(
+    screen.getByRole('button', { name: 'Clear genre: ambient ×' }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('region', { name: 'Recently released' }),
+  ).toBeNull();
+  expect(
+    send.mock.calls.every(([url]) =>
+      url.pathname.endsWith('/discovery/taxonomy/'),
+    ),
+  ).toBe(true);
 });
