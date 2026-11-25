@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { usePlayer } from './Player';
 import { Action, IconAction } from '../../components/Action';
 import { SurfaceDialog } from '../../components/SurfaceDialog';
-export function PlayTrack({ track }) {
+export function PlayTrack({ track, tone }) {
   const player = usePlayer();
   const active = !!player?.track && player.track.id === track.id;
   return (
     <IconAction
+      tone={tone}
       symbol={active && player.playing ? 'pause' : 'play'}
       label={`${active && player.playing ? 'Pause' : 'Play'} ${track.title}`}
       aria-pressed={active && player.playing}

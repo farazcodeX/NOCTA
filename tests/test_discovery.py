@@ -569,3 +569,48 @@ def test_recommendations_personalized_visibility_order_and_pagination(catalog):
     seed.visibility = "private"
     seed.save(update_fields=["visibility"])
     assert client.get(url).data["results"] == []
+
+
+def test_artist_highlights_rank_qualified_tracks_and_public_co_credits(catalog):
+    client, owner, listener, seed, _ = catalog
+    users = get_user_model()
+    collaborator = users.objects.create_user(username="duet", email="duet@example.com")
+    private = users.objects.create_user(
+        username="private_duet", email="private@example.com", private=True
+    )
+    seed.artists.add(owner, collaborator, private)
+    newest = Track.objects.create(
+        owner=listener,
+        title="Credited release",
+        visibility="public",
+        status="published",
+        published_at=seed.published_at + timedelta(seconds=1),
+    )
+    newest.artists.add(owner, collaborator)
+    AudioAsset.objects.create(
+        track=newest, original_key="original", original_bytes=1, reserved_bytes=1, state="ready"
+    )
+    draft = Track.objects.create(owner=owner, title="Unreleased")
+    draft.artists.add(owner, listener)
+    url = f"/api/v1/users/{owner.username}/artist-highlights/"
+    result = client.get(url).data
+    assert result["latest"]["id"] == str(newest.pk)
+    assert result["track_order"] == "recent"
+    assert [track["id"] for track in result["tracks"]] == [str(newest.pk), str(seed.pk)]
+    assert [artist["username"] for artist in result["related_artists"]] == ["duet"]
+    assert "private_duet" not in str(result)
+    TrackDailyStats.objects.create(track=seed, day=timezone.localdate(), plays=2)
+    with CaptureQueriesContext(connection) as sql:
+        response = client.get(url)
+    assert response.status_code == 200
+    assert len(sql) <= 6
+    assert response.data["track_order"] == "popular"
+    assert [track["id"] for track in response.data["tracks"]] == [str(seed.pk)]
+    assert "score" not in response.data["tracks"][0]
+    assert response["Cache-Control"] == "private, no-store"
+    owner.private = True
+    owner.save(update_fields=["private"])
+    client.force_authenticate(owner)
+    assert client.get(url).status_code == 404
+    empty = client.get("/api/v1/users/unused/artist-highlights/")
+    assert empty.status_code == 404

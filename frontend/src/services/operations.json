@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "be7d6b5db1c54c1c8b951f49dad4a8b8bdd2d5250328071cf8e9c988ca1fa6a6",
+  "sha256": "5f17b3d8ab75a8871b02001b8fe60734dd09d32b3f8ce2ad69fc8db55e05ae76",
   "operations": {
     "appeals_list": {
       "method": "GET",
@@ -2587,6 +2587,23 @@
           "location": "query",
           "required": false
         },
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "users_artist_highlights_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/users/{username}/artist-highlights/",
+      "parameters": [
         {
           "name": "username",
           "location": "path",

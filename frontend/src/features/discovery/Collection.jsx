@@ -82,6 +82,7 @@ export function TrackCard({ track, row = false, index }) {
   );
 }
 export function ArtistCard({ artist }) {
+  const location = useLocation();
   return (
     <ArtistTile
       name={
@@ -90,7 +91,13 @@ export function ArtistCard({ artist }) {
       }
       image={imageUrl(artist.avatar_url)}
       action={
-        <Link className="discovery-link" to={profilePath(artist.username)}>
+        <Link
+          className="discovery-link"
+          to={profilePath(artist.username)}
+          state={{
+            returnTo: location.pathname + location.search + location.hash,
+          }}
+        >
           View profile
           <span className="visually-hidden"> for {artist.username}</span>
         </Link>

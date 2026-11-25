@@ -198,6 +198,40 @@
         ],
         "type": "object"
       },
+      "ArtistHighlights": {
+        "properties": {
+          "latest": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HighlightTrack"
+              }
+            ],
+            "nullable": true
+          },
+          "related_artists": {
+            "items": {
+              "$ref": "#/components/schemas/ArtistIdentity"
+            },
+            "type": "array"
+          },
+          "track_order": {
+            "$ref": "#/components/schemas/TrackOrderEnum"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/HighlightTrack"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "latest",
+          "related_artists",
+          "track_order",
+          "tracks"
+        ],
+        "type": "object"
+      },
       "ArtistIdentity": {
         "properties": {
           "avatar_url": {
@@ -1257,6 +1291,48 @@
         "required": [
           "service",
           "status"
+        ],
+        "type": "object"
+      },
+      "HighlightTrack": {
+        "properties": {
+          "artist_details": {
+            "items": {
+              "$ref": "#/components/schemas/ArtistIdentity"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "artwork_url": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "duration": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artist_details",
+          "artwork_url",
+          "duration",
+          "id",
+          "published_at",
+          "title"
         ],
         "type": "object"
       },
@@ -3584,6 +3660,14 @@
           "updated_at"
         ],
         "type": "object"
+      },
+      "TrackOrderEnum": {
+        "description": "* `popular` - popular\n* `recent` - recent",
+        "enum": [
+          "popular",
+          "recent"
+        ],
+        "type": "string"
       },
       "TrackRequest": {
         "properties": {
@@ -25821,6 +25905,164 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginatedActivityList"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{username}/artist-highlights/": {
+      "get": {
+        "operationId": "users_artist_highlights_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistHighlights"
                 }
               }
             },

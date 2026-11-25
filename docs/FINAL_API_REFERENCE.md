@@ -1,6 +1,6 @@
 # Final API reference
 
-**134 documented API operations.**
+**135 documented API operations.**
 Generated from `docs/openapi.json`; regenerate with `python scripts/export_openapi.py && python scripts/export_api_reference.py`. The schema contains complete field types, bounds, file-upload media types, parameters, response schemas and error envelopes. See REACT_INTEGRATION_GUIDE.md for complete request flows and browser/player security. Existing domain documents remain detailed policy references.
 
 All API paths are versioned under `/api/v1/`. JWT authentication and optional anonymous access follow the security column; staff routes additionally require role permission and MFA as described in MODERATION_API.md. Django Admin is an OTP/CSRF-protected administrative surface, not a React API. No private media filesystem paths are public API inputs.
@@ -135,6 +135,7 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | GET | `/api/v1/users/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/users/{username}/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | GET | `/api/v1/users/{username}/activity/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
+| GET | `/api/v1/users/{username}/artist-highlights/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | GET | `/api/v1/users/{username}/avatar/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | DELETE | `/api/v1/users/{username}/follow/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | PUT | `/api/v1/users/{username}/follow/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
