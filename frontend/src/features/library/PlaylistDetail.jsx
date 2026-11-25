@@ -13,7 +13,7 @@ import { BlankState, Placeholder } from '../../components/Notice';
 import { SurfaceDialog } from '../../components/SurfaceDialog';
 import { CollectionState } from '../discovery/Collection';
 import { usePlayer } from '../playback/Player';
-import { LibraryTrack } from './Library';
+import { LibraryTrack } from './LibraryTrack';
 import { PlaylistForm } from './PlaylistForm';
 import {
   editItem,

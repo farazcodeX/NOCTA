@@ -1,45 +1,62 @@
-import { StaffCapability, StaffFrame, StaffOverview } from './StaffFrame';
-import { Cases, CaseDetail, CaseHistory } from './Cases';
-import {
-  AppealsQueue,
-  AppealDetail,
-  CopyrightQueue,
-  CopyrightDetail,
-} from './Reviews';
-import { AuditQueue, AuditDetail } from './Audit';
+import { deferred } from '../../routes/deferred';
+
+const loadFrame = () => import('./StaffFrame');
+const loadCases = () => import('./Cases');
+const loadReviews = () => import('./Reviews');
+const loadAudit = () => import('./Audit');
+
+const StaffFrame = deferred(loadFrame, 'StaffFrame');
+const StaffOverview = deferred(loadFrame, 'StaffOverview');
+const Cases = deferred(loadCases, 'Cases');
+const CaseDetail = deferred(loadCases, 'CaseDetail');
+const CaseHistory = deferred(loadCases, 'CaseHistory');
+const AppealsQueue = deferred(loadReviews, 'AppealsQueue');
+const AppealDetail = deferred(loadReviews, 'AppealDetail');
+const CopyrightQueue = deferred(loadReviews, 'CopyrightQueue');
+const CopyrightDetail = deferred(loadReviews, 'CopyrightDetail');
+const AuditQueue = deferred(loadAudit, 'AuditQueue');
+const AuditDetail = deferred(loadAudit, 'AuditDetail');
 
 export const staffRoutes = {
   path: 'staff',
-  element: <StaffFrame />,
+  lazy: StaffFrame,
   children: [
-    { index: true, element: <StaffOverview /> },
+    { index: true, lazy: StaffOverview },
     {
-      element: <StaffCapability capability="review_cases" />,
+      lazy: deferred(loadFrame, 'StaffCapability', {
+        capability: 'review_cases',
+      }),
       children: [
-        { path: 'cases', element: <Cases /> },
-        { path: 'cases/:id', element: <CaseDetail /> },
-        { path: 'cases/:id/history', element: <CaseHistory /> },
+        { path: 'cases', lazy: Cases },
+        { path: 'cases/:id', lazy: CaseDetail },
+        { path: 'cases/:id/history', lazy: CaseHistory },
       ],
     },
     {
-      element: <StaffCapability capability="review_copyright" />,
+      lazy: deferred(loadFrame, 'StaffCapability', {
+        capability: 'review_copyright',
+      }),
       children: [
-        { path: 'copyright', element: <CopyrightQueue /> },
-        { path: 'copyright/:id', element: <CopyrightDetail /> },
+        { path: 'copyright', lazy: CopyrightQueue },
+        { path: 'copyright/:id', lazy: CopyrightDetail },
       ],
     },
     {
-      element: <StaffCapability capability="review_appeals" />,
+      lazy: deferred(loadFrame, 'StaffCapability', {
+        capability: 'review_appeals',
+      }),
       children: [
-        { path: 'appeals', element: <AppealsQueue /> },
-        { path: 'appeals/:id', element: <AppealDetail /> },
+        { path: 'appeals', lazy: AppealsQueue },
+        { path: 'appeals/:id', lazy: AppealDetail },
       ],
     },
     {
-      element: <StaffCapability capability="read_audit" />,
+      lazy: deferred(loadFrame, 'StaffCapability', {
+        capability: 'read_audit',
+      }),
       children: [
-        { path: 'audit', element: <AuditQueue /> },
-        { path: 'audit/:id', element: <AuditDetail /> },
+        { path: 'audit', lazy: AuditQueue },
+        { path: 'audit/:id', lazy: AuditDetail },
       ],
     },
   ],

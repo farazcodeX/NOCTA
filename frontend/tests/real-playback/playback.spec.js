@@ -207,3 +207,31 @@ test('signed-in related track starts once and keeps playing across detail naviga
     tickets.filter((request) => !request.postDataJSON()?.ticket),
   ).toHaveLength(1);
 });
+
+test('playing audio and queue survive deferred Library navigation and history', async ({
+  page,
+}) => {
+  await login(page);
+  await page
+    .getByRole('button', { name: 'Play Midnight Run', exact: true })
+    .click();
+  await started(page);
+  const source = await page.locator('audio').getAttribute('src');
+  await page.getByRole('link', { name: 'Library', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Library', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('audio')).toHaveAttribute('src', source);
+  await page.getByRole('button', { name: 'Open queue', exact: true }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Queue' })
+      .getByText('Midnight Run', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close Queue' }).click();
+  await page.goBack();
+  await expect(
+    page.getByRole('heading', { name: 'Midnight Run', exact: true, level: 1 }),
+  ).toBeVisible();
+  await started(page);
+});

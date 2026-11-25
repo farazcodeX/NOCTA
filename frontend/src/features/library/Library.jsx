@@ -1,15 +1,13 @@
 import { SegmentedControl } from '../../components/SegmentedControl';
-import { ReportAction } from '../safety/ReportAction';
+import { LibraryTrack } from './LibraryTrack';
 import { PlaylistArtwork } from './PlaylistArtwork';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useViewer } from '../track/data';
-import { TrackCard, CollectionState } from '../discovery/Collection';
+import { CollectionState } from '../discovery/Collection';
 import { Action } from '../../components/Action';
-import { QueueTrack } from '../playback/Controls';
 import { useLibraryCollection } from './data';
 import { PlaylistForm } from './PlaylistForm';
-import { LikeTrack, AddToPlaylist } from './TrackActions';
 import '../../styles/library.css';
 export function PlaylistCard({ playlist, shared = false }) {
   return (
@@ -28,22 +26,6 @@ export function PlaylistCard({ playlist, shared = false }) {
       <h3>{playlist.title}</h3>
       <p>{playlist.description || `${playlist.visibility} playlist`}</p>
     </Link>
-  );
-}
-export function LibraryTrack({ track, index, children }) {
-  return (
-    <li className="library-track">
-      <TrackCard track={track} row index={index} />
-      <div className="library-track-actions">
-        <QueueTrack track={track} />
-        <LikeTrack track={track} />
-        <AddToPlaylist track={track} />
-        {track.visibility === 'public' && track.status === 'published' && (
-          <ReportAction kind="track" id={track.id} title={track.title} />
-        )}
-        {children}
-      </div>
-    </li>
   );
 }
 function LibraryContents({ viewer }) {

@@ -4,7 +4,7 @@ import { useAccount } from '../../authentication/useAccount';
 import { Cover } from '../../components/Media';
 import { BlankState, Placeholder } from '../../components/Notice';
 import { CollectionState, imageUrl } from '../discovery/Collection';
-import { LibraryTrack } from '../library/Library';
+import { LibraryTrack } from '../library/LibraryTrack';
 import { useViewer } from '../track/data';
 import { FollowControl } from './FollowControl';
 import { ActivityList } from './ActivityList';

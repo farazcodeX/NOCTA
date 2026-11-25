@@ -10,13 +10,23 @@ export function MissingPage() {
     </div>
   );
 }
-export function RouteFailure() {
+export function RouteFailure({ embedded = false }) {
+  const Container = embedded ? 'section' : 'main';
   return (
-    <main className="standalone">
+    <Container className={embedded ? 'column' : 'standalone'}>
       <BlankState error heading="Unable to open this page">
         Return home and try again.
       </BlankState>
+      {embedded && (
+        <button
+          className="action action-subtle"
+          type="button"
+          onClick={() => window.location.reload()}
+        >
+          Reload page
+        </button>
+      )}
       <Link to="/">Back to home</Link>
-    </main>
+    </Container>
   );
 }
