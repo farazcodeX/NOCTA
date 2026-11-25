@@ -31,6 +31,7 @@ def main():
         password.write_text(secrets.token_urlsafe(32))
         password.chmod(0o600)
         values = {
+            "NOCTA_WORKER_PIDS_LIMIT": "",
             "NOCTA_IMAGE": "nocta-local-configuration-check:only",
             "NOCTA_RUNTIME_ENV_FILE": str(env),
             "NOCTA_EMAIL_ENV_FILE": str(email),
@@ -86,6 +87,33 @@ def main():
             assert all(path.startswith("/") for path in item.get("tmpfs", []))
         assert config["networks"]["backend"]["internal"] is True
         assert any("seccomp" in s for s in services["worker"]["security_opt"])
+        audio = services["worker"]
+        assert (audio["cpus"], int(audio["mem_limit"]), audio["pids_limit"]) == (
+            1,
+            768 * 1024**2,
+            64,
+        )
+        with_apparmor = json.loads(
+            subprocess.check_output(
+                [
+                    "docker",
+                    "compose",
+                    "-f",
+                    str(ROOT / "deploy/compose.production.yaml"),
+                    "-f",
+                    str(ROOT / "deploy/compose.apparmor.yaml"),
+                    "config",
+                    "--format",
+                    "json",
+                ],
+                env={**os.environ, **values, "NOCTA_WORKER_PIDS_LIMIT": "80"},
+            )
+        )["services"]["worker"]
+        assert with_apparmor == {
+            **audio,
+            "security_opt": [*audio["security_opt"], "apparmor=nocta-media-ci"],
+            "pids_limit": 80,
+        }
         worker = services["email-worker"]
         assert worker["image"] == services["web"]["image"]
         assert worker["command"] == ["python", "manage.py", "process_email", "--require-release"]

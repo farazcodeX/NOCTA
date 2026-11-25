@@ -2,6 +2,4 @@
 services:
   worker:
     security_opt:
-      - no-new-privileges:true
-      - seccomp=./media-worker-seccomp.json
       - apparmor=nocta-media-ci
