@@ -134,7 +134,10 @@ class Stream(generics.GenericAPIView):
 
         from apps.discovery.events import delivered
 
+        from apps.discovery.history import mark_history_delivery
+
         delivered(request, asset)
+        mark_history_delivery(request, asset)
         if settings.NOCTA_DELIVERY == "nginx":
             response = HttpResponse(content_type="audio/mpeg")
             prefix = "/_protected_head/" if request.method == "HEAD" else "/_protected/"
@@ -228,6 +231,7 @@ Stream.authentication_classes = [PlaybackTicketAuthentication, Authentication]
 
 
 class PlaybackTicketRequest(serializers.Serializer):
+    recently_played = serializers.BooleanField(required=False, default=False)
     ticket = serializers.CharField(required=False, max_length=2048, trim_whitespace=False)
 
 
@@ -246,11 +250,16 @@ class PlaybackTicket(generics.GenericAPIView):
         request=PlaybackTicketRequest,
         responses=inline_serializer(
             name="PlaybackTicket",
-            fields={"url": serializers.CharField(), "expires_in": serializers.IntegerField()},
+            fields={
+                "url": serializers.CharField(),
+                "expires_in": serializers.IntegerField(),
+                "history_session": serializers.UUIDField(required=False),
+                "history_threshold": serializers.FloatField(required=False),
+            },
         ),
     )
     def post(self, request, pk):
-        playable(request, pk)
+        asset = playable(request, pk)
         if request.auth is None:
             raise AuthenticationFailed("Playback tickets require a JWT session")
         valid_session(request.auth, request.user)
@@ -271,13 +280,28 @@ class PlaybackTicket(generics.GenericAPIView):
                 previous = signing.loads(prior, salt=SALT, max_age=2 * settings.NOCTA_PLAYBACK_TTL)
             except signing.BadSignature:
                 raise serializers.ValidationError({"ticket": "Invalid renewal proof."}) from None
+            history_id = previous.pop("history", None)
             if previous != claims:
                 raise serializers.ValidationError({"ticket": "Invalid renewal proof."})
+            if history_id:
+                claims["history"] = history_id
+        history = {}
+        if prior is None and serializer.validated_data["recently_played"]:
+            from apps.discovery.history import start_history
+
+            attempt = start_history(request.user, request.auth, asset)
+            if attempt:
+                claims["history"] = str(attempt.pk)
+                history = {
+                    "history_session": attempt.pk,
+                    "history_threshold": min(5, attempt.duration / 2),
+                }
         token = signing.dumps(claims, salt=SALT)
         response = Response(
             {
                 "url": f"/api/v1/tracks/{pk}/stream/?ticket={token}",
                 "expires_in": settings.NOCTA_PLAYBACK_TTL,
+                **history,
             }
         )
         response["Cache-Control"] = "no-store"

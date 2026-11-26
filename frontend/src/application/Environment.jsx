@@ -18,7 +18,7 @@ export function Environment({ children }) {
   }, [cache]);
   return (
     <QueryClientProvider client={cache}>
-      <PlayerProvider>{children}</PlayerProvider>
+      <PlayerProvider cache={cache}>{children}</PlayerProvider>
     </QueryClientProvider>
   );
 }

@@ -616,3 +616,166 @@ def test_artist_highlights_rank_qualified_tracks_and_public_co_credits(catalog):
     assert client.get(url).status_code == 404
     empty = client.get("/api/v1/users/unused/artist-highlights/")
     assert empty.status_code == 404
+
+
+HISTORY = "/api/v1/me/recently-played/"
+
+
+def history_ticket(client, track):
+    response = client.post(f"/api/v1/tracks/{track.pk}/playback-ticket/", {"recently_played": True})
+    assert response.status_code == 200, response.data
+    return response.data
+
+
+def history_finish(client, ticket, seconds=None):
+    return client.post(
+        f"/api/v1/playback-sessions/{ticket['history_session']}/recently-played/",
+        {"seconds": ticket["history_threshold"] if seconds is None else seconds},
+    )
+
+
+def history_deliver(client, ticket, age=6):
+    response = client.get(ticket["url"], HTTP_RANGE="bytes=0-9")
+    assert response.status_code == 206
+    assert b"".join(response.streaming_content)
+    assert PlaybackSession.objects.filter(
+        pk=ticket["history_session"], delivered_at__isnull=False
+    ).update(delivered_at=timezone.now() - timedelta(seconds=age))
+
+
+def test_history_requires_delivery_progress_and_same_session(catalog):
+    from apps.discovery.models import RecentlyPlayed
+
+    c, owner, listener, track, _ = catalog
+    assert c.get(HISTORY).status_code == 401
+    assert c.delete(HISTORY).status_code == 401
+    assert c.get(f"/api/v1/tracks/{track.pk}/stream/").status_code == 200
+    jwt(c, listener)
+    ticket = history_ticket(c, track)
+    assert history_finish(c, ticket).status_code == 400
+    assert c.head(ticket["url"]).status_code == 200
+    assert c.get(ticket["url"], HTTP_RANGE="bytes=999-").status_code == 416
+    assert history_finish(c, ticket).status_code == 400
+    from urllib.parse import parse_qs, urlsplit
+
+    renewed = c.post(
+        f"/api/v1/tracks/{track.pk}/playback-ticket/",
+        {"ticket": parse_qs(urlsplit(ticket["url"]).query)["ticket"]},
+    )
+    assert renewed.status_code == 200
+    assert "history_session" not in renewed.data
+    assert PlaybackSession.objects.filter(for_history=True).count() == 1
+    ticket["url"] = renewed.data["url"]
+    history_deliver(c, ticket, age=1)
+    assert history_finish(c, ticket).status_code == 400
+    history_deliver(c, ticket)
+    assert history_finish(c, ticket, 4).status_code == 400
+    stranger = APIClient()
+    jwt(stranger, owner)
+    assert history_finish(stranger, ticket).status_code == 404
+    jwt(stranger, listener)
+    assert history_finish(stranger, ticket).status_code == 404
+    assert history_finish(c, ticket).status_code == 204
+    entry = RecentlyPlayed.objects.get()
+    assert history_finish(c, ticket).status_code == 204
+    entry.refresh_from_db()
+    response = c.get(HISTORY)
+    assert response["Cache-Control"] == "private, no-store"
+    assert response.data["results"][0]["track"]["id"] == str(track.pk)
+    assert set(response.data["results"][0]) == {"track", "last_played_at"}
+    assert not PlayCredit.objects.exists()
+    assert not TrackDailyStats.objects.exists()
+    assert (
+        c.post(
+            f"/api/v1/playback-sessions/{ticket['history_session']}/complete/", {"seconds": 30}
+        ).status_code
+        == 404
+    )
+
+
+def test_history_replay_order_retention_and_isolation(catalog, monkeypatch):
+    from apps.discovery.models import RecentlyPlayed
+    from apps.discovery import history
+    from django.db import IntegrityError, transaction
+
+    c, owner, listener, first, _ = catalog
+    second = Track.objects.create(
+        owner=owner, title="Other", visibility="public", status="published"
+    )
+    AudioAsset.objects.filter(track=first).update(duration=4)
+    AudioAsset.objects.create(
+        track=second,
+        original_key="other",
+        playback_key="playback/test.mp3",
+        original_bytes=1,
+        reserved_bytes=1,
+        duration=100,
+        codec="mp3",
+        sample_rate=44100,
+        state="ready",
+    )
+    jwt(c, listener)
+    for track in (first, second, first):
+        ticket = history_ticket(c, track)
+        history_deliver(c, ticket)
+        if track == first:
+            assert ticket["history_threshold"] == 2
+        assert history_finish(c, ticket).status_code == 204
+    assert RecentlyPlayed.objects.count() == 2
+    with pytest.raises(IntegrityError), transaction.atomic():
+        RecentlyPlayed.objects.create(user=listener, track=first, last_played_at=timezone.now())
+    page = c.get(HISTORY, {"page_size": 1})
+    assert page.data["count"] == 2
+    assert page.data["next"]
+    assert page.data["results"][0]["track"]["id"] == str(first.pk)
+    RecentlyPlayed.objects.update(last_played_at=timezone.now())
+    response = c.get(HISTORY)
+    assert [item["track"]["id"] for item in response.data["results"]] == sorted(
+        [str(first.pk), str(second.pk)]
+    )
+    monkeypatch.setattr(history, "HISTORY_LIMIT", 1)
+    final = history_ticket(c, first)
+    history_deliver(c, final)
+    assert history_finish(c, final).status_code == 204
+    assert RecentlyPlayed.objects.get().track_id == first.pk
+    other = APIClient()
+    jwt(other, owner)
+    assert other.get(HISTORY).data["count"] == 0
+    assert other.delete(f"{HISTORY}{first.pk}/").status_code == 204
+    assert other.delete(HISTORY).status_code == 204
+    assert c.get(HISTORY).data["count"] == 1
+    pending = history_ticket(c, first)
+    history_deliver(c, pending)
+    assert c.delete(f"{HISTORY}{first.pk}/").status_code == 204
+    assert history_finish(c, pending).status_code == 404
+    assert c.get(HISTORY).data["count"] == 0
+    for client in (c, other):
+        ticket = history_ticket(client, second)
+        history_deliver(client, ticket)
+        assert history_finish(client, ticket).status_code == 204
+    pending = history_ticket(c, first)
+    history_deliver(c, pending)
+    assert c.delete(HISTORY).status_code == 204
+    assert history_finish(c, pending).status_code == 404
+    assert other.get(HISTORY).data["count"] == 1
+
+
+@pytest.mark.parametrize("change", ["private", "unready", "expired"])
+def test_history_checks_current_eligibility_and_expiry(catalog, change):
+    c, _, listener, track, _ = catalog
+    jwt(c, listener)
+    first = history_ticket(c, track)
+    history_deliver(c, first)
+    assert history_finish(c, first).status_code == 204
+    pending = history_ticket(c, track)
+    history_deliver(c, pending)
+    if change == "private":
+        Track.objects.filter(pk=track.pk).update(visibility="private")
+    elif change == "unready":
+        AudioAsset.objects.filter(track=track).update(state="failed")
+    else:
+        PlaybackSession.objects.filter(pk=pending["history_session"]).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+    assert history_finish(c, pending).status_code == 404
+    assert c.get(HISTORY).data["count"] == (1 if change == "expired" else 0)

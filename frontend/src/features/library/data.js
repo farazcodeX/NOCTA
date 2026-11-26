@@ -3,6 +3,7 @@ import { authClient } from '../../authentication/client';
 import { session } from '../../authentication/session';
 import { apiOrigin } from '../../services/origin';
 import { nextPage, uniqueResults } from '../discovery/data';
+import { historyOperation } from '../playback/history';
 import { validId } from '../track/data';
 
 export const libraryKey = (scope) => ['library', scope];
@@ -17,7 +18,8 @@ export function useLibraryCollection(operation, scope, enabled = true, id) {
     window.location.origin,
   );
   const parameters = id ? { id } : {};
-  const accessSensitive = id || operation === 'me_playlists_shared_list';
+  const accessSensitive =
+    id || [historyOperation, 'me_playlists_shared_list'].includes(operation);
   const result = useInfiniteQuery({
     queryKey: [...libraryKey(scope), operation, id ?? 'me'],
     enabled,
@@ -34,7 +36,14 @@ export function useLibraryCollection(operation, scope, enabled = true, id) {
       if (!Array.isArray(page?.results))
         throw new Error('Unexpected collection response.');
       nextPage(page, operation, origin, parameters);
-      return page;
+      return operation === historyOperation
+        ? {
+            ...page,
+            results: page.results
+              .filter((entry) => entry.track)
+              .map((entry) => ({ ...entry, id: entry.track.id })),
+          }
+        : page;
     },
     getNextPageParam: (last, pages, previous) => {
       const next = nextPage(last, operation, origin, parameters);

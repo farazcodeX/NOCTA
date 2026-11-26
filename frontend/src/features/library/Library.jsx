@@ -1,3 +1,4 @@
+import { RecentlyPlayed } from './RecentlyPlayed';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { LibraryTrack } from './LibraryTrack';
 import { PlaylistArtwork } from './PlaylistArtwork';
@@ -102,6 +103,7 @@ function LibraryContents({ viewer }) {
           </ol>
         </CollectionState>
       </section>
+      <RecentlyPlayed scope={viewer.scope} />
       {create && (
         <PlaylistForm scope={viewer.scope} dismiss={() => setCreate(false)} />
       )}

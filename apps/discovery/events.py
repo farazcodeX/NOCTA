@@ -59,6 +59,7 @@ def delivered(request, asset):
         auth_session=auth,
         track=asset.track_id,
         version_id=asset.active_version_id,
+        for_history=False,
         expires_at__gt=timezone.now(),
     )
     PlaybackSession.objects.filter(pk=session.pk, delivered_at__isnull=True).update(
@@ -70,7 +71,9 @@ def delivered(request, asset):
 def complete(user, token, identifier, seconds):
     get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
     auth = valid_session(token or {}, user, lock=True)
-    session = get_object_or_404(PlaybackSession, pk=identifier, user=user, auth_session=auth)
+    session = get_object_or_404(
+        PlaybackSession, pk=identifier, user=user, auth_session=auth, for_history=False
+    )
     Track.objects.select_for_update(no_key=True).get(pk=session.track_id)
     session = PlaybackSession.objects.select_for_update().get(pk=session.pk)
     get_object_or_404(public_tracks(), pk=session.track_id)

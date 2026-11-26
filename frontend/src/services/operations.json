@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "34faf5ff3dbc799aeb37deef884fd279230ef5a2ff9f7819795e530f4c7e2607",
+  "sha256": "2690c6535451de1a93d47e081fba0292e644aab87a475ba888dd8a02be7bd785",
   "operations": {
     "appeals_list": {
       "method": "GET",
@@ -807,6 +807,53 @@
         }
       ]
     },
+    "me_recently_played_clear": {
+      "method": "DELETE",
+      "path": "/api/v1/me/recently-played/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_recently_played_list": {
+      "method": "GET",
+      "path": "/api/v1/me/recently-played/",
+      "parameters": [
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_recently_played_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/me/recently-played/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
     "me_reposts_list": {
       "method": "GET",
       "path": "/api/v1/me/reposts/",
@@ -1140,6 +1187,22 @@
     "playback_sessions_complete_create": {
       "method": "POST",
       "path": "/api/v1/playback-sessions/{id}/complete/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playback_sessions_recently_played_create": {
+      "method": "POST",
+      "path": "/api/v1/playback-sessions/{id}/recently-played/",
       "parameters": [
         {
           "name": "id",

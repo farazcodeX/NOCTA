@@ -6,12 +6,19 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  createListeningAttempt,
+  observeListening,
+  recordListening,
+} from './history';
 import { authClient } from '../../authentication/client';
 import { session } from '../../authentication/session';
 import { adjacent, readPreferences, streamUrl } from './media';
 const Context = createContext(null);
 export const usePlayer = () => useContext(Context);
-export function PlayerProvider({ children }) {
+export function PlayerProvider({ children, cache }) {
+  const listening = useRef(null);
+  const historyRequests = useRef(new Set());
   const audio = useRef(null),
     request = useRef(null),
     renewal = useRef(null),
@@ -48,7 +55,16 @@ export function PlayerProvider({ children }) {
     ticket.current = null;
     expiresAt.current = 0;
   }
+  function resetListeningSample() {
+    if (listening.current) listening.current.sample = null;
+  }
+  function cancelHistory() {
+    listening.current = null;
+    for (const controller of historyRequests.current) controller.abort();
+    historyRequests.current.clear();
+  }
   function stop() {
+    cancelHistory();
     generation.current++;
     request.current?.abort();
     cancelRenewal();
@@ -82,6 +98,7 @@ export function PlayerProvider({ children }) {
   }, []);
   useEffect(
     () => () => {
+      cancelHistory();
       generation.current++;
       request.current?.abort();
       cancelRenewal();
@@ -105,7 +122,7 @@ export function PlayerProvider({ children }) {
       /* Private browsing remains usable. */
     }
   }, [queue, volume, muted]);
-  async function fetchTicket(item, signal, prior) {
+  async function fetchTicket(item, signal, prior, record = false) {
     const started = Date.now();
     const response = await authClient().request(
       'tracks_playback_ticket_create',
@@ -115,6 +132,7 @@ export function PlayerProvider({ children }) {
         ...(prior && {
           payload: { ticket: new URL(prior.url).searchParams.get('ticket') },
         }),
+        ...(record && { payload: { recently_played: true } }),
       },
     );
     if (
@@ -129,6 +147,8 @@ export function PlayerProvider({ children }) {
       expires: started + lifetime,
       refreshAt: started + lifetime - Math.min(10_000, lifetime / 5),
       lifetime,
+      historyId: response.history_session,
+      historyThreshold: response.history_threshold,
     };
   }
   function schedule(item, at, retried = false) {
@@ -141,6 +161,7 @@ export function PlayerProvider({ children }) {
     );
   }
   function install(item, next, offset) {
+    resetListeningSample();
     pendingSeek.current = offset;
     resume.current = intent.current;
     expiresAt.current = next?.expires ?? Infinity;
@@ -234,6 +255,7 @@ export function PlayerProvider({ children }) {
   }, []);
   async function play(item, offset = 0) {
     if (!item || Date.now() < state.current.retryAt) return;
+    listening.current = null;
     const version = ++generation.current;
     request.current?.abort();
     cancelRenewal();
@@ -249,7 +271,12 @@ export function PlayerProvider({ children }) {
       const detail = await authClient().request('tracks_retrieve', options);
       if (version !== generation.current) return;
       const next = session.read()
-        ? await fetchTicket(item, controller.signal)
+        ? await fetchTicket(
+            item,
+            controller.signal,
+            null,
+            detail.visibility === 'public' && detail.status === 'published',
+          )
         : null;
       if (version !== generation.current) return;
       setTrack(detail);
@@ -260,6 +287,7 @@ export function PlayerProvider({ children }) {
           ? items.map((entry) => (entry.id === detail.id ? detail : entry))
           : [...items, detail].slice(-100),
       );
+      listening.current = createListeningAttempt(next);
       ticket.current = next;
       intent.current = true;
       install(item, next, offset);
@@ -309,6 +337,7 @@ export function PlayerProvider({ children }) {
       void refreshTicket(track, { apply: { offset: next } });
       return;
     }
+    resetListeningSample();
     audio.current.currentTime = next;
     setTime(next);
   }
@@ -445,14 +474,39 @@ export function PlayerProvider({ children }) {
             });
           }
         }}
-        onTimeUpdate={() => setTime(audio.current.currentTime)}
+        onSeeking={resetListeningSample}
+        onTimeUpdate={() => {
+          setTime(audio.current.currentTime);
+          if (
+            observeListening(
+              listening.current,
+              audio.current,
+              performance.now(),
+            )
+          ) {
+            const controller = new AbortController();
+            historyRequests.current.add(controller);
+            void recordListening(
+              listening.current,
+              cache,
+              controller.signal,
+            ).finally(() => historyRequests.current.delete(controller));
+          }
+        }}
         onPlaying={() => {
+          resetListeningSample();
           setPlaying(true);
           setBusy(false);
           setError('');
         }}
-        onPause={() => setPlaying(false)}
-        onWaiting={() => setBusy(true)}
+        onPause={() => {
+          resetListeningSample();
+          setPlaying(false);
+        }}
+        onWaiting={() => {
+          resetListeningSample();
+          setBusy(true);
+        }}
         onCanPlay={() => setBusy(false)}
         onEnded={() => {
           intent.current = false;
@@ -460,6 +514,7 @@ export function PlayerProvider({ children }) {
           else step(1);
         }}
         onError={() => {
+          resetListeningSample();
           if (!audio.current?.getAttribute('src')) return;
           if (
             intent.current &&

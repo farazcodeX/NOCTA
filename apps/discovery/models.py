@@ -12,6 +12,7 @@ class PlaybackSession(Entity):
     delivered_at = models.DateTimeField(null=True)
     expires_at = models.DateTimeField(db_index=True)
     completed = models.BooleanField(default=False)
+    for_history = models.BooleanField(default=False)
 
     class Meta:
         indexes = [models.Index(fields=["user", "created_at"], name="playback_user_created")]
@@ -36,4 +37,20 @@ class TrackDailyStats(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["track", "day"], name="one_track_daily_stat")
+        ]
+
+
+class RecentlyPlayed(Entity):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    track = models.ForeignKey("catalog.Track", on_delete=models.CASCADE)
+    last_played_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "track"], name="recently_played_user_track")
+        ]
+        indexes = [
+            models.Index(
+                fields=["user", "-last_played_at", "track"], name="recently_played_recency"
+            )
         ]

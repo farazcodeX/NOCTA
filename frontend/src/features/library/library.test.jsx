@@ -71,9 +71,13 @@ describe('library contracts and forms', () => {
     request.mockRejectedValue({ status: 503 });
     renderPage(<Library />);
     expect(screen.getByText('Loading Playlists')).toBeInTheDocument();
+    expect(screen.getByText('Loading Recently Played')).toBeInTheDocument();
     expect(await screen.findByText('Couldn’t load playlists')).toBeVisible();
+    expect(
+      await screen.findByText('Couldn’t load recently played'),
+    ).toBeVisible();
     expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(
-      2,
+      3,
     );
   });
   it('creates with verified fields and blocks a second pending submit', async () => {
