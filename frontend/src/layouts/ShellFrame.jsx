@@ -1,3 +1,4 @@
+import '../styles/listening.css';
 import { usePlayer } from '../features/playback/Player';
 import { Outlet, useLocation, useNavigation } from 'react-router-dom';
 import { FloatingNavigation } from './FloatingNavigation';

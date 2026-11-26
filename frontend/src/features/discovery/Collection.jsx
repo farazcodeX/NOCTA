@@ -34,6 +34,11 @@ export function imageUrl(value) {
     return undefined;
   }
 }
+// Only public catalog artwork belongs on decorative surfaces.
+export function artworkStyle(publicUrl) {
+  const url = imageUrl(publicUrl);
+  return url ? { '--catalog-art': `url(${JSON.stringify(url)})` } : undefined;
+}
 export function TrackCard({ track, row = false, index }) {
   const names = (track.artist_details ?? [])
     .map((artist) => artist.name)

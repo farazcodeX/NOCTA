@@ -29,7 +29,11 @@ import {
   signInPath,
 } from '../../authentication/client';
 import { session } from '../../authentication/session';
-import { imageUrl, CollectionState } from '../discovery/Collection';
+import {
+  artworkStyle,
+  imageUrl,
+  CollectionState,
+} from '../discovery/Collection';
 import {
   clock,
   dateLabel,
@@ -456,7 +460,10 @@ function TrackContent({ track, viewer, query }) {
       className={`track-detail ${keyboard ? 'track-keyboard' : ''}`}
       data-opaque={opaque}
     >
-      <header className="track-hero">
+      <header
+        className="track-hero catalog-atmosphere"
+        style={artworkStyle(track.visibility === 'public' && track.artwork_url)}
+      >
         <Artwork track={track} scope={viewer.scope} />
         <div className="track-identity">
           <div className="track-kicker">

@@ -12,7 +12,11 @@ import { ArtistHighlights } from './ArtistHighlights';
 import { useAccount } from '../../authentication/useAccount';
 import { Cover } from '../../components/Media';
 import { BlankState, Placeholder } from '../../components/Notice';
-import { CollectionState, imageUrl } from '../discovery/Collection';
+import {
+  artworkStyle,
+  CollectionState,
+  imageUrl,
+} from '../discovery/Collection';
 import { LibraryTrack } from '../library/LibraryTrack';
 import { useViewer } from '../track/data';
 import { FollowControl } from './FollowControl';
@@ -191,7 +195,8 @@ function ProfileContents({ username, viewer }) {
             : 'Back to Discover'}
       </Link>
       <header
-        className={`social-profile-hero ${artwork ? 'artist-has-portrait' : ''}`}
+        style={artworkStyle(!profile.private && artwork)}
+        className={`catalog-atmosphere social-profile-hero ${artwork ? 'artist-has-portrait' : ''}`}
       >
         <Cover
           url={artwork}

@@ -11,7 +11,7 @@ import { useTrack, useViewer, validId } from '../track/data';
 import { Action } from '../../components/Action';
 import { BlankState, Placeholder } from '../../components/Notice';
 import { SurfaceDialog } from '../../components/SurfaceDialog';
-import { CollectionState } from '../discovery/Collection';
+import { artworkStyle, CollectionState } from '../discovery/Collection';
 import { usePlayer } from '../playback/Player';
 import { LibraryTrack } from './LibraryTrack';
 import { PlaylistForm } from './PlaylistForm';
@@ -185,7 +185,12 @@ function PlaylistContents({ id, viewer }) {
       >
         Back to Library
       </Link>
-      <header className="playlist-hero">
+      <header
+        className="playlist-hero catalog-atmosphere"
+        style={artworkStyle(
+          playlist.visibility === 'public' && playlist.artwork_url,
+        )}
+      >
         <PlaylistArtwork playlist={playlist} />
         <div>
           <p className="library-caption">

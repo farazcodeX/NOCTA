@@ -6,6 +6,7 @@ export function Cover({
   className = '',
   round = false,
   fallback = 'music',
+  onImageError,
 }) {
   const [failed, setFailed] = useState(null);
   return (
@@ -14,7 +15,10 @@ export function Cover({
         <img
           src={url}
           referrerPolicy="no-referrer"
-          onError={() => setFailed(url)}
+          onError={() => {
+            setFailed(url);
+            onImageError?.();
+          }}
           alt={description}
           width="400"
           height="400"

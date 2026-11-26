@@ -54,66 +54,72 @@ export default function Discover() {
           )}
         </div>
       </header>
-      {showPersonalized &&
-        (personalized.isPending ||
-          personalized.isError ||
-          selected.length > 0) && (
+      <div className="discover-workspace">
+        <div className="discover-feed">
+          {showPersonalized &&
+            (personalized.isPending ||
+              personalized.isError ||
+              selected.length > 0) && (
+              <DiscoveryShelf
+                title="For you"
+                subtitle="From your follows and likes"
+                result={{ ...personalized, items: selected }}
+                personalized
+              />
+            )}
           <DiscoveryShelf
-            title="For you"
-            subtitle="From your follows and likes"
-            result={{ ...personalized, items: selected }}
-            personalized
-          />
-        )}
-      <DiscoveryShelf
-        title="Tracks"
-        subtitle={
-          ['trending', 'popular'].includes(mode)
-            ? 'Public listening activity'
-            : 'From the catalog'
-        }
-        result={{
-          ...publicTracks,
-          items: otherTracks.length ? otherTracks : publicTracks.items,
-        }}
-      >
-        <div className="discovery-filters">
-          <label>
-            Browse order
-            <select
-              value={mode}
-              onChange={(event) => {
-                const next = new URLSearchParams(params);
-                next.set('mode', event.target.value);
-                setParams(next);
-              }}
-            >
-              {['trending', 'popular', 'recent', 'oldest'].map((value) => (
-                <option key={value}>{value}</option>
+            title="Tracks"
+            subtitle={
+              ['trending', 'popular'].includes(mode)
+                ? 'Public listening activity'
+                : 'From the catalog'
+            }
+            result={{
+              ...publicTracks,
+              items: otherTracks.length ? otherTracks : publicTracks.items,
+            }}
+          >
+            <div className="discovery-filters">
+              <label>
+                Browse order
+                <select
+                  value={mode}
+                  onChange={(event) => {
+                    const next = new URLSearchParams(params);
+                    next.set('mode', event.target.value);
+                    setParams(next);
+                  }}
+                >
+                  {['trending', 'popular', 'recent', 'oldest'].map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+              </label>
+              {Object.entries(filters).map(([name, value]) => (
+                <button
+                  className="taxonomy-chip"
+                  key={name}
+                  onClick={() => {
+                    const next = new URLSearchParams(params);
+                    next.delete(name);
+                    setParams(next);
+                  }}
+                >
+                  Clear {name}
+                  {name !== 'artist' ? `: ${value}` : ''} ×
+                </button>
               ))}
-            </select>
-          </label>
-          {Object.entries(filters).map(([name, value]) => (
-            <button
-              className="taxonomy-chip"
-              key={name}
-              onClick={() => {
-                const next = new URLSearchParams(params);
-                next.delete(name);
-                setParams(next);
-              }}
-            >
-              Clear {name}
-              {name !== 'artist' ? `: ${value}` : ''} ×
-            </button>
-          ))}
+            </div>
+          </DiscoveryShelf>
         </div>
-      </DiscoveryShelf>
-      <div className="taxonomy-pair">
-        <Taxonomy kind="genre" />
-        <Taxonomy kind="tag" />
+        <div className="discover-context">
+          <div className="taxonomy-pair">
+            <Taxonomy kind="genre" />
+            <Taxonomy kind="tag" />
+          </div>
+          <ArtistCollection />
+        </div>
       </div>
-      <ArtistCollection />
       <PlaylistCollection />
     </div>
   );
