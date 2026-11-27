@@ -383,3 +383,136 @@ test('real populated Home screenshot evidence', async ({ page }, testInfo) => {
     await page.screenshot({ path, fullPage: true });
   }
 });
+
+for (const width of [375, 768, 1024, 1440]) {
+  test(`M21 Discovery shelves at ${width}px preserve playback and navigation`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({
+      reducedMotion: 'reduce',
+      colorScheme: width === 768 ? 'light' : 'dark',
+    });
+    const recommendations = [];
+    page.on('request', (request) => {
+      if (
+        new URL(request.url()).pathname.endsWith('/discovery/recommendations/')
+      )
+        recommendations.push(request.url());
+    });
+    await page.goto('/discover?mode=recent');
+    const tracks = page.getByRole('region', { name: 'Tracks', exact: true });
+    await expect(
+      tracks.getByRole('link', { name: /Midnight Run/ }),
+    ).toBeVisible();
+    await expect(page.getByRole('region', { name: 'For you' })).toHaveCount(0);
+    expect(recommendations).toHaveLength(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+
+    const shelf = tracks.getByRole('group', { name: 'Scroll tracks' });
+    await shelf.focus();
+    await expect(shelf).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await shelf.getByRole('link').last().focus();
+    await expect
+      .poll(() => shelf.evaluate((node) => node.scrollLeft))
+      .toBeGreaterThan(0);
+    await shelf.getByRole('link', { name: /Midnight Run/ }).focus();
+    await expect(
+      shelf.getByRole('link', { name: /Midnight Run/ }),
+    ).toBeFocused();
+
+    if (width === 375) {
+      await tracks
+        .getByRole('button', { name: 'Add Midnight Run to queue' })
+        .click();
+      await tracks
+        .getByRole('button', { name: 'Play Midnight Run', exact: true })
+        .click();
+      const audio = page.locator('audio');
+      await expect
+        .poll(() =>
+          audio.evaluate((node) => !node.paused && node.currentTime > 0),
+        )
+        .toBe(true);
+      const source = await audio.getAttribute('src');
+      await tracks.getByRole('link', { name: /Midnight Run/ }).click();
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Midnight Run' }),
+      ).toBeVisible();
+      await page.getByRole('link', { name: 'Back to discovery' }).click();
+      await expect(page).toHaveURL(/discover\?mode=recent$/);
+      await expect(audio).toHaveAttribute('src', source);
+      await expect(
+        tracks.getByRole('button', { name: 'Pause Midnight Run', exact: true }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Open queue' }).click();
+      await expect(
+        page
+          .getByRole('dialog', { name: 'Queue' })
+          .getByText('Midnight Run', { exact: true }),
+      ).toBeVisible();
+    }
+
+    await page.goto('/auth/sign-in?returnTo=/discover');
+    await page.getByLabel('Username', { exact: true }).fill('m3_listener');
+    await page
+      .getByLabel('Password', { exact: true })
+      .fill('Night-music-4829!long');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).toHaveURL(/\/discover$/);
+    await expect(tracks).toBeVisible();
+    await page
+      .getByRole('link', { name: 'View profile for m3_composer', exact: true })
+      .click();
+    const follow = page.getByRole('button', {
+      name: 'Follow @m3_composer',
+      exact: true,
+    });
+    const following = page.getByRole('button', {
+      name: 'Following @m3_composer',
+      exact: true,
+    });
+    await expect(follow.or(following)).toBeVisible();
+    if (await following.isVisible()) await following.click();
+    await follow.click();
+    await expect(
+      page.getByRole('button', { name: 'Following @m3_composer' }),
+    ).toBeVisible();
+    const response = page.waitForResponse(
+      (entry) =>
+        new URL(entry.url()).pathname.endsWith('/discovery/recommendations/') &&
+        entry.ok(),
+    );
+    await page.getByRole('link', { name: 'Discover', exact: true }).click();
+    const payload = await response;
+    await testInfo.attach('recommendation-response-bytes', {
+      body: String((await payload.body()).length),
+      contentType: 'text/plain',
+    });
+    const personalized = page.getByRole('region', { name: 'For you' });
+    await expect(
+      personalized.getByText('From an account you follow').first(),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    expect(
+      (await new AxeBuilder({ page }).include('main').analyze()).violations,
+    ).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('discovery.png') });
+    await page
+      .getByRole('link', { name: 'View profile for m3_composer', exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: 'Following @m3_composer', exact: true })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Follow @m3_composer', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Discover', exact: true }).click();
+    await expect(personalized).toHaveCount(0);
+  });
+}

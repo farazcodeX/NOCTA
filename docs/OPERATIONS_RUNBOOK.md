@@ -7,6 +7,7 @@ SQL diagnostics or media storage paths through public health responses.
 |---|---|
 | DB unavailable | Check private service health/TLS/auth/storage/connection budget; stop write retries, preserve data, restore only into an isolated target if needed |
 | Low media/disk capacity | Reject new uploads safely, inspect usage/reconciliation dry-run, add durable capacity; never erase evidence or ready media as an emergency shortcut |
+| Account email backlog or failures | Run `operations_status --check` privately to distinguish stale heartbeat, old due work, expired leases, failed and uncertain deliveries. Follow [email recovery](EMAIL_DELIVERY.md#operator-workflow) |
 | Old queue/worker stale | Check worker process, actual decoder preflight, current leases and host policy; restart only the worker you own, allow fencing/expiry, inspect bounded retries |
 | Expired leases/stuck jobs | Confirm old consumer is stopped, inspect job/version state and existing recovery protocol; do not force active media pointers or bypass sandboxing |
 | Repeated processing failure | Inspect safe failure codes/runtime version/quota/storage, reproduce only with synthetic fixtures; do not log user media/decoder output or disable validation |

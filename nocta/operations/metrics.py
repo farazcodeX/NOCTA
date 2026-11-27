@@ -9,6 +9,8 @@ from django.core.cache import cache
 from django.db import connection
 from django.db.models import Count, Min, F
 from django.utils import timezone
+from apps.accounts.email_delivery import delivery_status
+from apps.accounts.email_runtime import STALE_AFTER, heartbeat_age as email_heartbeat_age
 from apps.audio.models import ProcessingJob, UploadSession
 from apps.moderation.models import Case, CopyrightComplaint, AccountEnforcement
 from apps.moderation.policy import active
@@ -34,12 +36,19 @@ def snapshot():
         )
     except (ValueError, TypeError):
         heartbeat_age = None
+    email = delivery_status()
+    email_age = email_heartbeat_age(now)
+    email.update(
+        worker_live=email_age is not None and email_age < STALE_AFTER,
+        heartbeat_age_seconds=email_age,
+    )
     disk = shutil.disk_usage(settings.MEDIA_ROOT)
     from django.contrib.auth import get_user_model
 
     result = {
         "time": now.isoformat(),
         "database": True,
+        "email": email,
         "jobs": counts,
         "queue_oldest_seconds": round(queue_age, 3),
         "expired_leases": stale,
@@ -69,6 +78,17 @@ def snapshot():
             pass
     result.update(backup_ok=backup_ok, backup_age_seconds=backup_age)
     alerts = []
+    if email["due"]:
+        if not email["worker_live"]:
+            alerts.append("email_worker_stale")
+        if email["oldest_due_seconds"] >= STALE_AFTER:
+            alerts.append("email_queue_old")
+    if email["expired_leases"]:
+        alerts.append("email_lease_expired")
+    if email["recent_uncertain"]:
+        alerts.append("email_handoff_uncertain")
+    if email["recent_failed"]:
+        alerts.append("email_delivery_failed")
     if (
         disk.free < settings.NOCTA_ALERT_FREE_BYTES
         or result["storage_free_percent"] < settings.NOCTA_ALERT_FREE_PERCENT

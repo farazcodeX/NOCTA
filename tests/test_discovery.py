@@ -389,10 +389,12 @@ def test_read_time_credit_privacy_and_live_metadata_update(catalog):
         username="secretperformer", email="secret@example.com", private=True
     )
     t.artists.add(credit)
+    assert c.get("/api/v1/search/", {"q": "moon"}).data["results"][0]["byline"] == owner.username
     assert c.get("/api/v1/search/", {"q": "secretperformer", "type": "track"}).data["count"] == 0
     credit.private = False
     credit.save()
     assert c.get("/api/v1/search/", {"q": "secretperformer", "type": "track"}).data["count"] == 1
+    assert c.get("/api/v1/search/", {"q": "moon"}).data["results"][0]["byline"] == credit.username
     t.title = "Brand New Symphony"
     t.save()
     assert c.get("/api/v1/search/", {"q": "brand new", "type": "track"}).data["count"] == 1
@@ -496,3 +498,284 @@ def test_m4_upgrade_preserves_active_version_and_session():
         assert not PlaybackSession.objects.exists()
     finally:
         MigrationExecutor(connection).migrate(latest)
+
+
+def test_recommendations_personalized_visibility_order_and_pagination(catalog):
+    from apps.social.models import Follow, Like
+
+    client, owner, listener, seed, _ = catalog
+    users = get_user_model()
+    followed = users.objects.create_user(username="followed", email="followed@example.com")
+    outsider = users.objects.create_user(username="outsider", email="outsider@example.com")
+    private_artist = users.objects.create_user(
+        username="private_artist", email="private@example.com", private=True
+    )
+
+    def candidate(creator, title, **changes):
+        values = {
+            "visibility": "public",
+            "status": "published",
+            "published_at": seed.published_at,
+        }
+        track = Track.objects.create(owner=creator, title=title, **(values | changes))
+        AudioAsset.objects.create(
+            track=track,
+            original_key="original",
+            original_bytes=1,
+            reserved_bytes=1,
+            state="ready",
+        )
+        return track
+
+    url = "/api/v1/discovery/recommendations/"
+    assert client.get(url).status_code == 401
+    client.force_authenticate(listener)
+    assert client.get(url).data["results"] == []
+    liked_peer = candidate(owner, "Liked creator")
+    credited = candidate(outsider, "Public collaboration")
+    credited.artists.add(followed, private_artist)
+    release = candidate(followed, "Followed release")
+    candidate(followed, "Private", visibility="private")
+    candidate(followed, "Draft", status="draft")
+    candidate(followed, "Taken down", taken_down=True)
+    candidate(listener, "Own track").artists.add(followed)
+    unavailable = candidate(followed, "Unavailable")
+    unavailable.audio.delete()
+    private_credit = candidate(outsider, "Private credit only")
+    private_credit.artists.add(private_artist)
+    Follow.objects.create(follower=listener, followee=followed)
+    Follow.objects.create(follower=listener, followee=private_artist)
+    Like.objects.create(user=listener, track=seed)
+
+    with CaptureQueriesContext(connection) as sql:
+        page = client.get(url, {"page_size": 2})
+    assert page.status_code == 200
+    assert page["Cache-Control"] == "private, no-store"
+    assert len(sql) <= 3
+    assert page.data["count"] == 3 and page.data["next"]
+    assert [row["id"] for row in page.data["results"]] == [
+        str(pk) for pk in sorted([release.pk, credited.pk])
+    ]
+    assert {row["recommendation_reason"] for row in page.data["results"]} == {"followed_artist"}
+    assert private_artist.username not in str(page.data)
+    second = client.get(url, {"page_size": 2, "page": 2}).data
+    assert [(row["id"], row["recommendation_reason"]) for row in second["results"]] == [
+        (str(liked_peer.pk), "liked_creator")
+    ]
+    assert client.get(url, {"page_size": 2}).data == page.data
+    client.force_authenticate(outsider)
+    assert client.get(url, {"user": str(listener.pk)}).data["results"] == []
+    client.force_authenticate(listener)
+    Follow.objects.filter(follower=listener, followee=followed).delete()
+    assert [row["id"] for row in client.get(url).data["results"]] == [str(liked_peer.pk)]
+    seed.visibility = "private"
+    seed.save(update_fields=["visibility"])
+    assert client.get(url).data["results"] == []
+
+
+def test_artist_highlights_rank_qualified_tracks_and_public_co_credits(catalog):
+    client, owner, listener, seed, _ = catalog
+    users = get_user_model()
+    collaborator = users.objects.create_user(username="duet", email="duet@example.com")
+    private = users.objects.create_user(
+        username="private_duet", email="private@example.com", private=True
+    )
+    seed.artists.add(owner, collaborator, private)
+    newest = Track.objects.create(
+        owner=listener,
+        title="Credited release",
+        visibility="public",
+        status="published",
+        published_at=seed.published_at + timedelta(seconds=1),
+    )
+    newest.artists.add(owner, collaborator)
+    AudioAsset.objects.create(
+        track=newest, original_key="original", original_bytes=1, reserved_bytes=1, state="ready"
+    )
+    draft = Track.objects.create(owner=owner, title="Unreleased")
+    draft.artists.add(owner, listener)
+    url = f"/api/v1/users/{owner.username}/artist-highlights/"
+    result = client.get(url).data
+    assert result["latest"]["id"] == str(newest.pk)
+    assert result["track_order"] == "recent"
+    assert [track["id"] for track in result["tracks"]] == [str(newest.pk), str(seed.pk)]
+    assert [artist["username"] for artist in result["related_artists"]] == ["duet"]
+    assert "private_duet" not in str(result)
+    TrackDailyStats.objects.create(track=seed, day=timezone.localdate(), plays=2)
+    with CaptureQueriesContext(connection) as sql:
+        response = client.get(url)
+    assert response.status_code == 200
+    assert len(sql) <= 6
+    assert response.data["track_order"] == "popular"
+    assert [track["id"] for track in response.data["tracks"]] == [str(seed.pk)]
+    assert "score" not in response.data["tracks"][0]
+    assert response["Cache-Control"] == "private, no-store"
+    owner.private = True
+    owner.save(update_fields=["private"])
+    client.force_authenticate(owner)
+    assert client.get(url).status_code == 404
+    empty = client.get("/api/v1/users/unused/artist-highlights/")
+    assert empty.status_code == 404
+
+
+HISTORY = "/api/v1/me/recently-played/"
+
+
+def history_ticket(client, track):
+    response = client.post(f"/api/v1/tracks/{track.pk}/playback-ticket/", {"recently_played": True})
+    assert response.status_code == 200, response.data
+    return response.data
+
+
+def history_finish(client, ticket, seconds=None):
+    return client.post(
+        f"/api/v1/playback-sessions/{ticket['history_session']}/recently-played/",
+        {"seconds": ticket["history_threshold"] if seconds is None else seconds},
+    )
+
+
+def history_deliver(client, ticket, age=6):
+    response = client.get(ticket["url"], HTTP_RANGE="bytes=0-9")
+    assert response.status_code == 206
+    assert b"".join(response.streaming_content)
+    assert PlaybackSession.objects.filter(
+        pk=ticket["history_session"], delivered_at__isnull=False
+    ).update(delivered_at=timezone.now() - timedelta(seconds=age))
+
+
+def test_history_requires_delivery_progress_and_same_session(catalog):
+    from apps.discovery.models import RecentlyPlayed
+
+    c, owner, listener, track, _ = catalog
+    assert c.get(HISTORY).status_code == 401
+    assert c.delete(HISTORY).status_code == 401
+    assert c.get(f"/api/v1/tracks/{track.pk}/stream/").status_code == 200
+    jwt(c, listener)
+    ticket = history_ticket(c, track)
+    assert history_finish(c, ticket).status_code == 400
+    assert c.head(ticket["url"]).status_code == 200
+    assert c.get(ticket["url"], HTTP_RANGE="bytes=999-").status_code == 416
+    assert history_finish(c, ticket).status_code == 400
+    from urllib.parse import parse_qs, urlsplit
+
+    renewed = c.post(
+        f"/api/v1/tracks/{track.pk}/playback-ticket/",
+        {"ticket": parse_qs(urlsplit(ticket["url"]).query)["ticket"]},
+    )
+    assert renewed.status_code == 200
+    assert "history_session" not in renewed.data
+    assert PlaybackSession.objects.filter(for_history=True).count() == 1
+    ticket["url"] = renewed.data["url"]
+    history_deliver(c, ticket, age=1)
+    assert history_finish(c, ticket).status_code == 400
+    history_deliver(c, ticket)
+    assert history_finish(c, ticket, 4).status_code == 400
+    stranger = APIClient()
+    jwt(stranger, owner)
+    assert history_finish(stranger, ticket).status_code == 404
+    jwt(stranger, listener)
+    assert history_finish(stranger, ticket).status_code == 404
+    assert history_finish(c, ticket).status_code == 204
+    entry = RecentlyPlayed.objects.get()
+    assert history_finish(c, ticket).status_code == 204
+    entry.refresh_from_db()
+    response = c.get(HISTORY)
+    assert response["Cache-Control"] == "private, no-store"
+    assert response.data["results"][0]["track"]["id"] == str(track.pk)
+    assert set(response.data["results"][0]) == {"track", "last_played_at"}
+    assert not PlayCredit.objects.exists()
+    assert not TrackDailyStats.objects.exists()
+    assert (
+        c.post(
+            f"/api/v1/playback-sessions/{ticket['history_session']}/complete/", {"seconds": 30}
+        ).status_code
+        == 404
+    )
+
+
+def test_history_replay_order_retention_and_isolation(catalog, monkeypatch):
+    from apps.discovery.models import RecentlyPlayed
+    from apps.discovery import history
+    from django.db import IntegrityError, transaction
+
+    c, owner, listener, first, _ = catalog
+    second = Track.objects.create(
+        owner=owner, title="Other", visibility="public", status="published"
+    )
+    AudioAsset.objects.filter(track=first).update(duration=4)
+    AudioAsset.objects.create(
+        track=second,
+        original_key="other",
+        playback_key="playback/test.mp3",
+        original_bytes=1,
+        reserved_bytes=1,
+        duration=100,
+        codec="mp3",
+        sample_rate=44100,
+        state="ready",
+    )
+    jwt(c, listener)
+    for track in (first, second, first):
+        ticket = history_ticket(c, track)
+        history_deliver(c, ticket)
+        if track == first:
+            assert ticket["history_threshold"] == 2
+        assert history_finish(c, ticket).status_code == 204
+    assert RecentlyPlayed.objects.count() == 2
+    with pytest.raises(IntegrityError), transaction.atomic():
+        RecentlyPlayed.objects.create(user=listener, track=first, last_played_at=timezone.now())
+    page = c.get(HISTORY, {"page_size": 1})
+    assert page.data["count"] == 2
+    assert page.data["next"]
+    assert page.data["results"][0]["track"]["id"] == str(first.pk)
+    RecentlyPlayed.objects.update(last_played_at=timezone.now())
+    response = c.get(HISTORY)
+    assert [item["track"]["id"] for item in response.data["results"]] == sorted(
+        [str(first.pk), str(second.pk)]
+    )
+    monkeypatch.setattr(history, "HISTORY_LIMIT", 1)
+    final = history_ticket(c, first)
+    history_deliver(c, final)
+    assert history_finish(c, final).status_code == 204
+    assert RecentlyPlayed.objects.get().track_id == first.pk
+    other = APIClient()
+    jwt(other, owner)
+    assert other.get(HISTORY).data["count"] == 0
+    assert other.delete(f"{HISTORY}{first.pk}/").status_code == 204
+    assert other.delete(HISTORY).status_code == 204
+    assert c.get(HISTORY).data["count"] == 1
+    pending = history_ticket(c, first)
+    history_deliver(c, pending)
+    assert c.delete(f"{HISTORY}{first.pk}/").status_code == 204
+    assert history_finish(c, pending).status_code == 404
+    assert c.get(HISTORY).data["count"] == 0
+    for client in (c, other):
+        ticket = history_ticket(client, second)
+        history_deliver(client, ticket)
+        assert history_finish(client, ticket).status_code == 204
+    pending = history_ticket(c, first)
+    history_deliver(c, pending)
+    assert c.delete(HISTORY).status_code == 204
+    assert history_finish(c, pending).status_code == 404
+    assert other.get(HISTORY).data["count"] == 1
+
+
+@pytest.mark.parametrize("change", ["private", "unready", "expired"])
+def test_history_checks_current_eligibility_and_expiry(catalog, change):
+    c, _, listener, track, _ = catalog
+    jwt(c, listener)
+    first = history_ticket(c, track)
+    history_deliver(c, first)
+    assert history_finish(c, first).status_code == 204
+    pending = history_ticket(c, track)
+    history_deliver(c, pending)
+    if change == "private":
+        Track.objects.filter(pk=track.pk).update(visibility="private")
+    elif change == "unready":
+        AudioAsset.objects.filter(track=track).update(state="failed")
+    else:
+        PlaybackSession.objects.filter(pk=pending["history_session"]).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+    assert history_finish(c, pending).status_code == 404
+    assert c.get(HISTORY).data["count"] == (1 if change == "expired" else 0)

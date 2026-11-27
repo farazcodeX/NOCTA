@@ -69,17 +69,26 @@ export function useCollection(
   query = {},
   enabled = true,
   size = 12,
+  scope,
 ) {
   const origin = apiOrigin(
     import.meta.env.VITE_API_ORIGIN,
     window.location.origin,
   );
   const result = useInfiniteQuery({
-    queryKey: ['discovery', operation, query, size],
+    queryKey: [
+      'discovery',
+      operation,
+      query,
+      size,
+      ...(scope === undefined ? [] : [scope]),
+    ],
     initialPageParam: 1,
     enabled,
     queryFn: async ({ pageParam, signal }) => {
-      const page = await authClient().anonymous(operation, {
+      const client = authClient();
+      const fetchPage = scope === undefined ? client.anonymous : client.request;
+      const page = await fetchPage(operation, {
         query: { ...query, page: pageParam, page_size: size },
         signal,
       });

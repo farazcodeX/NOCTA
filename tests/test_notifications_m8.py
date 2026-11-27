@@ -179,3 +179,102 @@ def test_notification_pagination_has_bounded_queries(alerts):
     assert not (
         {r["id"] for r in response.data["results"]} & {r["id"] for r in page2.data["results"]}
     )
+
+
+PREFERENCES = "/api/v1/me/notification-preferences/"
+
+
+def test_preferences_defaults_strict_schema_and_independent_sessions(alerts):
+    c, owner, actor, _, _ = alerts
+    from apps.social.models import NotificationPreference
+
+    visitor = APIClient()
+    assert visitor.get(PREFERENCES).status_code == 401
+    assert visitor.patch(PREFERENCES, {"social": False}, format="json").status_code == 401
+    assert c.get(PREFERENCES).data == {"social": True, "music": True}
+    assert not NotificationPreference.objects.exists()
+    for payload in (
+        {},
+        {"social": 0},
+        {"music": "false"},
+        {"social": None},
+        {"email": False},
+        {"user": str(owner.pk)},
+    ):
+        assert c.patch(PREFERENCES, payload, format="json").status_code == 400
+    assert not NotificationPreference.objects.exists()
+    assert c.patch(PREFERENCES, {"social": False}, format="json").data == {
+        "social": False,
+        "music": True,
+    }
+    visitor.force_authenticate(actor)
+    assert visitor.get(PREFERENCES).data == {"social": False, "music": True}
+    visitor.force_authenticate(owner)
+    assert visitor.get(PREFERENCES).data == {"social": True, "music": True}
+    assert visitor.patch(PREFERENCES, {"music": False}, format="json").data == {
+        "social": True,
+        "music": False,
+    }
+    assert c.get(PREFERENCES).data == {"social": False, "music": True}
+
+
+def test_preferences_control_future_events_and_preserve_history(alerts):
+    c, owner, actor, other, track = alerts
+    services.follow(actor, owner.username)
+    existing = Notification.objects.get()
+    c.force_authenticate(owner)
+    assert c.post(f"/api/v1/notifications/{existing.pk}/").status_code == 200
+    existing.refresh_from_db()
+    read_at = existing.read_at
+    c.patch(PREFERENCES, {"social": False}, format="json")
+    services.follow(other, owner.username)
+    services.track_action(actor, track.pk, "like")
+    services.track_action(actor, track.pk, "repost")
+    services.create_comment(actor, track.pk, {"body": "Quiet"})
+    assert list(Notification.objects.filter(recipient=owner).values_list("id", "read_at")) == [
+        (existing.pk, read_at)
+    ]
+    assert c.get("/api/v1/notifications/").data["count"] == 1
+    c.force_authenticate(actor)
+    c.patch(PREFERENCES, {"music": False}, format="json")
+    services.publication(owner, track)
+    assert not Notification.objects.filter(recipient=actor, kind="publish_track").exists()
+    assert Notification.objects.filter(recipient=other, kind="publish_track").exists()
+    c.patch(PREFERENCES, {"music": True}, format="json")
+    services.publication(owner, track)
+    assert not Notification.objects.filter(recipient=actor, kind="publish_track").exists()
+    playlist = Playlist.objects.create(owner=owner, title="Fresh", visibility="public")
+    services.publication(owner, playlist)
+    assert Notification.objects.filter(recipient=actor, kind="publish_playlist").exists()
+    c.force_authenticate(owner)
+    c.patch(PREFERENCES, {"social": True}, format="json")
+    services.track_action(actor, track.pk, "like")  # Duplicate source action stays suppressed.
+    services.create_comment(actor, track.pk, {"body": "New comment"})
+    assert set(Notification.objects.filter(recipient=owner).values_list("kind", flat=True)) == {
+        "follow",
+        "comment",
+    }
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_first_preference_updates_preserve_both_fields(alerts):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import connections
+
+    c, _, actor, _, _ = alerts
+    ready = Barrier(2)
+
+    def update(category):
+        client = APIClient()
+        client.force_authenticate(actor)
+        try:
+            ready.wait(timeout=5)
+            return client.patch(PREFERENCES, {category: False}, format="json").status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(update, ("social", "music"))) == [200, 200]
+    assert c.get(PREFERENCES).data == {"social": False, "music": False}

@@ -54,3 +54,50 @@ class AuthSession(Entity):
                 name="account_session_expiry_after_creation",
             ),
         ]
+
+
+class AccountEmailDelivery(Entity):
+    class State(models.TextChoices):
+        PENDING = "pending"
+        LEASED = "leased"
+        SENDING = "sending"
+        SENT = "sent"
+        FAILED = "failed"
+        UNCERTAIN = "uncertain"
+        CANCELLED = "cancelled"
+
+    challenge = models.OneToOneField(AccountChallenge, on_delete=models.CASCADE)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
+    available_at = models.DateTimeField()
+    lease_until = models.DateTimeField(null=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    retries = models.PositiveSmallIntegerField(default=0)
+    lease_recoveries = models.PositiveSmallIntegerField(default=0)
+    last_failure = models.CharField(max_length=32, blank=True)
+    last_failure_at = models.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["available_at", "id"],
+                condition=models.Q(state="pending"),
+                name="account_email_pending",
+            ),
+            models.Index(
+                fields=["lease_until", "id"],
+                condition=models.Q(state__in=["leased", "sending"]),
+                name="account_email_leased",
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(state__in=["leased", "sending"], lease_until__isnull=False)
+                    | (
+                        ~models.Q(state__in=["leased", "sending"])
+                        & models.Q(lease_until__isnull=True)
+                    )
+                ),
+                name="account_email_lease_state",
+            ),
+        ]

@@ -78,12 +78,17 @@ test('real session ticket, private owner authorization, logout clears media and 
     .click();
   await ticket;
   await started(page);
+  const source = await page.locator('audio').getAttribute('src');
   const renewed = page.waitForResponse(
     (response) =>
       response.url().endsWith('/playback-ticket/') && response.status() === 200,
   );
-  await renewed;
+  const renewalResponse = await renewed;
+  expect(typeof renewalResponse.request().postDataJSON()?.ticket).toBe(
+    'string',
+  );
   await started(page);
+  expect(await page.locator('audio').getAttribute('src')).toBe(source);
   expect(
     await page
       .locator('audio')
@@ -171,4 +176,62 @@ test('queue add, reorder, remove and clear preserve only track IDs', async ({
   await expect(queue.locator('li')).toHaveCount(1);
   await queue.getByRole('button', { name: 'Clear queue', exact: true }).click();
   await expect(queue.getByText('Your queue is empty.')).toBeVisible();
+});
+
+test('signed-in related track starts once and keeps playing across detail navigation', async ({
+  page,
+}) => {
+  const tickets = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/playback-ticket/')) tickets.push(request);
+  });
+  await login(page);
+  const related = page.getByRole('region', { name: 'Related music' });
+  const title = 'Broken cover study';
+  const row = related.getByRole('listitem').filter({ hasText: title });
+  await row.getByRole('button', { name: `Add ${title} to queue` }).click();
+  expect(tickets).toHaveLength(0);
+  await row.getByRole('button', { name: `Play ${title}` }).click();
+  await started(page);
+  await expect(
+    row.getByRole('button', { name: `Pause ${title}` }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  const audio = page.locator('audio');
+  const source = await audio.getAttribute('src');
+  await row.getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+  await expect(audio).toHaveCount(1);
+  await expect(audio).toHaveAttribute('src', source);
+  await started(page);
+  expect(
+    tickets.filter((request) => !request.postDataJSON()?.ticket),
+  ).toHaveLength(1);
+});
+
+test('playing audio and queue survive deferred Library navigation and history', async ({
+  page,
+}) => {
+  await login(page);
+  await page
+    .getByRole('button', { name: 'Play Midnight Run', exact: true })
+    .click();
+  await started(page);
+  const source = await page.locator('audio').getAttribute('src');
+  await page.getByRole('link', { name: 'Library', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Library', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('audio')).toHaveAttribute('src', source);
+  await page.getByRole('button', { name: 'Open queue', exact: true }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Queue' })
+      .getByText('Midnight Run', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close Queue' }).click();
+  await page.goBack();
+  await expect(
+    page.getByRole('heading', { name: 'Midnight Run', exact: true, level: 1 }),
+  ).toBeVisible();
+  await started(page);
 });

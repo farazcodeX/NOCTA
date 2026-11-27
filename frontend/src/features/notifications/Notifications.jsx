@@ -1,5 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Cover } from '../../components/Media';
 import { Action } from '../../components/Action';
@@ -15,7 +20,7 @@ import {
   useUnreadCount,
 } from './data';
 import '../../styles/notifications.css';
-function NotificationRow({ item, busy, read, navigate }) {
+function NotificationRow({ item, busy, read, open }) {
   const destination = notificationDestination(item);
   return (
     <li className="notification-row" data-unread={!item.read_at}>
@@ -50,10 +55,7 @@ function NotificationRow({ item, busy, read, navigate }) {
               return;
             }
             event.preventDefault();
-            if (!busy || item.read_at)
-              read(item, true).then((confirmed) => {
-                if (confirmed) navigate(destination);
-              });
+            if (!busy || item.read_at) void open(item, destination);
           }}
         >
           {item.target_title || `View @${item.actor_name}'s profile`}
@@ -115,6 +117,14 @@ function Center({ viewer }) {
   }
   const cache = useQueryClient();
   const navigate = useNavigate();
+  const { key } = useLocation();
+  const visit = useRef(null);
+  useLayoutEffect(() => {
+    visit.current = {};
+    return () => {
+      visit.current = null;
+    };
+  }, [key]);
   const lock = useRef(false);
   const [notice, setNotice] = useState('');
   const version = useRef(count.dataUpdatedAt);
@@ -147,6 +157,11 @@ function Center({ viewer }) {
     } finally {
       lock.current = false;
     }
+  }
+  async function open(item, destination) {
+    const origin = visit.current;
+    if ((await read(item, true)) && origin && visit.current === origin)
+      navigate(destination);
   }
   async function readAll() {
     if (lock.current || cooling || !count.data?.as_of) return;
@@ -245,7 +260,7 @@ function Center({ viewer }) {
               item={item}
               busy={mutation.isPending || cooling}
               read={read}
-              navigate={navigate}
+              open={open}
             />
           ))}
         </ol>

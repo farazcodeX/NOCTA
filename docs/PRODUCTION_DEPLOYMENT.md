@@ -15,8 +15,8 @@ public production infrastructure.
    PostgreSQL/Nginx default images are pinned to actual inspected digests. Rebuild
    intentionally for distribution security updates; apt package resolution means a
    source rebuild is not a bit-for-bit substitute for a retained release image.
-3. Copy deploy/deployment.env.example and runtime.env.example outside Git into
-   mode0600 files. Provide real values securely. Create separate migration and runtime
+3. Copy the deployment, runtime and email env templates outside Git into
+   mode-0600 files. Put SMTP configuration only in the email env file. Provide real values securely. Create separate migration and runtime
    files with their respective role credentials; do not give runtime the DB owner.
    The initial PostgreSQL administrator password is a separate file secret, never an
    application environment binding. Provide real TLS certificate/key files readable
@@ -30,7 +30,12 @@ public production infrastructure.
    grants after every release so new audit tables keep strict permissions.
 6. On AppArmor hosts load the audited deploy/media-ci.apparmor profile and include
    `-f deploy/compose.apparmor.yaml` for the worker. Never select unconfined or grant
-   SYS_ADMIN. Start web/worker/nginx only after the release step succeeds.
+   SYS_ADMIN. After the release and runtime grants succeed, apply the SMTP
+   network prerequisites below, then start the matching application services:
+
+   ```sh
+   docker compose --env-file /etc/nocta/deployment.env -f deploy/compose.production.yaml --profile email up -d --wait web worker email-worker nginx
+   ```
 7. Run `python scripts/check_production.py --database` in the web container and
    `python scripts/deployment_preflight.py --worker WORKER_ID` from the control plane.
    The strict host preflight checks non-root/read-only/capabilities/seccomp, effective
@@ -47,12 +52,49 @@ are read-only. Explicit memory/CPU limits are initial safety budgets, not measur
 capacity promises. Decoder address-space/CPU/file limits remain. The worker has no
 external network; Django and Nginx see each other only through the edge network.
 
-Updates: announce a write-maintenance window, stop web/worker and scheduled writers,
+Updates: announce a write-maintenance window, stop web, audio, email and scheduled writers,
 take a verified coordinated backup, retain the old release image/config, run additive
-migrations once, reapply grants, run checks, then start matching web/worker versions.
+migrations once, reapply grants, run checks, then start matching web and worker versions.
 Schema rollback is not assumed safe: inspect migration compatibility and recover a
 separate DB/media target if necessary. Never run migrations concurrently from web
 replicas. Keep the old database/media offline until cutover is verified.
+
+## SMTP network and supervision
+
+Set `NOCTA_EMAIL_ENV_FILE` to the private file created from
+`deploy/email.env.example`. Move any legacy SMTP settings out of the shared
+runtime and migration files. The shared runtime file supplies the same database
+identity and Django signing key to web and email. The dedicated file supplies
+the trusted SMTP host, port, authentication, STARTTLS and sender. The worker
+rejects missing settings, disabled TLS, unapplied email migration, or inadequate
+or overprivileged database grants before it claims any delivery.
+
+Provision the external Docker bridge named `nocta-smtp` only after installing a
+host firewall policy for its bridge interface. Use this interface name on the
+single host:
+
+```sh
+docker network create --driver bridge --opt com.docker.network.bridge.name=nocta-smtp nocta-smtp
+```
+
+Docker Compose does not enforce a destination allowlist. In the host's Docker
+forwarding policy, default-deny traffic from this bridge and permit new outbound
+TCP connections only to the configured provider's approved addresses and SMTP
+port. Permit established return traffic and only the host DNS path needed for
+the approved SMTP name. Cover IPv6 too, or leave IPv6 disabled on this network.
+Keep the egress bridge dedicated to the email worker and verify the allow and
+deny paths on the actual host before enabling the email profile. If that policy
+is absent, leave the profile disabled. There is no automatic creation of the
+external network and no change to audio's internal-only network or web's existing
+networks. The worker publishes no port and has no access to media or static files
+via mounts.
+
+Compose supervises the process and checks a private heartbeat. On SIGTERM the
+worker finishes its in-flight delivery cycle and stops taking work. Compose
+allows four minutes before forcing shutdown. If a handoff cannot finish in that
+window, the existing lease and uncertain-handoff rules still apply. Heartbeat
+freshness is evidence of a recent successful loop through the queue, while due
+work age and failure counters show whether mail is progressing.
 
 Actual local topology test: `python scripts/verify_deployment.py --image nocta-m8-production --local-drill`. It uses disposable roles/database/volumes/secrets/certificates,
 binds loopback, and removes only its unique project. Local TLS is not a public TLS audit.

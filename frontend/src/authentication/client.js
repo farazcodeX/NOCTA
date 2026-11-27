@@ -100,3 +100,7 @@ export function safeDestination(value) {
     return '/account';
   return url.pathname + url.search + url.hash;
 }
+
+export function signInPath({ pathname, search, hash }) {
+  return `/auth/sign-in?returnTo=${encodeURIComponent(pathname + search + hash)}`;
+}

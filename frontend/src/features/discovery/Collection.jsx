@@ -1,5 +1,5 @@
 import { profilePath } from '../social/data';
-import { PlayTrack } from '../playback/Controls';
+import { PlayTrack, QueueTrack } from '../playback/Controls';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -33,6 +33,11 @@ export function imageUrl(value) {
   } catch {
     return undefined;
   }
+}
+// Only public catalog artwork belongs on decorative surfaces.
+export function artworkStyle(publicUrl) {
+  const url = imageUrl(publicUrl);
+  return url ? { '--catalog-art': `url(${JSON.stringify(url)})` } : undefined;
 }
 export function TrackCard({ track, row = false, index }) {
   const names = (track.artist_details ?? [])
@@ -82,6 +87,7 @@ export function TrackCard({ track, row = false, index }) {
   );
 }
 export function ArtistCard({ artist }) {
+  const location = useLocation();
   return (
     <ArtistTile
       name={
@@ -90,7 +96,13 @@ export function ArtistCard({ artist }) {
       }
       image={imageUrl(artist.avatar_url)}
       action={
-        <Link className="discovery-link" to={profilePath(artist.username)}>
+        <Link
+          className="discovery-link"
+          to={profilePath(artist.username)}
+          state={{
+            returnTo: location.pathname + location.search + location.hash,
+          }}
+        >
           View profile
           <span className="visually-hidden"> for {artist.username}</span>
         </Link>
@@ -100,13 +112,29 @@ export function ArtistCard({ artist }) {
 }
 export function SearchResult({ result }) {
   const location = useLocation();
+  const state = {
+    returnTo: location.pathname + location.search + location.hash,
+  };
+  const track = {
+    id: result.entity_id,
+    title: result.label,
+    artwork_url: result.image_url,
+    visibility: 'public',
+    artist_details: result.byline ? [{ name: result.byline }] : [],
+  };
   const content = (
     <>
-      <Cover url={imageUrl(result.image_url)} />
+      <Cover
+        url={imageUrl(result.image_url)}
+        round={['profile', 'artist'].includes(result.kind)}
+      />
       <div>
-        <small>{result.kind}</small>
         <h3>{result.label}</h3>
-        {result.summary && <p>{result.summary}</p>}
+        {result.byline ? (
+          <p>@{result.byline}</p>
+        ) : (
+          result.summary && <p>{result.summary}</p>
+        )}
       </div>
     </>
   );
@@ -115,22 +143,29 @@ export function SearchResult({ result }) {
       <Link
         className="search-result track-navigation"
         to={`/track/${encodeURIComponent(result.entity_id)}`}
-        state={{
-          returnTo: location.pathname + location.search + location.hash,
-        }}
+        state={state}
       >
         {content}
       </Link>
       <div className="track-play-action">
-        <PlayTrack track={{ id: result.entity_id, title: result.label }} />
+        <PlayTrack track={track} />
+        <QueueTrack track={track} />
       </div>
     </div>
   ) : result.kind === 'playlist' ? (
-    <Link className="search-result" to={`/playlists/${result.entity_id}`}>
+    <Link
+      className="search-result"
+      state={state}
+      to={`/playlists/${result.entity_id}`}
+    >
       {content}
     </Link>
   ) : (
-    <Link className="search-result" to={profilePath(result.label)}>
+    <Link
+      className="search-result"
+      state={state}
+      to={profilePath(result.label)}
+    >
       {content}
     </Link>
   );

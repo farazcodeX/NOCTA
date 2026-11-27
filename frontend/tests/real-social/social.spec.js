@@ -301,3 +301,111 @@ test('real profile transport failure, retry and loading feedback', async ({
   await shot(page, 'profile-loading');
   await expect(page.getByText('No uploads yet')).toBeVisible();
 });
+
+for (const width of [375, 768, 1024, 1440]) {
+  test(`M22 artist overview and co-credits at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 940 });
+    await page.emulateMedia({
+      reducedMotion: 'reduce',
+      colorScheme: width === 768 ? 'light' : 'dark',
+    });
+    await page.goto(profile);
+    const featured = page.getByRole('region', { name: 'Featured tracks' });
+    const latest = page.getByRole('region', { name: 'Latest release' });
+    const related = page.getByRole('region', { name: 'Related artists' });
+    await expect(
+      featured.getByRole('link', { name: /Midnight Run/ }),
+    ).toBeVisible();
+    await expect(
+      latest.getByRole('link', { name: 'Guest session' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('img', { name: 'Avatar for @m3_composer' }),
+    ).toBeVisible();
+    await expect(related.getByRole('link', { name: /m3_guest/ })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    expect(
+      (await new AxeBuilder({ page }).include('main').analyze()).violations,
+    ).toEqual([]);
+    await page.screenshot({
+      path: testInfo.outputPath('artist.png'),
+      fullPage: true,
+    });
+
+    if (width !== 375) return;
+    await page.getByRole('link', { name: 'Uploads', exact: true }).click();
+    await expect(
+      page.getByRole('link', { name: /Midnight Run/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Guest session', exact: false }),
+    ).toHaveCount(0);
+    await page.getByRole('link', { name: 'Credits', exact: true }).click();
+    await expect(
+      page.getByRole('link', { name: /Guest session/ }),
+    ).toBeVisible();
+
+    await login(page);
+    const follow = page.getByRole('button', {
+      name: 'Follow @m3_composer',
+      exact: true,
+    });
+    const following = page.getByRole('button', {
+      name: 'Following @m3_composer',
+      exact: true,
+    });
+    await follow.click();
+    await expect(following).toBeVisible();
+    await featured
+      .getByRole('button', { name: 'Play Midnight Run', exact: true })
+      .click();
+    const audio = page.locator('audio');
+    await expect
+      .poll(() =>
+        audio.evaluate((node) => !node.paused && node.currentTime > 0),
+      )
+      .toBe(true);
+    const source = await audio.getAttribute('src');
+    await featured
+      .getByRole('button', { name: 'Add Guest session to queue' })
+      .click();
+    await featured.getByRole('link', { name: /Midnight Run/ }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Midnight Run' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Back to profile' }).click();
+    await expect(following).toBeVisible();
+    await expect(audio).toHaveAttribute('src', source);
+    const artistLink = related.getByRole('link', { name: /m3_guest/ });
+    await artistLink.focus();
+    await expect(artistLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('heading', { level: 1, name: /m3_guest/ }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Back to artist' }).click();
+    await expect(following).toBeVisible();
+    await expect(audio).toHaveAttribute('src', source);
+    await page.getByRole('button', { name: 'Open queue' }).click();
+    await expect(
+      page
+        .getByRole('dialog', { name: 'Queue' })
+        .getByText('Guest session', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Close Queue' }).click();
+    await page.getByRole('link', { name: 'Discover', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'For you' })).toBeVisible();
+    await page.goBack();
+    await expect(following).toBeVisible();
+    await following.click();
+    await expect(follow).toBeVisible();
+    await page.getByRole('link', { name: 'Discover', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'For you' })).toHaveCount(0);
+    await login(page);
+    await expect(follow).toBeVisible();
+  });
+}

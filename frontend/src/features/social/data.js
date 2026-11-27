@@ -29,6 +29,17 @@ export function useProfile(username, scope) {
       }),
   });
 }
+export function useArtistHighlights(username, enabled) {
+  return useQuery({
+    queryKey: ['discovery', 'artist-highlights', username],
+    enabled,
+    queryFn: ({ signal }) =>
+      authClient().anonymous('users_artist_highlights_retrieve', {
+        parameters: { username },
+        signal,
+      }),
+  });
+}
 export function useSocialCollection(
   operation,
   scope,

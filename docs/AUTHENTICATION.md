@@ -43,9 +43,12 @@ The existing AccountChallenge design is retained: `secrets.token_urlsafe(48)` ra
 
 Issuance locks User, consumes every outstanding challenge of the same purpose and creates the replacement. Consumption locks User before challenge, rechecks eligibility/expiry and consumes it atomically. Wrong purpose, expiry, reuse, malformed/unknown token and inactive account are rejected. Resend uses the same verification service; verified/unknown/inactive accounts receive identical202 responses and no eligible email. Concurrent sends can arrive out of order; only the latest **issued** token is valid.
 
-Email is sent by a small service through the configured Django backend **after the user-lock transaction**. Dev uses console and tests locmem; production uses SMTP with environment settings and bounded timeout(default5s). Token appears only in the email body, never a production application log. No request Host is used to build a token URL. SMTP/OSError/zero-delivery failures consume that particular challenge, log a safe failure event and still return generic202. Users can resend. Delivery is synchronous and not durably queued; a crash between database commit and email send can require resend. A durable outbox/async delivery is later work, not implemented here.
+M13 queues email intent in the same transaction as the challenge. A separate
+worker uses the configured Django email backend. The request retains its generic
+202 response and performs no SMTP work. See [Account email delivery](EMAIL_DELIVERY.md)
+for token derivation, retry, worker recovery and operations.
 
-Reset confirms a strong new password, invalidates the challenge and all sessions, and allows login only with the new password. Optional password confirmation follows registration compatibility. Known/unknown/inactive reset requests share status/message. Synchronous SMTP latency and failures can still create timing differences; no constant-time enumeration guarantee is claimed. Throttles and short timeouts reduce abuse but do not eliminate timing analysis.
+Reset confirms a strong new password, invalidates the challenge and all sessions, and allows login only with the new password. Optional password confirmation follows registration compatibility. Known/unknown/inactive reset requests share status/message. Database work can still differ between eligible and ineligible requests. The existing throttles still apply.
 
 ## Rate limits, privacy and operations
 

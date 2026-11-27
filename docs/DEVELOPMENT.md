@@ -12,7 +12,7 @@ Supported local file format: UTF-8 KEY=value, optional `export`, single/double q
 
 ## Settings and supported variables
 
-Base settings contain shared apps, middleware and DRF conventions. Development explicitly enables DEBUG and console email. Test settings retain a dedicated fake secret default, in-memory email/cache, fast test-only hashing and disabled global throttles. Production fixes DEBUG false, enforces restrictive settings and uses SMTP. Never run the test settings publicly or describe its hashing as production security.
+Base settings contain shared apps, middleware and DRF conventions. Development explicitly enables DEBUG and private file-based email capture. Test settings retain a dedicated fake secret default, in-memory email/cache, fast test-only hashing and disabled global throttles. Production fixes DEBUG false, enforces restrictive settings and uses SMTP. Never run the test settings publicly or describe its hashing as production security.
 
 | Variables | Semantics |
 |---|---|
@@ -68,7 +68,7 @@ Health's successful JSON remains stable. Operational probes deliberately bypass 
 
 ## Logging and production limits
 
-Request middleware generates a new 32-character request ID (untrusted inbound IDs are ignored), adds X-Request-ID, and emits method/status/time. JSON formatter suppresses free-form messages, request URLs/bodies, exception messages and tracebacks for Django/application logs because they can contain playback tickets or credentials. Non-request errors identify logger/severity/exception class where available. This sacrifices stacktrace detail; restricted, scrubbed error aggregation is later production work. Do not log secrets yourself or assume this formatter secures third-party output or stdout. Gunicorn/ingress access logs require their own query-string redaction; Django development exception pages and console mail are local-only and can contain sensitive information.
+Request middleware generates a new 32-character request ID (untrusted inbound IDs are ignored), adds X-Request-ID, and emits method/status/time. JSON formatter suppresses free-form messages, request URLs/bodies, exception messages and tracebacks for Django/application logs because they can contain playback tickets or credentials. Non-request errors identify logger/severity/exception class where available. This sacrifices stacktrace detail; restricted, scrubbed error aggregation is later production work. Do not log secrets yourself or assume this formatter secures third-party output or stdout. Gunicorn/ingress access logs require their own query-string redaction; Django development exception pages and captured mail are local-only and can contain sensitive information.
 
 Production requires nonblank DB configuration, strong secret, explicit hosts, HTTPS CORS/CSRF origins and nginx delivery. Secure cookies, SSL redirect, HSTS and no-referrer are configured. Enable proxy trust only when ingress overwrites forwarded headers and direct backend access is blocked. Keep an internal media alias; no public media directory. Choose HSTS include-subdomains/preload only after checking domain ownership and operational implications (baseline settings retained).
 
@@ -96,7 +96,11 @@ Run `uv run python scripts/bootstrap.py` before starting M2 processes; migration
 
 Rates use a positive integer followed by `/second`, `/minute`, `/hour` or `/day`; combined budgets use the strictest current limit. Operation limits use IP, plus HMAC-normalized username/email where provided. The existing database cache must be initialized in dev/prod; locmem is test-only. Keep proxy count0 until trusted ingress header rewriting is configured. Own-profile reads/edits retain existing global user limits; auth/session endpoints have explicit sensitive-operation limits.
 
-Dev console and test locmem email backends remain. Production SMTP requires EMAIL_HOST/PORT/USER/PASSWORD, TLS and sender configuration injected securely; no provider credentials were requested/committed. SMTP failures receive generic202 and safe logging; users resend because no durable email queue is implemented. Never expose dev console mail/debug output publicly. Schedule `flushexpiredtokens` for SimpleJWT metadata and choose session/challenge retention before purging those rows; expiry checks do not depend on cleanup.
+Run `uv run python manage.py process_email` alongside the development web
+process to deliver account messages to the private `var/mail/` mailbox. Tests
+use locmem. See [Account email delivery](EMAIL_DELIVERY.md) for setup and
+worker checks. Schedule `flushexpiredtokens` for SimpleJWT metadata and choose
+session/challenge retention before purging those rows.
 
 New account tests run through the same `scripts/check_backend.py` command; no new dependency/install step is needed. API examples and detailed rollout/revocation limitations: [authentication](AUTHENTICATION.md) and [account/profile API](ACCOUNT_AND_PROFILE_API.md). Existing M1 production limits still apply; M2 is not production deployment certification.
 

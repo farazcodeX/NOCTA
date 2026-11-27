@@ -1,6 +1,6 @@
 # Final API reference
 
-**129 documented API operations.**
+**139 documented API operations.**
 Generated from `docs/openapi.json`; regenerate with `python scripts/export_openapi.py && python scripts/export_api_reference.py`. The schema contains complete field types, bounds, file-upload media types, parameters, response schemas and error envelopes. See REACT_INTEGRATION_GUIDE.md for complete request flows and browser/player security. Existing domain documents remain detailed policy references.
 
 All API paths are versioned under `/api/v1/`. JWT authentication and optional anonymous access follow the security column; staff routes additionally require role permission and MFA as described in MODERATION_API.md. Django Admin is an OTP/CSRF-protected administrative surface, not a React API. No private media filesystem paths are public API inputs.
@@ -32,6 +32,7 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | GET | `/api/v1/discovery/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | GET | `/api/v1/discovery/artists/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/discovery/playlists/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
+| GET | `/api/v1/discovery/recommendations/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/discovery/taxonomy/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/discovery/tracks/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | GET | `/api/v1/feed/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
@@ -43,7 +44,13 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | PUT | `/api/v1/me/` | jwtAuth | application/json: MeRequest; application/x-www-form-urlencoded: MeRequest; multipart/form-data: MeRequest | 200, 400, 401, 403, 409, 429, 500 |
 | GET | `/api/v1/me/content-restrictions/` | reviewJwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/me/likes/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
+| GET | `/api/v1/me/notification-preferences/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
+| PATCH | `/api/v1/me/notification-preferences/` | jwtAuth | application/json: PatchedNotificationPreferenceRequest; application/x-www-form-urlencoded: PatchedNotificationPreferenceRequest; multipart/form-data: PatchedNotificationPreferenceRequest | 200, 400, 401, 403, 409, 429, 500 |
 | GET | `/api/v1/me/playlists/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
+| GET | `/api/v1/me/playlists/shared/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
+| DELETE | `/api/v1/me/recently-played/` | jwtAuth | none | 204, 400, 401, 403, 409, 429, 500 |
+| GET | `/api/v1/me/recently-played/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
+| DELETE | `/api/v1/me/recently-played/{id}/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | GET | `/api/v1/me/reposts/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/me/restrictions/` | reviewJwtAuth | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/me/sessions/` | jwtAuth | none | 200, 400, 401, 403, 429, 500 |
@@ -60,6 +67,7 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | GET | `/api/v1/notifications/{id}/` | jwtAuth | none | 200, 400, 401, 403, 404, 429, 500 |
 | POST | `/api/v1/notifications/{id}/` | jwtAuth | none | 200, 400, 401, 403, 404, 409, 429, 500 |
 | POST | `/api/v1/playback-sessions/{id}/complete/` | jwtAuth | application/json: CompletionRequest; application/x-www-form-urlencoded: CompletionRequest; multipart/form-data: CompletionRequest | 200, 400, 401, 403, 404, 409, 429, 500 |
+| POST | `/api/v1/playback-sessions/{id}/recently-played/` | jwtAuth | application/json: HistoryProgressRequest; application/x-www-form-urlencoded: HistoryProgressRequest; multipart/form-data: HistoryProgressRequest | 204, 400, 401, 403, 404, 409, 429, 500 |
 | GET | `/api/v1/playlists/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
 | POST | `/api/v1/playlists/` | jwtAuth | application/json: PlaylistRequest; application/x-www-form-urlencoded: PlaylistRequest; multipart/form-data: PlaylistRequest | 201, 400, 401, 403, 409, 429, 500 |
 | DELETE | `/api/v1/playlists/{id}/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
@@ -68,6 +76,7 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | PUT | `/api/v1/playlists/{id}/` | jwtAuth | application/json: PlaylistRequest; application/x-www-form-urlencoded: PlaylistRequest; multipart/form-data: PlaylistRequest | 200, 400, 401, 403, 404, 409, 429, 500 |
 | GET | `/api/v1/playlists/{id}/artwork/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | DELETE | `/api/v1/playlists/{id}/collaborators/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
+| GET | `/api/v1/playlists/{id}/collaborators/` | jwtAuth | none | 200, 400, 401, 403, 404, 429, 500 |
 | PUT | `/api/v1/playlists/{id}/collaborators/` | jwtAuth | application/json: CollaboratorRequest; application/x-www-form-urlencoded: CollaboratorRequest; multipart/form-data: CollaboratorRequest | 204, 400, 401, 403, 404, 409, 429, 500 |
 | DELETE | `/api/v1/playlists/{id}/items/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | GET | `/api/v1/playlists/{id}/items/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
@@ -114,7 +123,7 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | DELETE | `/api/v1/tracks/{id}/like/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | PUT | `/api/v1/tracks/{id}/like/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | POST | `/api/v1/tracks/{id}/playback-sessions/` | jwtAuth | none | 201, 400, 401, 403, 404, 409, 429, 500 |
-| POST | `/api/v1/tracks/{id}/playback-ticket/` | jwtAuth | none | 200, 400, 401, 403, 404, 409, 429, 500 |
+| POST | `/api/v1/tracks/{id}/playback-ticket/` | jwtAuth | application/json: PlaybackTicketRequestRequest; application/x-www-form-urlencoded: PlaybackTicketRequestRequest; multipart/form-data: PlaybackTicketRequestRequest | 200, 400, 401, 403, 404, 409, 429, 500 |
 | POST | `/api/v1/tracks/{id}/publication/` | jwtAuth | application/json: PublicationRequest; application/x-www-form-urlencoded: PublicationRequest; multipart/form-data: PublicationRequest | 200, 400, 401, 403, 404, 409, 429, 500 |
 | DELETE | `/api/v1/tracks/{id}/repost/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | PUT | `/api/v1/tracks/{id}/repost/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
@@ -130,6 +139,7 @@ All API paths are versioned under `/api/v1/`. JWT authentication and optional an
 | GET | `/api/v1/users/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 429, 500 |
 | GET | `/api/v1/users/{username}/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | GET | `/api/v1/users/{username}/activity/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
+| GET | `/api/v1/users/{username}/artist-highlights/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | GET | `/api/v1/users/{username}/avatar/` | jwtAuth / anonymous | none | 200, 400, 401, 403, 404, 429, 500 |
 | DELETE | `/api/v1/users/{username}/follow/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |
 | PUT | `/api/v1/users/{username}/follow/` | jwtAuth | none | 204, 400, 401, 403, 404, 409, 429, 500 |

@@ -145,3 +145,11 @@ class Notification(Entity):
                 name="notification_target_kind",
             ),
         ]
+
+
+class NotificationPreference(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True
+    )
+    social = models.BooleanField(default=True)
+    music = models.BooleanField(default=True)

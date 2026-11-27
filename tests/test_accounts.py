@@ -3,6 +3,8 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from rest_framework.test import APIClient
 
+from apps.accounts.email_delivery import process_one
+
 pytestmark = pytest.mark.django_db
 PASSWORD = "Secure-nocta-Password-5930"
 
@@ -53,6 +55,7 @@ def test_refresh_rotation_and_logout(client, user):
 
 def test_verify_and_reset_single_use(client, user):
     assert client.post("/api/v1/auth/verification/", {"email": user.email}).status_code == 202
+    assert process_one()
     token = mail.outbox[-1].body.split()[-1]
     url = "/api/v1/auth/verification/confirm/"
     assert client.post(url, {"token": token}).status_code == 204
@@ -61,6 +64,7 @@ def test_verify_and_reset_single_use(client, user):
     assert user.verified
     tokens = login(client)
     client.post("/api/v1/auth/password-reset/", {"email": user.email})
+    assert process_one()
     token = mail.outbox[-1].body.split()[-1]
     url = "/api/v1/auth/password-reset/confirm/"
     assert (

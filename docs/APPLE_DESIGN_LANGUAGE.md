@@ -4,6 +4,12 @@ The user approved M7 refinement `0d7fc4d` as NOCTA’s permanent visual directio
 Future milestones extend this existing system and its screenshots; they do not
 replace its palette, capsule navigation, materials or overall design.
 
+M24 updates navigation placement for the desktop-first listening experience.
+At 64rem and above, the same destinations occupy a persistent left rail.
+Smaller windows retain the floating capsule. Public artwork may color editorial
+headers under a strong scrim. Navigation, player and dialogs retain the shared
+glass material and its accessibility fallbacks.
+
 Written before component changes in the M7 reference-refinement pass. This is a
 React website across desktop/tablet/mobile, not an iPhone-only/native app.
 Starting feature HEAD: f98f83edc9d2787fec7306da4929aa0a758b7b2f. Fetched main is

@@ -20,6 +20,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
+from apps.accounts.email_delivery import challenge_token, process_one
 from apps.accounts.models import AccountChallenge, AuthSession
 from apps.accounts.sessions import issue_session
 from apps.accounts.throttles import AccountOperationThrottle
@@ -62,6 +63,7 @@ def authenticated(tokens):
 def challenge(user, kind="verification"):
     response = APIClient().post(BASE + "auth/" + kind + "/", {"email": user.email})
     assert response.status_code == 202
+    assert process_one()
     return mail.outbox[-1].body.split()[-1]
 
 
@@ -435,9 +437,11 @@ def test_verification_resend_for_verified_and_unknown_is_generic(user):
 @pytest.mark.parametrize("kind", ["verification", "password-reset"])
 def test_delivery_failure_does_not_enumerate_or_leave_usable_challenge(user, kind):
     with patch(
-        "apps.accounts.services.send_account_email", side_effect=OSError("SMTP private credential")
+        "apps.accounts.email_delivery.get_connection",
+        side_effect=PermissionError("SMTP private credential"),
     ):
         known = APIClient().post(BASE + "auth/" + kind + "/", {"email": user.email})
+        assert process_one()
     unknown = APIClient().post(BASE + "auth/" + kind + "/", {"email": "unknown@example.com"})
     assert known.status_code == unknown.status_code == 202 and known.data == unknown.data
     assert not AccountChallenge.objects.filter(user=user, consumed=False).exists()
@@ -666,9 +670,14 @@ def test_concurrent_resend_leaves_only_one_usable_token(user, kind, purpose):
         assert list(executor.map(request_email, range(2))) == [202, 202]
     rows = AccountChallenge.objects.filter(user=user, purpose=purpose)
     assert rows.count() == 2 and rows.filter(consumed=False).count() == 1
+    while process_one():
+        pass
+    assert len(mail.outbox) == 1
+    active = rows.get(consumed=False)
+    assert mail.outbox[0].body.split()[-1] == challenge_token(active)
     statuses = []
-    for message in mail.outbox:
-        token = message.body.split()[-1]
+    for row in rows:
+        token = challenge_token(row)
         statuses.append(
             APIClient()
             .post(BASE + "auth/" + kind + "/confirm/", {"token": token, "password": NEW_PASSWORD})

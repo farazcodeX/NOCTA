@@ -94,6 +94,12 @@ test('public detail, artist/artwork, comment paging and timestamp ordering; real
   await loaded(page);
   await page.getByRole('link', { name: 'Back to search' }).click();
   await expect(page).toHaveURL(/search\?q=Midnight&type=track/);
+  await page.goto('/profiles/m3_composer?section=credits');
+  await page.getByRole('link', { name: /Midnight Run/ }).click();
+  await loaded(page);
+  await page.getByRole('link', { name: 'Back to profile' }).click();
+  await expect(page).toHaveURL(/profiles\/m3_composer\?section=credits$/);
+
   await page.goto(path());
   await loaded(page);
   await page.reload();

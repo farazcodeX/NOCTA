@@ -18,6 +18,7 @@ import { session } from '../../authentication/session';
 import { Cover } from '../../components/Media';
 import { TrackCard, ArtistCard, SearchResult } from './Collection';
 import Search from './Search';
+import Discover from './Discover';
 import { nextPage, uniqueResults, searchState, queryProblem } from './data';
 vi.mock('../../authentication/client', async (importOriginal) => {
   const actual = await importOriginal();
@@ -143,7 +144,7 @@ it('debounces typing and synchronizes shareable URL state', async () => {
   const send = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async () => json(empty));
-  renderSearch();
+  renderSearch('/search?q=n');
   vi.useFakeTimers();
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search catalog' }), {
     target: { value: 'night' },
@@ -280,4 +281,171 @@ it('does not display credit UUIDs when identity metadata is absent and uses actu
   expect(container.querySelector('img').src).toBe(
     new URL('/api/v1/tracks/a/artwork/', window.location.origin).href,
   );
+});
+
+function renderDiscovery() {
+  return render(
+    <Environment>
+      <MemoryRouter initialEntries={['/discover']}>
+        <Discover />
+      </MemoryRouter>
+    </Environment>,
+  );
+}
+
+const recommendationPath = '/api/v1/discovery/recommendations/';
+const featured = {
+  id: 'track-one',
+  title: 'First selection',
+  recommendation_reason: 'followed_artist',
+};
+const second = {
+  id: 'track-two',
+  title: 'Second selection',
+  recommendation_reason: 'liked_creator',
+};
+const collection = (...results) => ({
+  ...empty,
+  count: results.length,
+  results,
+});
+
+it('keeps the generic catalog for guests and accounts without a match', async () => {
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url) =>
+      json(
+        new URL(url).pathname === '/api/v1/discovery/tracks/'
+          ? collection(featured)
+          : empty,
+      ),
+    );
+  renderDiscovery();
+  expect(
+    await screen.findByRole('link', { name: featured.title }),
+  ).toBeVisible();
+  expect(
+    request.mock.calls.some(
+      ([url]) => new URL(url).pathname === recommendationPath,
+    ),
+  ).toBe(false);
+  act(() => session.set({ access: 'new', refresh: 'new' }));
+  await waitFor(() =>
+    expect(
+      request.mock.calls.some(
+        ([url]) => new URL(url).pathname === recommendationPath,
+      ),
+    ).toBe(true),
+  );
+  await waitFor(() =>
+    expect(screen.queryByText('Loading recommendations…')).toBeNull(),
+  );
+  expect(screen.queryByRole('region', { name: 'For you' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'Tracks' })).toBeVisible();
+});
+
+it('shows returned explanations, deduplicates pages and resets personalized data when switching accounts', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
+    const path = new URL(url);
+    if (path.pathname === recommendationPath) {
+      if (options.headers.get('Authorization') === 'Bearer first') {
+        if (path.searchParams.get('page') === '2')
+          return json(collection(featured, second));
+        return json({
+          ...collection(featured),
+          count: 2,
+          next: recommendationPath + '?page=2',
+        });
+      }
+      return json(empty);
+    }
+    if (path.pathname === '/api/v1/discovery/tracks/')
+      return json(
+        collection(
+          { id: featured.id, title: featured.title },
+          { id: 'track-three', title: 'Catalog track' },
+        ),
+      );
+    return json(empty);
+  });
+  session.set({ access: 'first', refresh: 'first' });
+  renderDiscovery();
+  expect(await screen.findByText('From an account you follow')).toBeVisible();
+  expect(screen.getAllByRole('link', { name: featured.title })).toHaveLength(1);
+  expect(screen.getByRole('link', { name: featured.title })).toHaveAttribute(
+    'href',
+    '/track/track-one',
+  );
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Load more recommendations' }),
+    ),
+  );
+  expect(
+    await screen.findByText('From a creator whose track you liked'),
+  ).toBeVisible();
+  expect(screen.getAllByRole('link', { name: featured.title })).toHaveLength(1);
+  act(() => {
+    session.forget();
+    session.set({ access: 'second', refresh: 'second' });
+  });
+  expect(screen.queryByText('From an account you follow')).toBeNull();
+  expect(screen.queryByText('From a creator whose track you liked')).toBeNull();
+});
+
+it('isolates recommendation failures and offers a retry', async () => {
+  let attempts = 0;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    if (new URL(url).pathname !== recommendationPath) return json(empty);
+    if (++attempts === 1) return new Response(null, { status: 400 });
+    return json(collection(featured));
+  });
+  session.set({ access: 'first', refresh: 'first' });
+  renderDiscovery();
+  expect(
+    await screen.findByText('Couldn’t load recommendations'),
+  ).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Tracks' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('From an account you follow')).toBeVisible();
+});
+
+it('ignores a delayed recommendation response after logout', async () => {
+  let resolveRecommendation;
+  let signal;
+  vi.spyOn(globalThis, 'fetch').mockImplementation((url, options) => {
+    if (new URL(url).pathname !== recommendationPath)
+      return Promise.resolve(json(empty));
+    signal = options.signal;
+    return new Promise((resolve) => {
+      resolveRecommendation = resolve;
+    });
+  });
+  session.set({ access: 'first', refresh: 'first' });
+  renderDiscovery();
+  await screen.findByText('Loading recommendations…');
+  await waitFor(() => expect(signal).toBeDefined());
+  act(() => session.forget());
+  await waitFor(() => expect(signal.aborted).toBe(true));
+  await act(async () => resolveRecommendation(json(collection(featured))));
+  expect(screen.queryByRole('region', { name: 'For you' })).toBeNull();
+});
+
+it('keeps pre-query track filters separate from generic exploration', async () => {
+  const send = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => json(empty));
+  renderSearch('/search?type=track&genre=ambient');
+  await waitFor(() => expect(send).toHaveBeenCalled());
+  expect(
+    screen.getByRole('button', { name: 'Clear genre: ambient ×' }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('region', { name: 'Recently released' }),
+  ).toBeNull();
+  expect(
+    send.mock.calls.every(([url]) =>
+      url.pathname.endsWith('/discovery/taxonomy/'),
+    ),
+  ).toBe(true);
 });

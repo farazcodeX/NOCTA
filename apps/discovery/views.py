@@ -39,6 +39,7 @@ class ResultSerializer(serializers.Serializer):
 
     entity_id = serializers.CharField()
     label = serializers.CharField()
+    byline = serializers.CharField(read_only=True)
     summary = serializers.CharField()
     kind = serializers.CharField()
     sort_date = serializers.DateTimeField(allow_null=True)

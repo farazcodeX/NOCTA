@@ -6,8 +6,10 @@ from pathlib import Path
 import signal
 import sys
 import uuid
+from contextlib import contextmanager
 from datetime import timedelta
 from tempfile import TemporaryDirectory
+from threading import Event, Thread
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from nocta.config import load_local_env
@@ -320,6 +322,34 @@ def seed_safety():
             )
 
 
+@contextmanager
+def email_worker(enabled):
+    if not enabled:
+        yield
+        return
+
+    from django.db import connections
+    from apps.accounts.email_delivery import process_one
+
+    stop = Event()
+
+    def run():
+        try:
+            while not stop.is_set():
+                if not process_one():
+                    stop.wait(0.1)
+        finally:
+            connections.close_all()
+
+    worker = Thread(target=run)
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.join()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -448,14 +478,15 @@ def main():
                         }
                     )
                 )
-            execute_from_command_line(
-                [
-                    "manage.py",
-                    "runserver",
-                    f"{'0.0.0.0' if args.kind == 'creator-studio' else '127.0.0.1'}:{args.port}",
-                    "--noreload",
-                ]
-            )
+            with email_worker(args.kind == "auth"):
+                execute_from_command_line(
+                    [
+                        "manage.py",
+                        "runserver",
+                        f"{'0.0.0.0' if args.kind == 'creator-studio' else '127.0.0.1'}:{args.port}",
+                        "--noreload",
+                    ]
+                )
     finally:
         if state is not None:
             teardown_databases(state, verbosity=0)

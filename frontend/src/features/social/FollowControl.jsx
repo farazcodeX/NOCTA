@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { authClient } from '../../authentication/client';
+import { authClient, signInPath } from '../../authentication/client';
 import { session } from '../../authentication/session';
 import { Action } from '../../components/Action';
-import { profilePath, refreshSocial, socialProblem } from './data';
+import { refreshSocial, socialProblem } from './data';
 export function FollowControl({ profile, viewer, own, fetching }) {
+  const location = useLocation();
   const cache = useQueryClient();
   const [now, setNow] = useState(Date.now);
   const following = profile.social?.following;
@@ -49,10 +50,7 @@ export function FollowControl({ profile, viewer, own, fetching }) {
   if (own) return <span className="social-caption">Your public profile</span>;
   if (!viewer.signedIn)
     return (
-      <Link
-        className="action action-outline"
-        to={`/auth/sign-in?returnTo=${encodeURIComponent(profilePath(profile.username))}`}
-      >
+      <Link className="action action-outline" to={signInPath(location)}>
         Sign in to follow
       </Link>
     );

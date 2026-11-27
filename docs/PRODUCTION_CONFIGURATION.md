@@ -2,7 +2,7 @@
 
 The exhaustive generated application variable inventory is CONFIGURATION_INVENTORY.md
 (`python scripts/configuration_reference.py`). It lists code defaults without reading
-secret values. deploy/runtime.env.example and deployment.env.example are templates;
+secret values. deploy/runtime.env.example, deploy/email.env.example and deployment.env.example are templates;
 blank required values intentionally prevent release. Never commit real environment
 files, OTP provisioning files, DB dumps, recipient private keys or certificates' keys.
 
@@ -10,7 +10,7 @@ files, OTP provisioning files, DB dumps, recipient private keys or certificates'
 service, including release. Production rejects missing/weak Django secret, missing
 DB configuration, wildcard hosts, non-HTTPS CORS/CSRF origins and non-Nginx delivery.
 `check_production.py` adds release checks for independently provisioned JWT key,
-SMTP/TLS/sender, trusted ingress, storage directories and restricted DB privileges.
+trusted ingress, storage directories and restricted DB privileges.
 Checks name failed settings, never print their values. Django settings may retain
 compatibility defaults; passing imports alone is not the production release gate.
 
@@ -56,3 +56,5 @@ NOCTA_BACKUP_PASSWORD are operator-only provisioning bindings, not web settings.
 Docker verification helpers use NOCTA_POSTGRES_CONTAINER and NOCTA_DOCKER_HOST_ROOT
 only for disposable test topology. NOCTA_TIME_BINARY selects a trusted GNU time
 binary for local benchmark tooling. None is a public API parameter.
+
+The [email worker release checks](PRODUCTION_DEPLOYMENT.md#smtp-network-and-supervision) validate SMTP settings and runtime permissions separately from web.

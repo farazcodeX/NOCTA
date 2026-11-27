@@ -44,7 +44,9 @@ function setup(value = track, url = `/track/${id}`) {
   request.mockImplementation(async (operation) =>
     operation === 'tracks_retrieve'
       ? value
-      : { count: 1, next: null, results: [comment] },
+      : operation === 'tracks_comments_list'
+        ? { count: 1, next: null, results: [comment] }
+        : empty,
   );
   const cache = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -111,6 +113,12 @@ it('uses neutral missing-artist and description fallbacks and private owner read
     visibility: 'private',
   });
   await screen.findByText('Artist details unavailable');
+  expect(screen.queryByRole('region', { name: 'Related music' })).toBeNull();
+  expect(
+    request.mock.calls.some(
+      ([operation]) => operation === 'discovery_tracks_retrieve',
+    ),
+  ).toBe(false);
   expect(screen.getByText('No description added.')).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'Repost', exact: true }),
@@ -296,3 +304,29 @@ it.each([false, true])(
     );
   },
 );
+
+it.each([
+  ['/profiles/composer?section=credits', 'profile'],
+  ['/library#liked-tracks', 'library'],
+  [`/playlists/${id}`, 'playlist'],
+  ['/search?q=ambient&kind=track', 'search'],
+  ['//outside.example/path', 'discovery'],
+])('resolves the track return link for %s', async (returnTo, label) => {
+  setup(track, { pathname: `/track/${id}`, state: { returnTo } });
+  expect(
+    screen.getByRole('link', { name: `← Back to ${label}` }),
+  ).toHaveAttribute('href', label === 'discovery' ? '/discover' : returnTo);
+  await screen.findByRole('heading', { name: 'Test title' });
+});
+it('preserves a track discussion deep link when signing in', async () => {
+  const url = `/track/${id}?comment=removed#discussion-heading`;
+  setup(track, url);
+  for (const name of ['Sign in', 'Sign in to repost']) {
+    expect(
+      await screen.findByRole('link', { name, exact: true }),
+    ).toHaveAttribute(
+      'href',
+      `/auth/sign-in?returnTo=${encodeURIComponent(url)}`,
+    );
+  }
+});

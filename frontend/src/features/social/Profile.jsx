@@ -1,10 +1,23 @@
 import { ReportAction } from '../safety/ReportAction';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  matchPath,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
+import { safeDestination } from '../../authentication/client';
+import { PlayTrack } from '../playback/Controls';
+import { ArtistHighlights } from './ArtistHighlights';
 import { useAccount } from '../../authentication/useAccount';
 import { Cover } from '../../components/Media';
 import { BlankState, Placeholder } from '../../components/Notice';
-import { CollectionState, imageUrl } from '../discovery/Collection';
-import { LibraryTrack } from '../library/Library';
+import {
+  artworkStyle,
+  CollectionState,
+  imageUrl,
+} from '../discovery/Collection';
+import { LibraryTrack } from '../library/LibraryTrack';
 import { useViewer } from '../track/data';
 import { FollowControl } from './FollowControl';
 import { ActivityList } from './ActivityList';
@@ -12,11 +25,19 @@ import {
   profileName,
   profilePath,
   useProfile,
+  useArtistHighlights,
   useSocialCollection,
   validUsername,
 } from './data';
 import '../../styles/social.css';
-const sections = ['uploads', 'credits', 'followers', 'following', 'activity'];
+const sections = [
+  'overview',
+  'uploads',
+  'credits',
+  'followers',
+  'following',
+  'activity',
+];
 export function ProfileLink({ profile }) {
   return (
     <Link className="social-person" to={profilePath(profile.username)}>
@@ -118,10 +139,20 @@ function ProfileSection({ profile, section, scope }) {
 function ProfileContents({ username, viewer }) {
   const detail = useProfile(username, viewer.scope);
   const account = useAccount();
+  const { state } = useLocation();
+  const highlights = useArtistHighlights(
+    username,
+    detail.isSuccess && !detail.data.private,
+  );
+  const back = safeDestination(state?.returnTo);
+  const backPath = back.split(/[?#]/)[0];
+  const fromArtist = Boolean(matchPath('/profiles/:username', backPath));
+  const fromSearch = backPath === '/search';
+  const fromDiscovery = backPath === '/discover';
   const [params] = useSearchParams();
   const section = sections.includes(params.get('section'))
     ? params.get('section')
-    : 'uploads';
+    : 'overview';
   if (!validUsername(username))
     return (
       <BlankState heading="Profile unavailable">
@@ -149,14 +180,26 @@ function ProfileContents({ username, viewer }) {
     );
   const profile = detail.data;
   const own = viewer.signedIn && account.data?.id === profile.id;
+  const artwork = imageUrl(profile.avatar_url);
+  const lead = !highlights.isError && highlights.data?.tracks[0];
   return (
     <div className="social-page">
-      <Link className="discovery-link" to="/discover">
-        Back to Discover
+      <Link
+        className="discovery-link"
+        to={fromArtist || fromDiscovery || fromSearch ? back : '/discover'}
+      >
+        {fromArtist
+          ? 'Back to artist'
+          : fromSearch
+            ? 'Back to Search'
+            : 'Back to Discover'}
       </Link>
-      <header className="social-profile-hero">
+      <header
+        style={artworkStyle(!profile.private && artwork)}
+        className={`catalog-atmosphere social-profile-hero ${artwork ? 'artist-has-portrait' : ''}`}
+      >
         <Cover
-          url={imageUrl(profile.avatar_url)}
+          url={artwork}
           description={`Avatar for @${profile.username}`}
           fallback="person"
         />
@@ -168,14 +211,21 @@ function ProfileContents({ username, viewer }) {
           <p className="social-biography">{profile.biography}</p>
         )}
         <div className="social-statistics">
-          <Link to={`${profilePath(profile.username)}?section=followers`}>
+          <Link
+            to={`${profilePath(profile.username)}?section=followers`}
+            state={state}
+          >
             {profile.social.followers_count} followers
           </Link>
-          <Link to={`${profilePath(profile.username)}?section=following`}>
+          <Link
+            to={`${profilePath(profile.username)}?section=following`}
+            state={state}
+          >
             {profile.social.following_count} following
           </Link>
         </div>
-        <div className="social-profile-action">
+        <div className="social-profile-action artist-actions">
+          {lead && <PlayTrack track={lead} tone="accent" />}
           {!profile.private && !own && (
             <ReportAction
               kind="account"
@@ -197,6 +247,7 @@ function ProfileContents({ username, viewer }) {
             key={name}
             aria-current={section === name ? 'page' : undefined}
             to={`${profilePath(profile.username)}?section=${name}`}
+            state={state}
           >
             {name === 'credits'
               ? 'Credits'
@@ -204,12 +255,20 @@ function ProfileContents({ username, viewer }) {
           </Link>
         ))}
       </nav>
-      <ProfileSection
-        key={`${profile.id}:${section}`}
-        profile={profile}
-        section={section}
-        scope={viewer.scope}
-      />
+      {section === 'overview' && !profile.private && (
+        <ArtistHighlights result={highlights} />
+      )}
+      {(section !== 'overview' ||
+        profile.private ||
+        highlights.isError ||
+        (highlights.isSuccess && highlights.data.tracks.length === 0)) && (
+        <ProfileSection
+          key={`${profile.id}:${section}`}
+          profile={profile}
+          section={section === 'overview' ? 'uploads' : section}
+          scope={viewer.scope}
+        />
+      )}
     </div>
   );
 }

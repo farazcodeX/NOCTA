@@ -8,9 +8,13 @@ import { session } from '../../authentication/session';
 import Profile from './Profile';
 import { ActivityList } from './ActivityList';
 import { profileName, validUsername } from './data';
-const request = vi.hoisted(() => vi.fn());
-vi.mock('../../authentication/client', () => ({
-  authClient: () => ({ request }),
+const { request, highlightsRequest } = vi.hoisted(() => ({
+  request: vi.fn(),
+  highlightsRequest: vi.fn(),
+}));
+vi.mock('../../authentication/client', async (original) => ({
+  ...(await original()),
+  authClient: () => ({ request, anonymous: highlightsRequest }),
 }));
 const person = {
   id: 'target',
@@ -36,6 +40,12 @@ function mount(path = '/profiles/composer') {
 beforeEach(() => {
   session.forget();
   request.mockReset();
+  highlightsRequest.mockReset().mockResolvedValue({
+    tracks: [],
+    latest: null,
+    related_artists: [],
+    track_order: 'recent',
+  });
   request.mockImplementation(async (operation) =>
     operation === 'users_retrieve'
       ? person
@@ -52,13 +62,16 @@ it('uses real identity fields and allows Unicode usernames without inventing art
   expect(validUsername('../me')).toBe(false);
 });
 it('renders a public profile without a badge and offers contextual sign in', async () => {
-  mount();
+  mount('/profiles/composer?section=uploads#profile-section-title');
   expect(
     await screen.findByRole('heading', { name: 'Mira Vale' }),
   ).toBeVisible();
   expect(
     screen.getByRole('link', { name: 'Sign in to follow' }),
-  ).toHaveAttribute('href', '/auth/sign-in?returnTo=%2Fprofiles%2Fcomposer');
+  ).toHaveAttribute(
+    'href',
+    '/auth/sign-in?returnTo=%2Fprofiles%2Fcomposer%3Fsection%3Duploads%23profile-section-title',
+  );
   expect(screen.getByRole('link', { name: '2 followers' })).toHaveAttribute(
     'href',
     '/profiles/composer?section=followers',
@@ -274,4 +287,44 @@ it('discards a pending follow result after an account boundary', async () => {
     request.mock.calls.filter(([operation]) => operation === 'users_retrieve'),
   ).toHaveLength(reads);
   expect(screen.queryByText('Following this profile.')).not.toBeInTheDocument();
+});
+
+it('presents ranked and dated public music with real co-credit links', async () => {
+  const track = {
+    id: 'catalogue-release',
+    title: 'Quiet Tide',
+    published_at: '2026-11-02T00:00:00Z',
+    duration: 63,
+    artist_details: [{ name: 'Mira Vale' }],
+  };
+  highlightsRequest.mockResolvedValue({
+    latest: track,
+    tracks: [track],
+    track_order: 'popular',
+    related_artists: [{ id: 'duet', username: 'duet', name: 'Duet' }],
+  });
+  mount();
+  expect(
+    await screen.findByRole('heading', { name: 'Popular tracks' }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: /Quiet Tide.*Mira Vale/ }),
+  ).toHaveAttribute('href', '/track/catalogue-release');
+  expect(screen.getByRole('region', { name: 'Latest release' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Duet' })).toHaveAttribute(
+    'href',
+    '/profiles/duet',
+  );
+  expect(
+    request.mock.calls.some(([operation]) => operation === 'users_tracks_list'),
+  ).toBe(false);
+});
+
+it('keeps the catalog usable when highlights are unavailable', async () => {
+  highlightsRequest.mockRejectedValue(new Error('offline'));
+  mount();
+  expect(
+    await screen.findByText('Artist highlights unavailable'),
+  ).toBeVisible();
+  expect(await screen.findByText('No uploads yet')).toBeVisible();
 });

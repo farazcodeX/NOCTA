@@ -9,13 +9,22 @@ test('real Django account lifecycle, verification, recovery, reload and revocati
   const username = `m2_${Date.now()}`;
   const email = `${username}@example.test`;
   const password = 'Night-music-4829!long';
-  async function token() {
-    const names = (await readdir(mailbox)).sort();
-    const content = await Promise.all(
-      names.map((name) => readFile(`${mailbox}/${name}`, 'utf8')),
-    );
-    const message = content.filter((text) => text.includes(email)).at(-1);
-    return message.match(/NOCTA API: ([A-Za-z0-9_-]+)/)[1];
+  async function token(action) {
+    let received;
+    await expect
+      .poll(async () => {
+        const names = await readdir(mailbox);
+        for (const name of names) {
+          const message = await readFile(`${mailbox}/${name}`, 'utf8');
+          if (message.includes(`To: ${email}`) && message.includes(action)) {
+            received = message.match(/NOCTA API: ([A-Za-z0-9_-]{64})\b/)?.[1];
+            if (received) return true;
+          }
+        }
+        return false;
+      })
+      .toBe(true);
+    return received;
   }
   async function signIn(secret = password) {
     await page.goto('/auth/sign-in');
@@ -47,7 +56,9 @@ test('real Django account lifecycle, verification, recovery, reload and revocati
   await expect(page.getByRole('alert')).toContainText(
     'invalid, expired or already used',
   );
-  await page.getByLabel('Email token', { exact: true }).fill(await token());
+  await page
+    .getByLabel('Email token', { exact: true })
+    .fill(await token('Verify your email using'));
   await page.getByRole('button', { name: 'Verify email' }).click();
   await expect(page.getByRole('status')).toContainText('Email verified');
   await signIn('incorrect-password');
@@ -118,7 +129,9 @@ test('real Django account lifecycle, verification, recovery, reload and revocati
   await page.getByRole('button', { name: 'Send recovery email' }).click();
   await expect(page.getByRole('status')).toContainText('If eligible');
   await page.goto('/auth/reset-password');
-  await page.getByLabel('Email token', { exact: true }).fill(await token());
+  await page
+    .getByLabel('Email token', { exact: true })
+    .fill(await token('Reset your password using'));
   await page.getByLabel('Password', { exact: true }).fill(password + 'new');
   await page
     .getByLabel('Confirm password', { exact: true })

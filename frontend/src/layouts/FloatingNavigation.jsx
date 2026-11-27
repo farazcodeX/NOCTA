@@ -41,7 +41,7 @@ export function FloatingNavigation({ signedIn }) {
             ['/', 'home', 'Home'],
             ['/discover', 'discover', 'Discover'],
             ['/search', 'search', 'Search'],
-            ['/library', 'queue', 'Library'],
+            ['/library', 'library', 'Library'],
           ].map(([url, symbol, label]) => (
             <NavLink key={url} to={url} end>
               <Symbol name={symbol} />
@@ -69,7 +69,8 @@ export function FloatingNavigation({ signedIn }) {
           aria-controls="appearance-panel"
           onClick={() => setOpen(!open)}
         >
-          <span aria-hidden="true">•••</span>
+          <Symbol name="more" />
+          <span className="rail-label">Settings</span>
           {signedIn && unread.data?.count > 0 && (
             <i className="notification-indicator" aria-hidden="true" />
           )}

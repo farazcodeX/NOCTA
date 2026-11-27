@@ -7,13 +7,15 @@ Retain the exact release image and non-secret configuration; protect the secret
 manager/DB encryption keys independently. There is no implemented object-storage
 adapter or continuous WAL/PITR backup system.
 
-Use scripts/coordinated_backup.py for the supplied topology. It records which web/
-worker services are running, stops those writers, calls backup_restore.py, then
-restarts only the services previously running even on backup failure. Stop all
-scheduled maintenance/manual writers too; no one may reconnect while the snapshot
-is made. backup.create refuses other connected database clients as an additional
-check, not a universal distributed write-freeze mechanism. Nginx may stay up and
-return upstream failure during the announced maintenance window.
+Use `scripts/coordinated_backup.py` for the supplied topology. It records which
+web, audio and email services are running, stops that set, and verifies
+quiescence before calling the existing backup command. In its cleanup path it
+starts only previously running services and checks the resulting states. The
+private status file records before/after states and a separate restart result.
+A stop error or transitioning writer blocks the snapshot. If restart fails,
+inspect the recorded states and recover only the previously running services.
+Quiesce scheduled maintenance and manual writers separately before the window.
+Keep concurrent operators from starting writers during the snapshot.
 
 ```
 python scripts/coordinated_backup.py --compose-env /etc/nocta/deployment.env --backup-env /etc/nocta/backup.env --media /srv/nocta/media --output /srv/nocta/backups --recipient-cert /etc/nocta/backup-recipient.pem --status-file /srv/nocta/backup-status.json --confirm-maintenance

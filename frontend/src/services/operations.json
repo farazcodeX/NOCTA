@@ -1,6 +1,6 @@
 {
   "source": "docs/openapi.json",
-  "sha256": "7c8c1ffec49654bd4364ec094ca6f81bff4c206d8a515d910db9bfddfa1d4973",
+  "sha256": "2690c6535451de1a93d47e081fba0292e644aab87a475ba888dd8a02be7bd785",
   "operations": {
     "appeals_list": {
       "method": "GET",
@@ -423,6 +423,27 @@
         {}
       ]
     },
+    "discovery_recommendations_list": {
+      "method": "GET",
+      "path": "/api/v1/discovery/recommendations/",
+      "parameters": [
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
     "discovery_taxonomy_list": {
       "method": "GET",
       "path": "/api/v1/discovery/taxonomy/",
@@ -684,6 +705,26 @@
         }
       ]
     },
+    "me_notification_preferences_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/me/notification-preferences/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_notification_preferences_partial_update": {
+      "method": "PATCH",
+      "path": "/api/v1/me/notification-preferences/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
     "me_playlists_list": {
       "method": "GET",
       "path": "/api/v1/me/playlists/",
@@ -717,6 +758,94 @@
           "name": "visibility",
           "location": "query",
           "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_playlists_shared_list": {
+      "method": "GET",
+      "path": "/api/v1/me/playlists/shared/",
+      "parameters": [
+        {
+          "name": "ordering",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "owner",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "visibility",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_recently_played_clear": {
+      "method": "DELETE",
+      "path": "/api/v1/me/recently-played/",
+      "parameters": [],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_recently_played_list": {
+      "method": "GET",
+      "path": "/api/v1/me/recently-played/",
+      "parameters": [
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "me_recently_played_destroy": {
+      "method": "DELETE",
+      "path": "/api/v1/me/recently-played/{id}/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
         }
       ],
       "security": [
@@ -1071,6 +1200,22 @@
         }
       ]
     },
+    "playback_sessions_recently_played_create": {
+      "method": "POST",
+      "path": "/api/v1/playback-sessions/{id}/recently-played/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
     "playlists_list": {
       "method": "GET",
       "path": "/api/v1/playlists/",
@@ -1213,6 +1358,32 @@
           "name": "id",
           "location": "path",
           "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        }
+      ]
+    },
+    "playlists_collaborators_list": {
+      "method": "GET",
+      "path": "/api/v1/playlists/{id}/collaborators/",
+      "parameters": [
+        {
+          "name": "id",
+          "location": "path",
+          "required": true
+        },
+        {
+          "name": "page",
+          "location": "query",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "location": "query",
+          "required": false
         }
       ],
       "security": [
@@ -2479,6 +2650,23 @@
           "location": "query",
           "required": false
         },
+        {
+          "name": "username",
+          "location": "path",
+          "required": true
+        }
+      ],
+      "security": [
+        {
+          "jwtAuth": []
+        },
+        {}
+      ]
+    },
+    "users_artist_highlights_retrieve": {
+      "method": "GET",
+      "path": "/api/v1/users/{username}/artist-highlights/",
+      "parameters": [
         {
           "name": "username",
           "location": "path",

@@ -15,6 +15,7 @@ from django.db import connection
 from django_otp.oath import totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework.test import APIClient
+from apps.accounts.email_delivery import process_one as process_email
 from apps.audio.models import AudioAsset, MediaVersion
 from apps.moderation.models import Case, Evidence, AuditEvent
 
@@ -41,6 +42,7 @@ def join(name):
     assert (
         c.post("/api/v1/auth/verification/", {"email": name + "@example.test"}).status_code == 202
     )
+    assert process_email()
     token = re.search(r"API: ([A-Za-z0-9_-]+)", mail.outbox[-1].body).group(1)
     assert c.post("/api/v1/auth/verification/confirm/", {"token": token}).status_code == 204
     response = c.post("/api/v1/auth/login/", {"username": name, "password": PASSWORD})

@@ -24,7 +24,7 @@ Repository completion is separate from public launch. Owners/prerequisites are e
       backups/connection budget/storage and restricted-role release check.
 - [ ] Operations: immutable reviewed release images, approved signed-package/advisory review,
       secret manager, patching, persistent media capacity/encryption/ownership.
-- [ ] Mail owner: SMTP account, TLS and real verification/reset deliverability test.
+- [ ] Mail owner: SMTP account, sender DNS, TLS, dedicated bridge allow/deny checks and real verification/reset deliverability test.
 - [ ] Backup owner: recipient/key custody, encrypted off-host destination, timer,
       retention approval, copy verification and production-sized restore drill.
 - [ ] Operations: real monitoring/alert provider, protected log aggregation/retention,

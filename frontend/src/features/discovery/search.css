@@ -1,0 +1,94 @@
+.search-console {
+  display: grid;
+  grid-template-columns: minmax(15rem, 0.8fr) minmax(24rem, 1.2fr);
+  align-items: end;
+  gap: var(--s6) var(--s8);
+  padding-block: var(--s6);
+  border-bottom: 1px solid var(--line);
+}
+.search-console .discovery-page-heading {
+  padding: 0;
+  gap: var(--s2);
+}
+.search-console .catalog-search {
+  align-self: center;
+  padding: var(--s3);
+  border-radius: var(--r-pill);
+}
+.search-console .search-categories {
+  grid-column: 1 / -1;
+}
+.match-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--s8);
+  align-items: start;
+}
+.match-group {
+  min-width: 0;
+}
+.match-group > h3 {
+  color: var(--ink-secondary);
+  font-size: var(--font-meta);
+  margin-bottom: var(--s2);
+}
+.match-group .search-result-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+.match-group li {
+  border-bottom: 1px solid var(--line);
+}
+.match-group .playable-track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.match-group .search-result {
+  border: 0;
+  padding: var(--s3) 0;
+}
+.match-group .track-play-action {
+  position: static;
+  display: flex;
+}
+.match-group .search-result p {
+  -webkit-line-clamp: 2;
+}
+@media (min-width: 960px) {
+  .match-group:only-child .search-result-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s8);
+  }
+}
+@media (max-width: 800px) {
+  .search-console {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .search-console .catalog-search {
+    border-radius: var(--r-card);
+  }
+}
+.search-explore {
+  display: grid;
+  min-width: 0;
+  gap: var(--s8);
+}
+@media (min-width: 76rem) {
+  .shell-frame:has(.search-page) {
+    --page-limit: 104rem;
+  }
+  .search-explore:has(.search-topics > section) {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem);
+  }
+  .search-explore .search-topics {
+    align-self: start;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-start: var(--s6);
+    border-inline-start: 1px solid var(--line);
+  }
+}

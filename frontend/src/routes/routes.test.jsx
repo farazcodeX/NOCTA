@@ -48,24 +48,24 @@ describe('application routes and access foundations', () => {
     );
   });
   it('redirects anonymous users without exposing protected content', () => {
+    const router = createMemoryRouter(
+      [
+        { path: '/auth/sign-in', element: <p>Sign-in required</p> },
+        {
+          element: <AccessBoundary />,
+          children: [{ path: '/private', element: <p>Protected content</p> }],
+        },
+      ],
+      { initialEntries: ['/private?category=music#list'] },
+    );
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <RouterProvider
-          router={createMemoryRouter(
-            [
-              { path: '/auth/sign-in', element: <p>Sign-in required</p> },
-              {
-                element: <AccessBoundary />,
-                children: [
-                  { path: '/private', element: <p>Protected content</p> },
-                ],
-              },
-            ],
-            { initialEntries: ['/private'] },
-          )}
-        />
+        <RouterProvider router={router} />
       </QueryClientProvider>,
     );
+    expect(
+      new URLSearchParams(router.state.location.search).get('returnTo'),
+    ).toBe('/private?category=music#list');
     expect(screen.getByText('Sign-in required')).toBeVisible();
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
   });

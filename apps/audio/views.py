@@ -1,4 +1,5 @@
 import re
+from collections.abc import Mapping
 
 from django.conf import settings
 from django.db import transaction
@@ -133,7 +134,10 @@ class Stream(generics.GenericAPIView):
 
         from apps.discovery.events import delivered
 
+        from apps.discovery.history import mark_history_delivery
+
         delivered(request, asset)
+        mark_history_delivery(request, asset)
         if settings.NOCTA_DELIVERY == "nginx":
             response = HttpResponse(content_type="audio/mpeg")
             prefix = "/_protected_head/" if request.method == "HEAD" else "/_protected/"
@@ -226,38 +230,78 @@ Waveform = extend_schema_view(
 Stream.authentication_classes = [PlaybackTicketAuthentication, Authentication]
 
 
+class PlaybackTicketRequest(serializers.Serializer):
+    recently_played = serializers.BooleanField(required=False, default=False)
+    ticket = serializers.CharField(required=False, max_length=2048, trim_whitespace=False)
+
+
 class PlaybackTicket(generics.GenericAPIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "playback_ticket"
     permission_classes = [permissions.IsAuthenticated]
-    serializer_class = UploadSerializer
+    serializer_class = PlaybackTicketRequest
+
+    def get_throttles(self):
+        if isinstance(self.request.data, Mapping) and "ticket" in self.request.data:
+            self.throttle_scope = "playback_ticket_renewal"
+        return super().get_throttles()
 
     @extend_schema(
-        request=None,
+        request=PlaybackTicketRequest,
         responses=inline_serializer(
             name="PlaybackTicket",
-            fields={"url": serializers.CharField(), "expires_in": serializers.IntegerField()},
+            fields={
+                "url": serializers.CharField(),
+                "expires_in": serializers.IntegerField(),
+                "history_session": serializers.UUIDField(required=False),
+                "history_threshold": serializers.FloatField(required=False),
+            },
         ),
     )
     def post(self, request, pk):
-        playable(request, pk)
+        asset = playable(request, pk)
         if request.auth is None:
             raise AuthenticationFailed("Playback tickets require a JWT session")
         valid_session(request.auth, request.user)
-        token = signing.dumps(
-            {
-                "track": str(pk),
-                "user": str(request.user.pk),
-                "version": request.user.token_version,
-                "sid": request.auth.get("sid"),
-                "password": get_md5_hash_password(request.user.password),
-            },
-            salt=SALT,
-        )
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        claims = {
+            "track": str(pk),
+            "user": str(request.user.pk),
+            "version": request.user.token_version,
+            "sid": request.auth.get("sid"),
+            "password": get_md5_hash_password(request.user.password),
+        }
+        prior = serializer.validated_data.get("ticket")
+        if prior is not None:
+            try:
+                # A short grace period is only for proof accompanying a live JWT.
+                # PlaybackTicketAuthentication still enforces the normal media TTL.
+                previous = signing.loads(prior, salt=SALT, max_age=2 * settings.NOCTA_PLAYBACK_TTL)
+            except signing.BadSignature:
+                raise serializers.ValidationError({"ticket": "Invalid renewal proof."}) from None
+            history_id = previous.pop("history", None)
+            if previous != claims:
+                raise serializers.ValidationError({"ticket": "Invalid renewal proof."})
+            if history_id:
+                claims["history"] = history_id
+        history = {}
+        if prior is None and serializer.validated_data["recently_played"]:
+            from apps.discovery.history import start_history
+
+            attempt = start_history(request.user, request.auth, asset)
+            if attempt:
+                claims["history"] = str(attempt.pk)
+                history = {
+                    "history_session": attempt.pk,
+                    "history_threshold": min(5, attempt.duration / 2),
+                }
+        token = signing.dumps(claims, salt=SALT)
         response = Response(
             {
                 "url": f"/api/v1/tracks/{pk}/stream/?ticket={token}",
                 "expires_in": settings.NOCTA_PLAYBACK_TTL,
+                **history,
             }
         )
         response["Cache-Control"] = "no-store"

@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.db import transaction
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
@@ -5,7 +7,8 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework import generics, permissions, serializers
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
-from .models import Notification
+from .models import Notification, NotificationPreference
+from .preferences import CATEGORY_KINDS
 from .policy import notifications
 from .serializers import NotificationSerializer
 
@@ -50,10 +53,8 @@ class NotificationList(NotificationBase, generics.ListAPIView):
         category = filters.validated_data["category"]
         if status != "all":
             rows = rows.filter(read_at__isnull=status == "unread")
-        if category == "social":
-            rows = rows.filter(kind__in=["follow", "like", "repost", "comment"])
-        elif category == "music":
-            rows = rows.filter(kind__in=["publish_track", "publish_playlist"])
+        if category in CATEGORY_KINDS:
+            rows = rows.filter(kind__in=CATEGORY_KINDS[category])
         return rows
 
     @extend_schema(
@@ -139,3 +140,44 @@ class BulkRead(NotificationBase):
             raise NotFound("One or more notifications unavailable")
         updated = rows.filter(read_at__isnull=True).update(read_at=timezone.now())
         return Response({"count": updated})
+
+
+class NotificationPreferenceSerializer(serializers.Serializer):
+    social = serializers.BooleanField()
+    music = serializers.BooleanField()
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            errors = {
+                key: "Unknown preference." if key not in self.fields else "Use a JSON boolean."
+                for key, value in data.items()
+                if key not in self.fields or type(value) is not bool
+            }
+            if errors:
+                raise serializers.ValidationError(errors)
+            if not data:
+                raise serializers.ValidationError(
+                    {"non_field_errors": ["Provide at least one preference."]}
+                )
+        return super().to_internal_value(data)
+
+
+class NotificationPreferences(NotificationBase):
+    serializer_class = NotificationPreferenceSerializer
+
+    @extend_schema(responses=NotificationPreferenceSerializer)
+    def get(self, request):
+        preferences = NotificationPreference.objects.filter(user=request.user).first()
+        return Response(self.get_serializer(preferences or NotificationPreference()).data)
+
+    @extend_schema(
+        request=NotificationPreferenceSerializer, responses=NotificationPreferenceSerializer
+    )
+    @transaction.atomic
+    def patch(self, request):
+        payload = self.get_serializer(data=request.data, partial=True)
+        payload.is_valid(raise_exception=True)
+        preferences, _ = NotificationPreference.objects.get_or_create(user=request.user)
+        NotificationPreference.objects.filter(pk=preferences.pk).update(**payload.validated_data)
+        preferences.refresh_from_db()
+        return Response(self.get_serializer(preferences).data)

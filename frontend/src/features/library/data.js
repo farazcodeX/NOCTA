@@ -3,6 +3,7 @@ import { authClient } from '../../authentication/client';
 import { session } from '../../authentication/session';
 import { apiOrigin } from '../../services/origin';
 import { nextPage, uniqueResults } from '../discovery/data';
+import { historyOperation } from '../playback/history';
 import { validId } from '../track/data';
 
 export const libraryKey = (scope) => ['library', scope];
@@ -17,10 +18,14 @@ export function useLibraryCollection(operation, scope, enabled = true, id) {
     window.location.origin,
   );
   const parameters = id ? { id } : {};
+  const accessSensitive =
+    id || [historyOperation, 'me_playlists_shared_list'].includes(operation);
   const result = useInfiniteQuery({
     queryKey: [...libraryKey(scope), operation, id ?? 'me'],
     enabled,
     staleTime: 0,
+    ...(accessSensitive && { gcTime: 0, refetchOnWindowFocus: true }),
+    refetchInterval: operation === 'me_playlists_shared_list' ? 30000 : false,
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) => {
       const page = await authClient().request(operation, {
@@ -31,7 +36,14 @@ export function useLibraryCollection(operation, scope, enabled = true, id) {
       if (!Array.isArray(page?.results))
         throw new Error('Unexpected collection response.');
       nextPage(page, operation, origin, parameters);
-      return page;
+      return operation === historyOperation
+        ? {
+            ...page,
+            results: page.results
+              .filter((entry) => entry.track)
+              .map((entry) => ({ ...entry, id: entry.track.id })),
+          }
+        : page;
     },
     getNextPageParam: (last, pages, previous) => {
       const next = nextPage(last, operation, origin, parameters);
@@ -40,11 +52,19 @@ export function useLibraryCollection(operation, scope, enabled = true, id) {
   });
   return { ...result, items: uniqueResults(result.data?.pages) };
 }
-export function usePlaylist(id, scope) {
+export function usePlaylist(id, scope, viewerId) {
   return useQuery({
     queryKey: playlistKey(scope, id),
     enabled: validId(id),
+    refetchInterval: ({ state }) =>
+      !state.error &&
+      state.data?.can_edit_items &&
+      state.data.owner !== viewerId
+        ? 30000
+        : false,
     staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: true,
     queryFn: ({ signal }) =>
       authClient().request('playlists_retrieve', {
         parameters: { id },

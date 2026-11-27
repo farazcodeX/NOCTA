@@ -1,15 +1,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { signInPath } from './client';
 import { useAccount } from './useAccount';
 export function AccessBoundary() {
   const account = useAccount();
   const location = useLocation();
-  if (!account.signedIn)
-    return (
-      <Navigate
-        replace
-        to={`/auth/sign-in?returnTo=${encodeURIComponent(location.pathname + location.search)}`}
-      />
-    );
+  if (!account.signedIn) return <Navigate replace to={signInPath(location)} />;
   if (account.isPending) return <p role="status">Checking your session…</p>;
   if (account.isError)
     return (
