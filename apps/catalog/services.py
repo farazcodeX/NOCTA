@@ -13,6 +13,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from .models import Playlist, PlaylistItem, Track
+from apps.audio import uploads
 from apps.moderation.policy import (
     require_capability,
     require_content,
@@ -286,10 +287,14 @@ def delete_track(user, pk):
         remove_deleted_track(playlist, track)
     track.deleted = True
     track.save(update_fields=["deleted", "updated_at"])
-    # Retain existing cleanup/retention behavior; no audio pipeline changes.
     require_no_hold(track)
     if hasattr(track, "audio"):
         track.audio.delete()
+    else:
+        # Staged uploads have no AudioAsset to trigger cleanup on deletion.
+        pending = track.uploads.filter(state__in=uploads.PENDING).values_list("pk", flat=True)
+        for session_id in pending:
+            uploads.cancel(actor, session_id)
 
 
 @transaction.atomic
