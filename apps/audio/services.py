@@ -47,15 +47,23 @@ def upload(track, user, uploaded):
 @transaction.atomic
 def claim_job():
     now = timezone.now()
-    job = (
-        ProcessingJob.objects.select_for_update(skip_locked=True)
-        .filter(
-            Q(state="queued", available_at__lte=now) | Q(state="processing", lease_until__lt=now)
-        )
+    eligible = ProcessingJob.objects.filter(
+        Q(state="queued", available_at__lte=now) | Q(state="processing", lease_until__lt=now),
+        version__isnull=False,
+    )
+    # Upload mutations serialize on the track before locking media or job rows.
+    # Lock only the track in this query, then recheck eligibility under the job lock.
+    candidate = (
+        eligible.select_related("version__track")
+        .only("version__track__id")
+        .select_for_update(of=("version__track",), no_key=True, skip_locked=True)
         .order_by("created_at")
         .first()
     )
-    if not job:
+    if candidate is None:
+        return None
+    job = eligible.select_for_update(skip_locked=True).filter(pk=candidate.pk).first()
+    if job is None:
         return None
     job.attempts += 1
     job.state = "processing"
