@@ -87,6 +87,7 @@ services:
     cpus: 1.0
     pids_limit: ${NOCTA_WORKER_PIDS_LIMIT:-64}
     restart: unless-stopped
+    stop_grace_period: 15m
     networks: [backend]
     volumes:
       - ${NOCTA_MEDIA_DIR}:/app/var/media

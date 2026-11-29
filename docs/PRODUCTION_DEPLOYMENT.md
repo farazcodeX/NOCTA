@@ -52,6 +52,9 @@ are read-only. Explicit memory/CPU limits are initial safety budgets, not measur
 capacity promises. Decoder address-space/CPU/file limits remain. The worker has no
 external network; Django and Nginx see each other only through the edge network.
 
+For version transitions, follow the [M31 release and rollback gates](M31_RELEASE_ENGINEERING.md).
+Confirm the old audio worker generation has exited before starting the new one.
+
 Updates: announce a write-maintenance window, stop web, audio, email and scheduled writers,
 take a verified coordinated backup, retain the old release image/config, run additive
 migrations once, reapply grants, run checks, then start matching web and worker versions.

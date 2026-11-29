@@ -88,6 +88,9 @@ def main():
         assert config["networks"]["backend"]["internal"] is True
         assert any("seccomp" in s for s in services["worker"]["security_opt"])
         audio = services["worker"]
+        assert audio["command"] == ["python", "manage.py", "process_audio"]
+        assert audio["init"] is True
+        assert audio["stop_grace_period"] == "15m0s"
         assert (audio["cpus"], int(audio["mem_limit"]), audio["pids_limit"]) == (
             1,
             768 * 1024**2,

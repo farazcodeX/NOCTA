@@ -6,6 +6,38 @@ import subprocess
 import sys
 
 
+READ_CGROUP_LIMITS = """
+import json
+from pathlib import Path
+
+root = Path("/sys/fs/cgroup")
+files = (root / name for name in ("memory.max", "cpu.max", "pids.max"))
+print(json.dumps({file.name: file.read_text().strip() if file.is_file() else "unknown"
+                  for file in files}))
+"""
+
+
+def within_cgroup_bounds(host, cgroups):
+    memory = cgroups["memory.max"]
+    pids = cgroups["pids.max"]
+    cpu = cgroups["cpu.max"].split()
+    if (
+        not memory.isdecimal()
+        or not pids.isdecimal()
+        or len(cpu) != 2
+        or not all(value.isdecimal() for value in cpu)
+    ):
+        return False
+    quota, period = map(int, cpu)
+    return (
+        0 < int(memory) <= (host.get("Memory") or 0)
+        and 0 < int(pids) <= (host.get("PidsLimit") or 0)
+        and quota > 0
+        and period > 0
+        and quota * 1_000_000_000 <= period * (host.get("NanoCpus") or 0)
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worker", required=True)
@@ -29,7 +61,7 @@ def main():
             failures.append("no_new_privileges")
         if not any("seccomp" in s and "unconfined" not in s for s in security):
             failures.append("scoped_seccomp")
-        if host.get("Memory", 0) <= 0 or host.get("NanoCpus", 0) <= 0:
+        if any((host.get(key) or 0) <= 0 for key in ("Memory", "NanoCpus", "PidsLimit")):
             failures.append("configured_resource_bounds")
         cgroups = json.loads(
             subprocess.check_output(
@@ -39,20 +71,12 @@ def main():
                     args.worker,
                     "python",
                     "-c",
-                    "import json,pathlib; p=pathlib.Path('/sys/fs/cgroup'); print(json.dumps({n:(p/n).read_text().strip() if (p/n).exists() else 'unknown' for n in ['memory.max','cpu.max']}))",
+                    READ_CGROUP_LIMITS,
                 ],
                 text=True,
             )
         )
-        memory = cgroups["memory.max"]
-        cpu = cgroups["cpu.max"].split()
-        resource_enforced = False
-        if memory.isdigit() and len(cpu) == 2 and all(value.isdigit() for value in cpu):
-            resource_enforced = (
-                int(memory) <= host.get("Memory", 0)
-                and int(cpu[0]) / int(cpu[1]) <= host.get("NanoCpus", 0) / 1_000_000_000
-            )
-        if not resource_enforced:
+        if not within_cgroup_bounds(host, cgroups):
             failures.append("enforced_cgroup_bounds")
         mac = inspection.get("AppArmorProfile", "")
         if not mac or mac == "unconfined":

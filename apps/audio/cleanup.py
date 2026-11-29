@@ -1,5 +1,6 @@
 """Idempotent retention and reconciliation; immutable active keys are retained."""
 
+import logging
 import time
 from datetime import timedelta
 
@@ -13,6 +14,8 @@ from apps.catalog.models import Track
 from .models import AudioAsset, MediaVersion, ProcessingJob, StorageGarbage, UploadSession
 from .storage import storage
 from .uploads import cancel
+
+logger = logging.getLogger("nocta.media.cleanup")
 
 
 def references():
@@ -76,6 +79,7 @@ def cleanup(dry_run=False):
             retire(version.pk)
     store = storage(create=not dry_run)
     retained = references()
+    failed_deletions = 0
     for row in StorageGarbage.objects.all().iterator():
         if row.key in retained:
             counts["protected"] += 1
@@ -85,8 +89,11 @@ def cleanup(dry_run=False):
             try:
                 store.delete(row.key)
             except (OSError, ValueError):
+                failed_deletions += 1
                 continue
             row.delete()
+    if failed_deletions:
+        logger.warning("media_cleanup_failed", extra={"failed_deletions": failed_deletions})
     # Fresh, uncommitted output cannot meet the retention threshold. Workspaces
     # are additionally protected while any processing job is running.
     for directory in ("originals", "playback", "staging", "work"):

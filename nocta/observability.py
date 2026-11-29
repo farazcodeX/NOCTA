@@ -19,6 +19,16 @@ class SafeJSONFormatter(logging.Formatter):
             "logger": record.name,
             "event": "http_request" if record.name == "nocta.request" else "application_log",
         }
+        if record.name == "nocta.media.cleanup" and record.msg == "media_cleanup_failed":
+            payload["event"] = "media_cleanup_failed"
+            failed_deletions = getattr(record, "failed_deletions", None)
+            if type(failed_deletions) is int and failed_deletions > 0:
+                payload["failed_deletions"] = failed_deletions
+        if (
+            record.name == "apps.audio.management.commands.process_audio"
+            and record.msg == "media_worker_unavailable"
+        ):
+            payload["event"] = "media_worker_unavailable"
         for field in ("request_id", "method", "status_code", "duration_ms", "operation"):
             if hasattr(record, field):
                 payload[field] = getattr(record, field)
