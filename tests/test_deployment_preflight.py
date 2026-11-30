@@ -43,7 +43,7 @@ def test_reports_failed_runtime_resource_limits(
                 "PidsLimit": requested_pids,
             },
             "Config": {"User": "1000:1000"},
-            "AppArmorProfile": "nocta-media-ci",
+            "AppArmorProfile": deployment_preflight.WORKER_PROFILE,
         }
     ]
     cgroups = {
@@ -61,15 +61,132 @@ def test_reports_failed_runtime_resource_limits(
         assert "pids.max" in command[5]
         return json.dumps(cgroups)
 
-    def smoke(command, *, check, **kwargs):
-        assert check
+    def smoke(command, **kwargs):
         decoder_checks.append(command)
+        return deployment_preflight.subprocess.CompletedProcess(command, 0)
 
+    monkeypatch.setattr(
+        deployment_preflight,
+        "apparmor_status",
+        lambda: dict.fromkeys(
+            (deployment_preflight.WORKER_PROFILE, deployment_preflight.DECODER_PROFILE), "enforce"
+        ),
+    )
     monkeypatch.setattr(deployment_preflight.subprocess, "check_output", inspect)
     monkeypatch.setattr(deployment_preflight.subprocess, "run", smoke)
 
     assert deployment_preflight.main() == bool(expected)
     assert json.loads(capsys.readouterr().out)["failures"] == expected
     assert decoder_checks == [
-        ["docker", "exec", "synthetic-worker", "python", "scripts/verify_decoder_runtime.py"]
+        [
+            "docker",
+            "exec",
+            "synthetic-worker",
+            "python",
+            "scripts/verify_decoder_runtime.py",
+            "--require-apparmor",
+        ]
     ]
+
+
+@pytest.mark.parametrize(
+    ("kernel", "profiles", "worker_status", "decoder_status"),
+    [
+        (None, None, "unavailable", "unavailable"),
+        ("N", "", "unavailable", "unavailable"),
+        ("Y", None, "unreadable", "unreadable"),
+        ("Y", "docker-default (enforce)", "missing", "missing"),
+        ("Y", "nocta-media-worker (enforce)", "enforce", "missing"),
+        (
+            "Y",
+            "nocta-media-worker (enforce)\nnocta-media-decoder (complain)",
+            "enforce",
+            "complain",
+        ),
+        (
+            "Y",
+            "nocta-media-worker (complain)\nnocta-media-decoder (enforce)",
+            "complain",
+            "enforce",
+        ),
+        ("Y", "nocta-media-worker (enforce)\nnocta-media-decoder (enforce)", "enforce", "enforce"),
+    ],
+)
+def test_apparmor_host_gate(
+    tmp_path, monkeypatch, capsys, kernel, profiles, worker_status, decoder_status
+):
+    enabled = tmp_path / "enabled"
+    loaded = tmp_path / "profiles"
+    if kernel is not None:
+        enabled.write_text(kernel)
+    if profiles is not None:
+        loaded.write_text(profiles)
+    monkeypatch.setattr(deployment_preflight, "APPARMOR_ENABLED", enabled)
+    monkeypatch.setattr(deployment_preflight, "APPARMOR_PROFILES", loaded)
+    monkeypatch.setattr(sys, "argv", ["deployment_preflight.py", "--apparmor-only"])
+
+    assert deployment_preflight.main() == int({worker_status, decoder_status} != {"enforce"})
+    assert json.loads(capsys.readouterr().out) == {
+        deployment_preflight.WORKER_PROFILE: worker_status,
+        deployment_preflight.DECODER_PROFILE: decoder_status,
+    }
+
+
+@pytest.mark.parametrize("label", ["docker-default", "unconfined", "nocta-media-ci"])
+def test_worker_gate_rejects_unexpected_attachment(monkeypatch, capsys, label):
+    preflight = deployment_preflight
+    inspection = [{"AppArmorProfile": label, "HostConfig": {}, "Config": {}}]
+    bounds = dict.fromkeys(("cpu.max", "memory.max", "pids.max"), "unknown")
+    outputs = iter([json.dumps(inspection), json.dumps(bounds)])
+    monkeypatch.setattr(sys, "argv", ["deployment_preflight.py", "--worker", "worker"])
+    monkeypatch.setattr(preflight.subprocess, "check_output", lambda *args, **kwargs: next(outputs))
+    monkeypatch.setattr(
+        preflight.subprocess, "run", lambda *args, **kwargs: pytest.fail("Decoder ran")
+    )
+    monkeypatch.setattr(
+        preflight,
+        "apparmor_status",
+        lambda: dict.fromkeys((preflight.WORKER_PROFILE, preflight.DECODER_PROFILE), "enforce"),
+    )
+
+    assert preflight.main() == 1
+    result = json.loads(capsys.readouterr().out)
+    assert not result["apparmor_enforced"] and not result["decoder_preflight"]
+
+
+def test_worker_gate_rejects_capability_add_and_failed_decoder_attestation(monkeypatch, capsys):
+    preflight = deployment_preflight
+    inspection = [
+        {
+            "AppArmorProfile": preflight.WORKER_PROFILE,
+            "HostConfig": {
+                "ReadonlyRootfs": True,
+                "CapDrop": ["ALL"],
+                "CapAdd": ["SYS_ADMIN"],
+                "SecurityOpt": ["no-new-privileges:true", "seccomp=media.json"],
+                "Memory": 805306368,
+                "NanoCpus": 1000000000,
+                "PidsLimit": 64,
+            },
+            "Config": {"User": "1000:1000"},
+        }
+    ]
+    bounds = {"cpu.max": "100000 100000", "memory.max": "805306368", "pids.max": "64"}
+    outputs = iter([json.dumps(inspection), json.dumps(bounds)])
+    monkeypatch.setattr(sys, "argv", ["deployment_preflight.py", "--worker", "worker"])
+    monkeypatch.setattr(preflight.subprocess, "check_output", lambda *args, **kwargs: next(outputs))
+    monkeypatch.setattr(
+        preflight.subprocess,
+        "run",
+        lambda command, **kwargs: preflight.subprocess.CompletedProcess(command, 126),
+    )
+    monkeypatch.setattr(
+        preflight,
+        "apparmor_status",
+        lambda: dict.fromkeys((preflight.WORKER_PROFILE, preflight.DECODER_PROFILE), "enforce"),
+    )
+
+    assert preflight.main() == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["failures"] == ["cap_drop", "decoder_preflight_failed"]
+    assert not result["apparmor_enforced"] and not result["decoder_preflight"]

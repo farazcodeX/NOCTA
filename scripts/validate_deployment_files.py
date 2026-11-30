@@ -88,6 +88,7 @@ def main():
         assert config["networks"]["backend"]["internal"] is True
         assert any("seccomp" in s for s in services["worker"]["security_opt"])
         audio = services["worker"]
+        assert "apparmor=nocta-media-worker" in audio["security_opt"]
         assert audio["command"] == ["python", "manage.py", "process_audio"]
         assert audio["init"] is True
         assert audio["stop_grace_period"] == "15m0s"
@@ -114,7 +115,6 @@ def main():
         )["services"]["worker"]
         assert with_apparmor == {
             **audio,
-            "security_opt": [*audio["security_opt"], "apparmor=nocta-media-ci"],
             "pids_limit": 80,
         }
         worker = services["email-worker"]

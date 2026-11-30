@@ -4,6 +4,44 @@ import argparse
 import json
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from nocta.worker_isolation import DECODER_PROFILE, WORKER_PROFILE
+
+APPARMOR_ENABLED = Path("/sys/module/apparmor/parameters/enabled")
+APPARMOR_PROFILES = Path("/sys/kernel/security/apparmor/profiles")
+
+
+def apparmor_status():
+    required = (WORKER_PROFILE, DECODER_PROFILE)
+    try:
+        enabled = APPARMOR_ENABLED.read_text().strip()
+    except FileNotFoundError:
+        return dict.fromkeys(required, "unavailable")
+    except (OSError, UnicodeError):
+        return dict.fromkeys(required, "unreadable")
+    if enabled == "N":
+        return dict.fromkeys(required, "unavailable")
+    if enabled != "Y":
+        return dict.fromkeys(required, "unreadable")
+    try:
+        entries = APPARMOR_PROFILES.read_text().splitlines()
+    except (OSError, UnicodeError):
+        return dict.fromkeys(required, "unreadable")
+
+    states = {}
+    for profile in required:
+        modes = [
+            line.removeprefix(profile + " ") for line in entries if line.startswith(profile + " ")
+        ]
+        if not modes:
+            states[profile] = "missing"
+        elif len(modes) == 1 and modes[0] in {"(enforce)", "(complain)"}:
+            states[profile] = modes[0][1:-1]
+        else:
+            states[profile] = "unreadable"
+    return states
 
 
 READ_CGROUP_LIMITS = """
@@ -40,9 +78,15 @@ def within_cgroup_bounds(host, cgroups):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--worker", required=True)
-    parser.add_argument("--allow-no-apparmor-for-local-drill", action="store_true")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--worker")
+    target.add_argument("--apparmor-only", action="store_true")
     args = parser.parse_args()
+    profiles = apparmor_status()
+    profiles_enforcing = all(mode == "enforce" for mode in profiles.values())
+    if args.apparmor_only:
+        print(json.dumps(profiles, sort_keys=True))
+        return 0 if profiles_enforcing else 1
     try:
         inspection = json.loads(
             subprocess.check_output(["docker", "inspect", args.worker], text=True)
@@ -55,11 +99,13 @@ def main():
             failures.append("nonroot_uid")
         if host.get("Privileged") or not host.get("ReadonlyRootfs"):
             failures.append("container_isolation")
-        if "ALL" not in (host.get("CapDrop") or []):
+        if "ALL" not in (host.get("CapDrop") or []) or host.get("CapAdd"):
             failures.append("cap_drop")
         if not any("no-new-privileges" in s for s in security):
             failures.append("no_new_privileges")
-        if not any("seccomp" in s and "unconfined" not in s for s in security):
+        if not any(
+            s.startswith(("seccomp=", "seccomp:")) and "unconfined" not in s for s in security
+        ):
             failures.append("scoped_seccomp")
         if any((host.get(key) or 0) <= 0 for key in ("Memory", "NanoCpus", "PidsLimit")):
             failures.append("configured_resource_bounds")
@@ -79,20 +125,34 @@ def main():
         if not within_cgroup_bounds(host, cgroups):
             failures.append("enforced_cgroup_bounds")
         mac = inspection.get("AppArmorProfile", "")
-        if not mac or mac == "unconfined":
-            if not args.allow_no_apparmor_for_local_drill:
-                failures.append("apparmor_not_enforced")
-        subprocess.run(
-            ["docker", "exec", args.worker, "python", "scripts/verify_decoder_runtime.py"],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-        )
+        apparmor_attached = profiles_enforcing and mac == WORKER_PROFILE
+        if not apparmor_attached:
+            failures.append("apparmor_not_enforced")
+        decoder_preflight = False
+        if apparmor_attached:
+            decoder_preflight = (
+                subprocess.run(
+                    [
+                        "docker",
+                        "exec",
+                        args.worker,
+                        "python",
+                        "scripts/verify_decoder_runtime.py",
+                        "--require-apparmor",
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                ).returncode
+                == 0
+            )
+            if not decoder_preflight:
+                failures.append("decoder_preflight_failed")
         print(
             json.dumps(
                 {
-                    "decoder_preflight": True,
-                    "apparmor_enforced": bool(mac and mac != "unconfined"),
+                    "decoder_preflight": decoder_preflight,
+                    "apparmor_enforced": apparmor_attached and decoder_preflight,
+                    "apparmor_profiles": profiles,
                     "cgroups": cgroups,
                     "failures": failures,
                 },

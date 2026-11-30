@@ -28,10 +28,12 @@ public production infrastructure.
 5. Run `docker compose --env-file /etc/nocta/deployment.env -f deploy/compose.production.yaml --profile release run --rm release` once. It runs checks/migrations/cache/static
    collection/role-group initialization with the migration identity. Reapply runtime
    grants after every release so new audit tables keep strict permissions.
-6. On AppArmor hosts load the audited deploy/media-ci.apparmor profile and include
-   `-f deploy/compose.apparmor.yaml` for the worker. Never select unconfined or grant
-   SYS_ADMIN. After the release and runtime grants succeed, apply the SMTP
-   network prerequisites below, then start the matching application services:
+6. Install the two M34 AppArmor profiles on the approved Linux host and run
+   `python scripts/deployment_preflight.py --apparmor-only` before starting the
+   worker. Require both profiles in enforce mode. The base production Compose
+   file selects the worker profile. Follow the [M34 host procedure](M34_SECURITY_HARDENING_REPORT.md#host-installation-and-verification).
+   After the release and grants succeed, apply the SMTP network prerequisites
+   below before starting the matching application services.
 
    ```sh
    docker compose --env-file /etc/nocta/deployment.env -f deploy/compose.production.yaml --profile email up -d --wait web worker email-worker nginx
@@ -39,8 +41,7 @@ public production infrastructure.
 7. Run `python scripts/check_production.py --database` in the web container and
    `python scripts/deployment_preflight.py --worker WORKER_ID` from the control plane.
    The strict host preflight checks non-root/read-only/capabilities/seccomp, effective
-   cgroup bounds and AppArmor plus actual decoder execution. A local-drill exception
-   does not satisfy the production gate. Verify the real public TLS chain/hostname,
+   cgroup bounds, exact AppArmor enforcement and guarded decoder execution. Verify the real public TLS chain/hostname,
    DNS, SMTP delivery, CORS/proxy behavior, backup restore and external monitoring.
 8. Complete STAFF_ONBOARDING.md and PRODUCTION_RELEASE_CHECKLIST.md before admitting
    public users. No command in this repository automatically publishes or launches a
@@ -100,4 +101,6 @@ freshness is evidence of a recent successful loop through the queue, while due
 work age and failure counters show whether mail is progressing.
 
 Actual local topology test: `python scripts/verify_deployment.py --image nocta-m8-production --local-drill`. It uses disposable roles/database/volumes/secrets/certificates,
-binds loopback, and removes only its unique project. Local TLS is not a public TLS audit.
+binds loopback, and removes only its unique project. It requires both M34 profiles even
+with `--local-drill`. The isolated decoder smoke in `scripts/verify_decoder_runtime.py`
+remains available separately for environments used for development tests.

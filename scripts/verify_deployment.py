@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import secrets
 import socket
 import ssl
@@ -21,6 +20,13 @@ def main():
     parser.add_argument("--image", default="nocta-m8-production")
     parser.add_argument("--local-drill", action="store_true")
     args = parser.parse_args()
+    host_gate = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/deployment_preflight.py"), "--apparmor-only"],
+    )
+    if host_gate.returncode:
+        parser.exit(
+            1, "Production topology drill requires both AppArmor profiles in enforce mode.\n"
+        )
     project = "nocta-release-drill-" + uuid.uuid4().hex[:8]
     with tempfile.TemporaryDirectory(prefix="nocta-release-") as tmp:
         root = Path(tmp)
@@ -134,8 +140,6 @@ def main():
             "-f",
             str(ROOT / "deploy/compose.production.yaml"),
         ]
-        if os.getenv("NOCTA_APPARMOR_PROFILE"):
-            compose += ["-f", str(ROOT / "deploy/compose.apparmor.yaml")]
 
         def run(command, label):
             result = subprocess.run(command, cwd=ROOT, capture_output=True)
@@ -200,8 +204,6 @@ def main():
                 "--worker",
                 worker,
             ]
-            if args.local_drill:
-                command += ["--allow-no-apparmor-for-local-drill"]
             preflight = subprocess.run(command, capture_output=True, text=True)
             try:
                 security = json.loads(preflight.stdout)

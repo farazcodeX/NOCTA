@@ -1,5 +1,3 @@
-# Apply only after the host has loaded the audited profile. Never use unconfined.
-services:
-  worker:
-    security_opt:
-      - apparmor=nocta-media-ci
+# Compatibility overlay for existing operator commands.
+# The production worker's mandatory AppArmor attachment is in the base file.
+services: {}

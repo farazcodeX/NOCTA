@@ -15,7 +15,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError, PermissionDenied
 
 from apps.catalog.models import Track
-from .decoder import InvalidMedia, inspect, peaks, run
+from .decoder import InvalidMedia, inspect, output_size, peaks, run
 from .models import AudioAsset, MediaVersion, ProcessingJob, StorageGarbage, UploadSession
 from .storage import storage
 from .uploads import cancel, complete, initiate, receive, superseded
@@ -271,6 +271,7 @@ def process_one():
                 timeout=480,
             )
             output = work / "playback.mp3"
+            output_size(output)
             verified = inspect(output, work)
             if verified["codec"] != "mp3":
                 raise InvalidMedia("Invalid playback codec")
@@ -307,24 +308,24 @@ def process_one():
                 work,
                 timeout=120,
             )
-            if sum(p.stat().st_size for p in work.iterdir()) > settings.NOCTA_MEDIA_SCRATCH:
+            if sum(output_size(p) for p in work.iterdir()) > settings.NOCTA_MEDIA_SCRATCH:
                 raise InvalidMedia("Scratch limit exceeded")
             pcm = work / "peaks.pcm"
             # Mono 8 kHz signed 16-bit PCM must account for the inspected audio.
-            size = pcm.stat().st_size
+            size = output_size(pcm)
             if size % 2 or abs(size / 16000 - metadata["duration"]) > max(
                 1, metadata["duration"] * 0.02
             ):
                 raise InvalidMedia("Incomplete decoded audio")
             waveform = peaks(pcm)
-            store.put_file(key, output)
+            playback_size, _, _ = store.put_file(key, output)
             checksum = store.checksum(key)
             if not activate(
                 job,
                 metadata,
                 key,
                 waveform,
-                output.stat().st_size,
+                playback_size,
                 checksum,
                 "copied" if copy else "encoded",
                 verified,

@@ -629,3 +629,33 @@ def test_invalid_probe_fields_fail_closed(tmp_path, field, value):
     response = subprocess.CompletedProcess([], 0, stdout=json.dumps(report).encode())
     with patch("apps.audio.decoder.run", return_value=response), pytest.raises(InvalidMedia):
         inspect(tmp_path / "input", tmp_path)
+
+
+def test_worker_rejects_nonregular_output_before_reprobing_or_publishing(
+    owner, tmp_path, monkeypatch
+):
+    from apps.audio import services
+
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    benign = tmp_path / "fixture"
+    benign.write_bytes(b"fixture")
+    probes = []
+
+    def inspect_source(source, work):
+        probes.append(source)
+        return {"codec": "pcm_s16le", "duration": 1}
+
+    def produce_link(binary, arguments, source, work, *, timeout):
+        (work / "playback.mp3").symlink_to(benign)
+
+    monkeypatch.setattr(services, "inspect", inspect_source)
+    monkeypatch.setattr(services, "run", produce_link)
+    assert process_one()
+
+    session.refresh_from_db()
+    assert session.state == "rejected" and session.error == "invalid_media"
+    assert len(probes) == 1
+    assert not AudioAsset.objects.get(track=session.track).active_version_id
+    assert not list((storage().root / "work").iterdir())
+    assert not list((storage().root / "playback").iterdir())
+    assert benign.read_bytes() == b"fixture"

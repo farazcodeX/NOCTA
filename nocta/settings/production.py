@@ -19,6 +19,7 @@ if NOCTA_DELIVERY != "nginx":
     raise ImproperlyConfigured(
         "Production requires NOCTA_DELIVERY=nginx and an internal media location"
     )
+NOCTA_REQUIRE_DECODER_APPARMOR = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_SSL_REDIRECT = True

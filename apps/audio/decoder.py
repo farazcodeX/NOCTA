@@ -3,17 +3,60 @@
 import json
 import math
 import os
+import stat
 import subprocess
 import tempfile
+from pathlib import Path
 
 from django.conf import settings
+
+from nocta.worker_isolation import WORKER_PROFILE, enforcing
 
 
 class InvalidMedia(ValueError):
     pass
 
 
+def production_confinement():
+    return getattr(settings, "NOCTA_REQUIRE_DECODER_APPARMOR", False)
+
+
+def require_worker_profile():
+    if production_confinement() and not enforcing(WORKER_PROFILE):
+        raise PermissionError("Production media worker AppArmor profile is not enforcing")
+
+
+def output_size(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise InvalidMedia("Unsafe decoder output")
+    return info.st_size
+
+
 def run(binary, arguments, source, workspace, *, timeout):
+    require_worker_profile()
+    executable = "/usr/bin/" + binary
+    mounts = []
+    launcher = []
+    confined = production_confinement()
+    if confined:
+        if binary not in {"ffmpeg", "ffprobe"}:
+            raise ValueError("Unexpected production decoder executable")
+        mounts = [
+            "--dir",
+            "/work/bin",
+            "--ro-bind",
+            executable,
+            f"/work/bin/{binary}",
+            "--proc",
+            "/proc",
+            "--ro-bind",
+            str(Path(__file__).with_name("decoder_guard.py")),
+            "/work/decoder-guard.py",
+        ]
+        launcher = ["/usr/local/bin/nocta-decoder-python", "-I", "-S", "/work/decoder-guard.py"]
+        executable = f"/work/bin/{binary}"
+
     # Codec output threads alone do not constrain FFmpeg's filter pools. Automatic
     # pools scale with visible CPUs, even under Docker CPU quotas, and their stacks
     # can exhaust the decoder address-space bound before processing any audio.
@@ -61,6 +104,7 @@ def run(binary, arguments, source, workspace, *, timeout):
         "/work/output",
         "--chdir",
         "/work",
+        *mounts,
         "--clearenv",
         "--setenv",
         "PATH",
@@ -79,15 +123,18 @@ def run(binary, arguments, source, workspace, *, timeout):
         f"--fsize={settings.NOCTA_MEDIA_SCRATCH}",
         "--nofile=64",
         "--",
-        "/usr/bin/" + binary,
-        *arguments,
+        *launcher,
     ]
-    # Keep decoder output out of the worker heap. Anonymous spool files inherit
-    # the decoder's per-file rlimit and disappear as soon as their handles close.
+    # Reopen the production spool from inside the jail after the profile
+    # transition. The original descriptors can be revoked by AppArmor on exec.
+    spool = tempfile.NamedTemporaryFile if confined else tempfile.TemporaryFile
     with (
-        tempfile.TemporaryFile(dir=workspace) as stdout,
-        tempfile.TemporaryFile(dir=workspace) as stderr,
+        spool(prefix=".decoder-", dir=workspace) as stdout,
+        spool(prefix=".decoder-", dir=workspace) as stderr,
     ):
+        if confined:
+            command.extend((Path(stdout.name).name, Path(stderr.name).name))
+        command.extend((executable, *arguments))
         result = subprocess.run(
             command,
             stdin=subprocess.DEVNULL,
