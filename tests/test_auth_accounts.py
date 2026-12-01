@@ -16,12 +16,11 @@ from django.db import close_old_connections
 from django.test import RequestFactory
 from django.utils import timezone
 from rest_framework.test import APIClient
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
 from apps.accounts.email_delivery import challenge_token, process_one
-from apps.accounts.models import AccountChallenge, AuthSession
+from apps.accounts.models import AccountChallenge, ApiRateBucket, AuthSession
 from apps.accounts.sessions import issue_session
 from apps.accounts.throttles import AccountOperationThrottle
 
@@ -554,17 +553,17 @@ def test_login_abuse_does_not_spend_target_budget_from_another_source(user, monk
         "THROTTLE_RATES",
         {**AccountOperationThrottle.THROTTLE_RATES, "account_login": "1/hour"},
     )
-    now = [0]
-    monkeypatch.setattr(AccountOperationThrottle, "timer", staticmethod(lambda: now[0]))
     first, second = APIClient(REMOTE_ADDR="192.0.2.1"), APIClient(REMOTE_ADDR="192.0.2.2")
     url = BASE + "auth/login/"
     payload = {"username": user.username.upper(), "password": "synthetic-incorrect-password"}
     assert first.post(url, payload).status_code == 401
     assert first.post(url, payload).status_code == 429
     assert second.post(url, {"username": user.username, "password": PASSWORD}).status_code == 200
-    now[0] += 3601
+    ApiRateBucket.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
     assert first.post(url, {"username": user.username, "password": PASSWORD}).status_code == 200
-    assert all(user.username not in key and payload["password"] not in key for key in cache._cache)
+    keys = list(ApiRateBucket.objects.values_list("key", flat=True))
+    assert keys and all(len(key) == 64 for key in keys)
+    assert all(user.username not in key and payload["password"] not in key for key in keys)
 
 
 @pytest.mark.parametrize(
@@ -587,14 +586,15 @@ def test_public_recovery_throttle_keys_only_the_requested_email(user, route, sco
     assert unknown.status_code == 202 and unknown.data == initial.data
     assert initial["Cache-Control"] == unknown["Cache-Control"] == "no-store"
     assert AccountChallenge.objects.filter(user=user, purpose=scope).count() == 1
-    assert all(user.email not in key and "unused-" not in key for key in cache._cache)
+    keys = list(ApiRateBucket.objects.values_list("key", flat=True))
+    assert keys and all(user.email not in key and "unused-" not in key for key in keys)
 
 
 def test_spoofed_forwarded_ip_does_not_bypass_default_rate(monkeypatch):
     monkeypatch.setattr(
-        ScopedRateThrottle,
+        AccountOperationThrottle,
         "THROTTLE_RATES",
-        {**ScopedRateThrottle.THROTTLE_RATES, "auth": "1/hour"},
+        {**AccountOperationThrottle.THROTTLE_RATES, "auth": "1/hour"},
     )
     client = APIClient()
     assert (
@@ -852,7 +852,8 @@ def test_profile_write_budget_is_account_scoped_and_excludes_reads(user, monkeyp
     assert second.patch(url, {"biography": "Unrelated"}, format="json").status_code == 200
     user.refresh_from_db()
     assert user.biography == "First"
-    assert all(str(user.pk) not in key for key in cache._cache)
+    keys = list(ApiRateBucket.objects.values_list("key", flat=True))
+    assert keys and all(str(user.pk) not in key for key in keys)
 
 
 def test_security_events_omit_authentication_and_recovery_material(user, caplog):

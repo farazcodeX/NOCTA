@@ -73,7 +73,15 @@ session validation. Authenticated profile PUT and PATCH add a principal-scoped
 30/hour budget configurable with `NOCTA_RATE_ACCOUNT_PROFILE`. Reads retain their
 existing rate limits.
 
-`NOCTA_NUM_PROXIES=0` deliberately ignores untrusted X-Forwarded-For. Change only for a trusted ingress that strips/sets headers; otherwise clients can spoof rate-limit identities. NATs share IP budgets. DRF cache limits are approximate under concurrency, not strict bandwidth/credential-stuffing defenses. In-memory test cache is not multi-process production protection. Use perimeter limits and staff MFA before public deployment.
+Django resolves one client identity using the socket peer and an explicit
+`NOCTA_TRUSTED_PROXIES` allowlist. The old hop-count setting grants no trust.
+Account routes and profile writes share atomic PostgreSQL counters across
+workers. Each HMAC-keyed counter has a fixed window beginning on its first
+admission. An entire multi-key account decision rolls back if any budget
+is exhausted or cannot be evaluated because of a database failure.
+Other DRF cache-backed limits remain approximate. Shared addresses still
+share source budgets. See [M37](M37_API_PERIMETER_SECURITY_REPORT.md) for
+database cleanup, topology and deployment prerequisites.
 
 All auth, session and own-profile responses use no-store. Existing safe JSON logging omits URLs/messages/bodies/tracebacks; console-mail dev output, Django debug pages, third-party output and ingress/Gunicorn access logs require separate protections. Never copy tokens into issue reports.
 

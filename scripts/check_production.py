@@ -31,8 +31,30 @@ def main():
             mode != "verify-full" or not settings.DATABASES["default"]["OPTIONS"].get("sslrootcert")
         ):
             failures.append("POSTGRES_SSLMODE/POSTGRES_SSLROOTCERT")
-        if not settings.SECURE_PROXY_SSL_HEADER or settings.REST_FRAMEWORK["NUM_PROXIES"] != 1:
+        if (
+            settings.SECURE_PROXY_SSL_HEADER != ("HTTP_X_FORWARDED_PROTO", "https")
+            or not settings.NOCTA_TRUSTED_PROXIES
+            or settings.USE_X_FORWARDED_HOST
+            or settings.REST_FRAMEWORK["NUM_PROXIES"]
+        ):
             failures.append("trusted proxy configuration")
+        if (
+            not settings.SECURE_SSL_REDIRECT
+            or not settings.SESSION_COOKIE_SECURE
+            or not settings.SESSION_COOKIE_HTTPONLY
+            or not settings.CSRF_COOKIE_SECURE
+            or settings.SESSION_COOKIE_SAMESITE not in {"Lax", "Strict"}
+            or settings.CSRF_COOKIE_SAMESITE not in {"Lax", "Strict"}
+        ):
+            failures.append("HTTPS and cookie policy")
+        if settings.CORS_ALLOW_ALL_ORIGINS or settings.CORS_ALLOW_CREDENTIALS:
+            failures.append("CORS policy")
+        if (
+            not settings.SECURE_CONTENT_TYPE_NOSNIFF
+            or not settings.SECURE_REFERRER_POLICY
+            or settings.X_FRAME_OPTIONS != "DENY"
+        ):
+            failures.append("HTTP security headers")
         for name in ["MEDIA_ROOT", "STATIC_ROOT"]:
             path = getattr(settings, name)
             if not path.is_absolute() or not path.is_dir():
@@ -55,6 +77,11 @@ def main():
                 },
             ) as conn:
                 check_runtime(conn)
+                if not conn.execute(
+                    "SELECT bool_and(has_table_privilege(to_regclass('accounts_apiratebucket'), privilege)) "
+                    "FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS roles(privilege)"
+                ).fetchone()[0]:
+                    failures.append("account limiter database privileges")
     except Exception:
         failures.append("Django/database initialization or privilege validation")
     if failures:

@@ -7,7 +7,6 @@ from drf_spectacular.utils import extend_schema, extend_schema_view, inline_seri
 from rest_framework import generics, permissions, serializers
 from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
@@ -26,7 +25,7 @@ from .serializers import (
 from .services import consume_challenge, issue_challenge
 from .models import AuthSession, AccountChallenge
 from .sessions import SessionRefreshToken, revoke_all_sessions, revoke_session, session_id
-from .throttles import AccountIdentityThrottle, AccountOperationThrottle, AccountProfileThrottle
+from .throttles import AccountOperationThrottle, AccountProfileThrottle
 
 User = get_user_model()
 security_logger = logging.getLogger("nocta.account.security")
@@ -41,8 +40,7 @@ class AccountResponseMixin:
 
 class AuthMixin(AccountResponseMixin):
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle, AccountOperationThrottle, AccountIdentityThrottle]
-    throttle_scope = "auth"
+    throttle_classes = [AccountOperationThrottle]
     account_operation = "security"
 
 
@@ -150,8 +148,7 @@ class VerifyConfirm(ChallengeConfirm):
 
 class AccountSecurityMixin(AccountResponseMixin):
     permission_classes = [permissions.IsAuthenticated]
-    throttle_classes = [ScopedRateThrottle, AccountOperationThrottle]
-    throttle_scope = "auth"
+    throttle_classes = [AccountOperationThrottle]
     account_operation = "security"
 
 

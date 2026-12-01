@@ -23,9 +23,12 @@ class Pagination(PageNumberPagination):
 
 
 def exception_handler(exc, context):
-    from django.core.exceptions import ValidationError as DjangoValidationError
+    from django.core.exceptions import RequestDataTooBig, ValidationError as DjangoValidationError
+    from nocta.parsers import RequestBodyTooLarge
     from rest_framework.exceptions import ValidationError
 
+    if isinstance(exc, RequestDataTooBig):
+        exc = RequestBodyTooLarge()
     if isinstance(exc, DjangoValidationError):
         exc = ValidationError(getattr(exc, "message_dict", None) or exc.messages)
     response = drf_exception_handler(exc, context)

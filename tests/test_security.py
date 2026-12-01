@@ -372,11 +372,11 @@ def test_concurrent_refresh_replay_is_rejected():
 
 def test_auth_throttle(settings):
     from django.core.cache import cache
-    from rest_framework.throttling import ScopedRateThrottle
+    from apps.accounts.throttles import AccountOperationThrottle
 
     cache.clear()
-    original = ScopedRateThrottle.THROTTLE_RATES
-    ScopedRateThrottle.THROTTLE_RATES = {**original, "auth": "1/hour"}
+    original = AccountOperationThrottle.THROTTLE_RATES
+    AccountOperationThrottle.THROTTLE_RATES = {**original, "auth": "1/hour"}
     try:
         c = APIClient()
         assert (
@@ -388,5 +388,5 @@ def test_auth_throttle(settings):
             == 429
         )
     finally:
-        ScopedRateThrottle.THROTTLE_RATES = original
+        AccountOperationThrottle.THROTTLE_RATES = original
         cache.clear()

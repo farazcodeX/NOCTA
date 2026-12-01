@@ -30,8 +30,8 @@ def verify():
     if tls:
         os.environ.update(
             DJANGO_SETTINGS_MODULE="nocta.settings.production",
-            NOCTA_TRUST_PROXY="true",
-            NOCTA_NUM_PROXIES="1",
+            NOCTA_TRUST_PROXY="false",
+            NOCTA_TRUSTED_PROXIES="",
         )
     else:
         os.environ.setdefault("DJANGO_SETTINGS_MODULE", "nocta.settings.development")
@@ -120,6 +120,16 @@ http {
                 f"type=bind,src={host_path(upstream)},dst=/etc/nginx/upstream.conf,readonly",
             ]
             context = ssl.create_default_context(cafile=str(cert))
+        gunicorn_env = os.environ.copy()
+        gunicorn_fixture = []
+        if tls:
+            # This isolated HTTP-to-Unix-socket fixture verifies TLS at Nginx.
+            # A Unix peer cannot satisfy the production TCP proxy trust rule.
+            (root / "media_http_fixture_settings.py").write_text(
+                "from nocta.settings.production import *\nSECURE_SSL_REDIRECT = False\n"
+            )
+            gunicorn_env["DJANGO_SETTINGS_MODULE"] = "media_http_fixture_settings"
+            gunicorn_fixture = ["--pythonpath", str(root)]
         opener = (
             urllib.request.build_opener(urllib.request.HTTPSHandler(context=context))
             if tls
@@ -144,6 +154,7 @@ http {
                     "gunicorn",
                     "-c",
                     "deploy/gunicorn.conf.py",
+                    *gunicorn_fixture,
                     "nocta.wsgi:application",
                     "--bind",
                     "unix:" + str(root / "upstream.sock"),
@@ -153,6 +164,7 @@ http {
                     "warning",
                 ],
                 cwd=ROOT,
+                env=gunicorn_env,
                 stdout=log,
                 stderr=log,
             )

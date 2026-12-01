@@ -28,7 +28,7 @@ Base settings contain shared apps, middleware and DRF conventions. Development e
 | `CSRF_TRUSTED_ORIGINS` | Separate explicit browser origins for CSRF policy; same origin validation, not inferred from CORS |
 | `NOCTA_MEDIA_ROOT`, `NOCTA_STATIC_ROOT` | Optional paths, default var/media and var/static; protect private media, collect static separately |
 | `NOCTA_DELIVERY` | local or nginx; production requires nginx and a properly configured internal media location |
-| `NOCTA_TRUST_PROXY` | Boolean, defaultfalse; production trusts X-Forwarded-Proto only after explicit enablement |
+| `NOCTA_TRUST_PROXY` | Boolean, default false. Production HTTPS forwarding also requires explicit trusted proxy peers |
 | `NOCTA_LOG_LEVEL` | DEBUG/INFO/WARNING/ERROR/CRITICAL, defaultINFO; format still omits unsafe fields |
 | `NOCTA_MAX_AUDIO_BYTES`, `NOCTA_MAX_AUDIO_SECONDS` | Positive limits, existing defaults100MiB and3600s; M1 changes parsing errors only, not audio behavior |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, `EMAIL_USE_TLS` | Existing SMTP configuration, port587 by default, TLS true; dev/test backends override delivery |
@@ -85,7 +85,7 @@ Run `uv run python scripts/bootstrap.py` before starting M2 processes; migration
 | NOCTA_JWT_SESSION_DAYS |7;1–30 absolute, refresh does not extend |
 | NOCTA_CHALLENGE_TTL_SECONDS |3600;60–86400 |
 | EMAIL_TIMEOUT |5;1–30 seconds for SMTP |
-| NOCTA_NUM_PROXIES |0; nonnegative trusted ingress count, never trust arbitrary forwarded headers |
+| NOCTA_TRUSTED_PROXIES | Empty by default. Allowlist exact production socket peers or dedicated ranges of at most 16 addresses |
 | NOCTA_RATE_AUTH |20/hour shared IP budget |
 | NOCTA_RATE_ACCOUNT_REGISTER |10/hour |
 | NOCTA_RATE_ACCOUNT_LOGIN |20/hour |

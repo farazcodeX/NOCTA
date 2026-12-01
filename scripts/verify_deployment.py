@@ -75,7 +75,7 @@ def main():
             "NOCTA_DATABASE_LOCAL_NETWORK": "true",
             "NOCTA_DELIVERY": "nginx",
             "NOCTA_TRUST_PROXY": "true",
-            "NOCTA_NUM_PROXIES": "1",
+            "NOCTA_TRUSTED_PROXIES": "192.0.2.2",
             "EMAIL_HOST": "smtp.example.invalid",
             "EMAIL_USE_TLS": "true",
             "DEFAULT_FROM_EMAIL": "nocta@example.invalid",
@@ -140,6 +140,16 @@ def main():
             "-f",
             str(ROOT / "deploy/compose.production.yaml"),
         ]
+
+        # TEST-NET-1 is used only by the disposable Compose project.
+        overlay = root / "trusted-peer.yaml"
+        overlay.write_text(
+            "services:\n  nginx:\n    networks:\n      edge:\n"
+            "        ipv4_address: 192.0.2.2\n"
+            "networks:\n  edge:\n    ipam:\n      config:\n"
+            "        - subnet: 192.0.2.0/28\n"
+        )
+        compose += ["-f", str(overlay)]
 
         def run(command, label):
             result = subprocess.run(command, cwd=ROOT, capture_output=True)

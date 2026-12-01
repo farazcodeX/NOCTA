@@ -117,6 +117,9 @@ def test_invalid_typed_values_are_redacted(monkeypatch):
         ({"NOCTA_DELIVERY": "local"}, "NOCTA_DELIVERY"),
         ({"NOCTA_DELIVERY": "unknown"}, "NOCTA_DELIVERY"),
         ({"NOCTA_TRUST_PROXY": "maybe"}, "NOCTA_TRUST_PROXY"),
+        ({"NOCTA_TRUST_PROXY": "1", "NOCTA_TRUSTED_PROXIES": ""}, "NOCTA_TRUSTED_PROXIES"),
+        ({"NOCTA_TRUSTED_PROXIES": "0.0.0.0/0"}, "NOCTA_TRUSTED_PROXIES"),
+        ({"NOCTA_TRUSTED_PROXIES": "192.0.2.1:8080"}, "NOCTA_TRUSTED_PROXIES"),
         ({"CORS_ALLOWED_ORIGINS": "*"}, "CORS_ALLOWED_ORIGINS"),
         ({"CORS_ALLOWED_ORIGINS": "http://client.example.com"}, "CORS_ALLOWED_ORIGINS"),
         ({"CORS_ALLOWED_ORIGINS": "https://client.example.com/path"}, "CORS_ALLOWED_ORIGINS"),
@@ -189,7 +192,11 @@ def test_production_defaults_are_restrictive_and_env_driven(tmp_path):
 
 
 def test_proxy_trust_requires_explicit_opt_in():
-    process = settings_process("nocta.settings.production", {"NOCTA_TRUST_PROXY": "1"}, SNAPSHOT)
+    process = settings_process(
+        "nocta.settings.production",
+        {"NOCTA_TRUST_PROXY": "1", "NOCTA_TRUSTED_PROXIES": "192.0.2.1,2001:db8::2"},
+        SNAPSHOT,
+    )
     assert process.returncode == 0, process.stderr
     assert json.loads(process.stdout)["proxy"] == ["HTTP_X_FORWARDED_PROTO", "https"]
 
