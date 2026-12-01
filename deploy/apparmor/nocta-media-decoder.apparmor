@@ -1,6 +1,7 @@
+abi <abi/4.0>,
 #include <tunables/global>
 
-profile nocta-media-decoder flags=(attach_disconnected,mediate_deleted) {
+profile nocta-media-decoder flags=(mediate_deleted) {
   deny network,
 
   /work/decoder-guard.py r,

@@ -228,7 +228,8 @@ def process_one():
         with store.source(version.original_key) as source, store.workspace() as work:
             if version.sha256 and store.checksum(version.original_key) != version.sha256:
                 raise InvalidMedia("Original checksum mismatch")
-            metadata = inspect(source, work)
+            with store.workspace() as probe_work:
+                metadata = inspect(source, probe_work)
             reserve_work(job, metadata)
             copy = metadata["codec"] == "mp3" and metadata["channels"] <= 2
             encode = (
@@ -272,52 +273,65 @@ def process_one():
             )
             output = work / "playback.mp3"
             output_size(output)
-            verified = inspect(output, work)
+            # Later subprocesses may read the rendition as input, but must
+            # never receive its directory as their writable output mount.
+            with store.workspace() as probe_work:
+                verified = inspect(output, probe_work)
             if verified["codec"] != "mp3":
                 raise InvalidMedia("Invalid playback codec")
             if abs(verified["duration"] - metadata["duration"]) > max(
                 1, metadata["duration"] * 0.02
             ):
                 raise InvalidMedia("Incomplete playback output")
-            run(
-                "ffmpeg",
-                [
-                    "-nostdin",
-                    "-v",
-                    "error",
-                    "-xerror",
-                    "-protocol_whitelist",
-                    "file,pipe",
-                    "-i",
-                    "/work/input",
-                    "-vn",
-                    "-threads",
-                    "1",
-                    "-ac",
-                    "1",
-                    "-ar",
-                    "8000",
-                    "-t",
-                    str(settings.MAX_AUDIO_SECONDS),
-                    "-f",
-                    "s16le",
-                    "-y",
-                    "/work/output/peaks.pcm",
-                ],
-                output,
-                work,
-                timeout=120,
-            )
-            if sum(output_size(p) for p in work.iterdir()) > settings.NOCTA_MEDIA_SCRATCH:
-                raise InvalidMedia("Scratch limit exceeded")
-            pcm = work / "peaks.pcm"
-            # Mono 8 kHz signed 16-bit PCM must account for the inspected audio.
-            size = output_size(pcm)
-            if size % 2 or abs(size / 16000 - metadata["duration"]) > max(
-                1, metadata["duration"] * 0.02
-            ):
-                raise InvalidMedia("Incomplete decoded audio")
-            waveform = peaks(pcm)
+            with store.workspace() as wave_work:
+                run(
+                    "ffmpeg",
+                    [
+                        "-nostdin",
+                        "-v",
+                        "error",
+                        "-xerror",
+                        "-protocol_whitelist",
+                        "file,pipe",
+                        "-f",
+                        "mp3",
+                        "-i",
+                        "/work/input",
+                        "-vn",
+                        "-threads",
+                        "1",
+                        "-ac",
+                        "1",
+                        "-ar",
+                        "8000",
+                        "-t",
+                        str(settings.MAX_AUDIO_SECONDS),
+                        "-f",
+                        "s16le",
+                        "-y",
+                        "/work/output/peaks.pcm",
+                    ],
+                    output,
+                    wave_work,
+                    timeout=120,
+                )
+                if (
+                    sum(
+                        output_size(p)
+                        for directory in (work, wave_work)
+                        for p in directory.iterdir()
+                    )
+                    > settings.NOCTA_MEDIA_SCRATCH
+                ):
+                    raise InvalidMedia("Scratch limit exceeded")
+                pcm = wave_work / "peaks.pcm"
+                # Mono 8 kHz signed 16-bit PCM must account for the inspected audio.
+                size = output_size(pcm)
+                if size % 2 or abs(size / 16000 - metadata["duration"]) > max(
+                    1, metadata["duration"] * 0.02
+                ):
+                    raise InvalidMedia("Incomplete decoded audio")
+                waveform = peaks(pcm)
             playback_size, _, _ = store.put_file(key, output)
             checksum = store.checksum(key)
             if not activate(

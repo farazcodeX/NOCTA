@@ -659,3 +659,45 @@ def test_worker_rejects_nonregular_output_before_reprobing_or_publishing(
     assert not list((storage().root / "work").iterdir())
     assert not list((storage().root / "playback").iterdir())
     assert benign.read_bytes() == b"fixture"
+
+
+def test_decoder_stages_cannot_replace_the_rendition_through_output_mount(
+    owner, tmp_path, monkeypatch
+):
+    from apps.audio import services
+
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    rendition = b"fixture-rendered-by-the-encoder"
+    destinations = []
+
+    def inspect_source(source, work):
+        destinations.append(work)
+        assert not list(work.iterdir())
+        if source.name == "playback.mp3":
+            assert source.read_bytes() == rendition
+            (work / "playback.mp3").write_bytes(b"fixture-from-probe")
+            return {"codec": "mp3", "duration": 1}
+        return {"codec": "pcm_s16le", "duration": 1, "sample_rate": 44100}
+
+    def transcode(binary, arguments, source, work, *, timeout):
+        destinations.append(work)
+        assert not list(work.iterdir())
+        if source.name == "playback.mp3":
+            assert source.read_bytes() == rendition
+            assert arguments[arguments.index("-i") - 2 : arguments.index("-i")] == ["-f", "mp3"]
+            (work / "playback.mp3").write_bytes(b"fixture-from-waveform-decoder")
+            (work / "peaks.pcm").write_bytes(b"\x00\x00" * 8000)
+        else:
+            (work / "playback.mp3").write_bytes(rendition)
+
+    monkeypatch.setattr(services, "inspect", inspect_source)
+    monkeypatch.setattr(services, "run", transcode)
+    assert process_one()
+
+    assert len(set(destinations)) == 4
+    session.refresh_from_db()
+    assert session.state == "ready"
+    asset = AudioAsset.objects.get(track=session.track)
+    with storage().open(asset.playback_key) as published:
+        assert published.read() == rendition
+    assert not list((storage().root / "work").iterdir())

@@ -95,6 +95,13 @@ def test_reports_failed_runtime_resource_limits(
         (None, None, "unavailable", "unavailable"),
         ("N", "", "unavailable", "unavailable"),
         ("Y", None, "unreadable", "unreadable"),
+        ("Y", "nocta-media-worker-extra (enforce)", "missing", "missing"),
+        (
+            "Y",
+            "nocta-media-worker (enforce)\nnocta-media-worker (complain)",
+            "unreadable",
+            "missing",
+        ),
         ("Y", "docker-default (enforce)", "missing", "missing"),
         ("Y", "nocta-media-worker (enforce)", "enforce", "missing"),
         (

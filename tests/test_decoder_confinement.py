@@ -20,6 +20,8 @@ def test_policy_transition_and_compose_reference():
     image = (root / "Dockerfile").read_text().split("FROM runtime AS production\n")[1]
     assert "RUN ln /usr/local/bin/python3.12 /usr/local/bin/nocta-decoder-python" in image
     assert image.rstrip().endswith("USER nocta")
+    for profile in (worker, child):
+        assert "abi <abi/4.0>," in profile
     assert f"profile {worker_isolation.WORKER_PROFILE} " in worker
     assert f"profile {worker_isolation.DECODER_PROFILE} " in child
     assert (
@@ -31,6 +33,7 @@ def test_policy_transition_and_compose_reference():
     assert "/work/input r," in child
     assert "/work/bin/{ffmpeg,ffprobe} mrix," in child
     assert "/** mrwkl" not in child
+    assert "attach_disconnected" not in child
     for fallback in (" pix", " pux", " Pix", " PUx", " ux", " Ux"):
         assert fallback not in worker + child
 
@@ -53,10 +56,13 @@ def test_production_decoder_uses_guard_and_rejects_other_programs(monkeypatch, s
     monkeypatch.setattr(
         decoder, "enforcing", lambda profile: profile == worker_isolation.WORKER_PROFILE
     )
+    for name in ("DJANGO_SECRET_KEY", "POSTGRES_PASSWORD", "EMAIL_HOST_PASSWORD", "LD_PRELOAD"):
+        monkeypatch.setenv(name, "synthetic-secret")
+    monkeypatch.setenv("PATH", str(tmp_path))
     calls = []
 
     def process(command, **kwargs):
-        calls.append(command)
+        calls.append((command, kwargs))
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(decoder.subprocess, "run", process)
@@ -64,7 +70,11 @@ def test_production_decoder_uses_guard_and_rejects_other_programs(monkeypatch, s
         decoder.run("other", [], tmp_path / "media", tmp_path, timeout=1)
     decoder.run("ffprobe", [], tmp_path / "media", tmp_path, timeout=1)
 
-    [command] = calls
+    [(command, options)] = calls
+    assert command[0] == "/usr/bin/bwrap"
+    assert options["env"] == {"PATH": "/usr/bin:/bin", "LANG": "C"}
+    assert "synthetic-secret" not in repr(command)
+    assert not options.get("shell")
     assert command[-9:-5] == [
         "/usr/local/bin/nocta-decoder-python",
         "-I",
@@ -75,6 +85,22 @@ def test_production_decoder_uses_guard_and_rejects_other_programs(monkeypatch, s
     assert command[-3:] == ["/work/bin/ffprobe", "-threads", "1"]
     assert command[command.index("--proc") + 1] == "/proc"
     assert "--clearenv" in command
+
+
+def test_production_image_requires_profiles_even_with_other_settings(
+    settings, monkeypatch, tmp_path
+):
+    settings.NOCTA_REQUIRE_DECODER_APPARMOR = False
+    marker = tmp_path / "nocta-decoder-python"
+    marker.touch()
+    monkeypatch.setattr(decoder, "PRODUCTION_LAUNCHER", marker)
+    monkeypatch.setattr(decoder, "enforcing", lambda profile: False)
+    monkeypatch.setattr(
+        decoder.subprocess, "run", lambda *args, **kw: pytest.fail("Started decoder")
+    )
+
+    with pytest.raises(PermissionError, match="profile is not enforcing"):
+        decoder.run("ffprobe", [], tmp_path / "media", tmp_path, timeout=1)
 
 
 @pytest.mark.parametrize(
@@ -136,3 +162,20 @@ def test_nonregular_or_linked_decoder_outputs_are_rejected(tmp_path, settings, k
             store.put_file("playback/candidate.mp3", output)
         assert not store.path("playback/candidate.mp3").exists()
     assert not work.exists()
+
+
+def test_publication_rejects_replaced_output_after_initial_validation(tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path / "media"
+    store = LocalPrivateStorage()
+    target = tmp_path / "unrelated-fixture"
+    target.write_bytes(b"synthetic fixture")
+    with store.workspace() as work:
+        source = work / "playback.mp3"
+        source.write_bytes(b"candidate")
+        assert decoder.output_size(source) == 9
+        source.unlink()
+        source.symlink_to(target)
+        with pytest.raises(OSError):
+            store.put_file("playback/replaced.mp3", source)
+        assert not store.path("playback/replaced.mp3").exists()
+    assert target.read_bytes() == b"synthetic fixture"

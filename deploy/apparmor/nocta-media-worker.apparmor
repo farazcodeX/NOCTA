@@ -1,5 +1,6 @@
 # Based on Moby v28.0.0 profiles/apparmor/template.go (Apache-2.0).
 # Worker namespace setup and explicit transition for the decoder launcher.
+abi <abi/4.0>,
 #include <tunables/global>
 
 profile nocta-media-worker flags=(attach_disconnected,mediate_deleted) {

@@ -17,8 +17,15 @@ class InvalidMedia(ValueError):
     pass
 
 
+PRODUCTION_LAUNCHER = Path("/usr/local/bin/nocta-decoder-python")
+
+
 def production_confinement():
-    return getattr(settings, "NOCTA_REQUIRE_DECODER_APPARMOR", False)
+    # The production image also requires confinement if a different
+    # Django settings module is selected outside production Compose.
+    return getattr(settings, "NOCTA_REQUIRE_DECODER_APPARMOR", False) or os.path.lexists(
+        PRODUCTION_LAUNCHER
+    )
 
 
 def require_worker_profile():
@@ -54,7 +61,7 @@ def run(binary, arguments, source, workspace, *, timeout):
             str(Path(__file__).with_name("decoder_guard.py")),
             "/work/decoder-guard.py",
         ]
-        launcher = ["/usr/local/bin/nocta-decoder-python", "-I", "-S", "/work/decoder-guard.py"]
+        launcher = [str(PRODUCTION_LAUNCHER), "-I", "-S", "/work/decoder-guard.py"]
         executable = f"/work/bin/{binary}"
 
     # Codec output threads alone do not constrain FFmpeg's filter pools. Automatic
@@ -66,7 +73,7 @@ def run(binary, arguments, source, workspace, *, timeout):
         arguments = ["-filter_threads", "1", "-filter_complex_threads", "1", *arguments]
 
     command = [
-        "bwrap",
+        "/usr/bin/bwrap",
         "--unshare-all",
         "--die-with-parent",
         "--new-session",
