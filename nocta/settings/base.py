@@ -219,6 +219,7 @@ for scope, default in {
     "account_reset": "5/hour",
     "account_verify": "5/hour",
     "account_security": "60/hour",
+    "account_profile": "30/hour",
 }.items():
     rate = os.getenv("NOCTA_RATE_" + scope.upper(), default)
     if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):

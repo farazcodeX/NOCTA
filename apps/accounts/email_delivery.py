@@ -132,7 +132,7 @@ def _prepare(delivery, *, begin_handoff=False):
     return EmailMessage(
         subject=f"NOCTA — {action}",
         body=(
-            f"{action} using the latest token you requested. "
+            f"{action} using the token below. "
             "It expires and can only be used once. Ignore this message if you did not request it.\n\n"
             f"Use this one-time token with the NOCTA API: {token}"
         ),

@@ -2,9 +2,12 @@
 
 Registration creates the account. Verification, verification resend and password
 reset use their existing explicit request endpoints. The API retains its generic
-202 status and response body. An eligible request creates a challenge and one
-delivery row in the same PostgreSQL transaction, while superseding prior challenges
-for that purpose. Registration and challenge requests make no SMTP calls. Known
+202 status and response body. An eligible public request creates a challenge and
+one delivery row in the same PostgreSQL transaction. Requests for the same
+account and purpose within one minute coalesce. A public resend leaves any earlier
+live link usable through its original expiry. A successful confirmation consumes
+all outstanding challenges for that purpose. Registration and challenge requests
+make no SMTP calls. Known
 and unknown requests still do different database work, so this is not a
 constant-time enumeration guarantee.
 
@@ -22,8 +25,9 @@ same key. A challenge retains its original expiry and can be consumed only once.
 
 Messages use the existing token-entry flow. They contain no generated URLs and
 use no request host, forwarded header or request-derived origin. Verification
-and reset have distinct subjects and instructions. A resend can still supersede
-a message already in transit. Clients must use the latest valid token.
+and reset have distinct subjects and instructions. Recipients can use any still
+valid token for the purpose. After one succeeds, other tokens for that purpose
+are invalid.
 
 ## Scheduling, retries and crash recovery
 

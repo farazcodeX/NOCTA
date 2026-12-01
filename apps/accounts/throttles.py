@@ -25,10 +25,26 @@ class AccountIdentityThrottle(AccountOperationThrottle):
     def get_cache_key(self, request, view):
         if not isinstance(request.data, Mapping):
             return None
-        identifier = request.data.get("username") or request.data.get("email")
+        field = getattr(view, "identity_field", None)
+        if field is None:
+            return None
+        identifier = request.data.get(field)
         if not isinstance(identifier, str):
             return None
-        digest = salted_hmac(
-            "nocta.account-rate", identifier.strip().lower(), algorithm="sha256"
-        ).hexdigest()
+        identity = identifier.strip().lower()
+        if getattr(view, "source_scoped_identity", False):
+            identity = f"{self.get_ident(request)}\0{identity}"
+        digest = salted_hmac("nocta.account-rate", identity, algorithm="sha256").hexdigest()
         return self.cache_format % {"scope": self.scope + "_identity", "ident": digest}
+
+
+class AccountProfileThrottle(SimpleRateThrottle):
+    scope = "account_profile"
+
+    def get_cache_key(self, request, view):
+        if request.method not in {"PUT", "PATCH"} or not request.user.is_authenticated:
+            return None
+        digest = salted_hmac(
+            "nocta.profile-rate", str(request.user.pk), algorithm="sha256"
+        ).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": digest}

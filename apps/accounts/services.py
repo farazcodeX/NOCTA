@@ -15,18 +15,28 @@ from .models import AccountChallenge, AccountEmailDelivery
 from .sessions import revoke_all_sessions
 
 
-def issue_challenge(user, purpose):
+PUBLIC_REQUEST_COOLDOWN = timedelta(minutes=1)
+
+
+def issue_challenge(user, purpose, *, public_request=False):
     if purpose not in {"verify", "reset"}:
         raise ValueError("Unsupported challenge purpose")
     with transaction.atomic():
         locked = get_user_model().objects.select_for_update().get(pk=user.pk)
         if not locked.is_active or (purpose == "verify" and locked.verified):
             return False
-        # Invalidate every older challenge of this purpose, including concurrent resends.
-        AccountChallenge.objects.filter(user=locked, purpose=purpose, consumed=False).update(
-            consumed=True
-        )
         now = timezone.now()
+        if public_request:
+            # Serialize issuance even when the shared cache admits simultaneous requests.
+            # A public request cannot invalidate an earlier link.
+            if AccountChallenge.objects.filter(
+                user=locked, purpose=purpose, created_at__gt=now - PUBLIC_REQUEST_COOLDOWN
+            ).exists():
+                return False
+        else:
+            AccountChallenge.objects.filter(user=locked, purpose=purpose, consumed=False).update(
+                consumed=True
+            )
         challenge = AccountChallenge(
             user=locked,
             purpose=purpose,

@@ -60,6 +60,14 @@ class MeSerializer(ProfileSerializer):
             "used_bytes",
         ]
 
+    def update(self, instance, validated_data):
+        # A profile snapshot can predate a concurrent credential or privilege change.
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        if validated_data:
+            instance.save(update_fields=validated_data)
+        return instance
+
 
 class RegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, max_length=128, trim_whitespace=False)

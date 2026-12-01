@@ -29,6 +29,13 @@ class SafeJSONFormatter(logging.Formatter):
             and record.msg == "media_worker_unavailable"
         ):
             payload["event"] = "media_worker_unavailable"
+        if record.name == "nocta.account.security" and record.msg in (
+            "login_succeeded",
+            "login_rejected",
+            "password_reset_completed",
+            "verification_completed",
+        ):
+            payload["event"] = record.msg
         for field in ("request_id", "method", "status_code", "duration_ms", "operation"):
             if hasattr(record, field):
                 payload[field] = getattr(record, field)

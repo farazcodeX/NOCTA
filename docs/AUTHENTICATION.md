@@ -39,9 +39,19 @@ Existing suspension uses is_active=false and token_version increments; deactivat
 
 ## One-time verification and password reset
 
-The existing AccountChallenge design is retained: `secrets.token_urlsafe(48)` raw token (384 bits before encoding), SHA-256 stored digest, purpose, expiry and consumed flag. Django handles password validation and hashing. This matches the documented digest-based architecture; no replacement ad hoc password hashing/signing is introduced. TTL is configurable60–86400 seconds, default3600. Confirmation accepts bounded URL-safe token input and resolves account/purpose from its digest, never a submitted user ID.
+AccountChallenge stores a SHA-256 digest, purpose, expiry, user association and
+consumed flag. The durable delivery worker derives the purpose-separated HMAC
+token from the stored challenge and account. Django handles password validation
+and hashing. TTL is configurable from 60 to 86400 seconds and defaults to 3600.
+Confirmation accepts bounded URL-safe token input and resolves account and purpose
+from its digest. Client-provided identity fields have no effect.
 
-Issuance locks User, consumes every outstanding challenge of the same purpose and creates the replacement. Consumption locks User before challenge, rechecks eligibility/expiry and consumes it atomically. Wrong purpose, expiry, reuse, malformed/unknown token and inactive account are rejected. Resend uses the same verification service; verified/unknown/inactive accounts receive identical202 responses and no eligible email. Concurrent sends can arrive out of order; only the latest **issued** token is valid.
+Public issuance locks the user, coalesces requests for the same purpose within
+one minute and preserves the expiry of earlier links. Consumption locks the user
+before the challenge and rechecks eligibility and expiry. A successful confirmation
+consumes every live challenge of that purpose. Wrong purpose, expiry, reuse,
+unknown token and inactive account are rejected. Verified, unknown and inactive
+verification requests receive the same 202 response as eligible requests.
 
 M13 queues email intent in the same transaction as the challenge. A separate
 worker uses the configured Django email backend. The request retains its generic
@@ -52,7 +62,16 @@ Reset confirms a strong new password, invalidates the challenge and all sessions
 
 ## Rate limits, privacy and operations
 
-Existing shared auth budget remains20/hour per IP, configurable with `NOCTA_RATE_AUTH`. Additional per-operation IP and normalized-identity budgets use the existing shared cache (database cache in dev/prod, locmem in tests). Identity keys are HMAC digests, not raw usernames/emails. No Redis is required. Defaults: register10/hour, login20/hour, refresh120/hour, reset5/hour, verify/resend5/hour, confirmation/session/security60/hour. Both shared and per-operation limits apply, so the most restrictive active budget wins. Refresh has no username/email body and uses the IP budget plus session validation, not a fictitious identity key.
+The shared auth budget remains 20/hour by default and is configurable with
+`NOCTA_RATE_AUTH`. Login and registration use a source budget and source-plus-username
+budget. Requests from one source do not spend a user's login budget at another
+source. Recovery and verification add a cross-source, normalized email budget
+to limit messages to a recipient. Throttle identifiers are selected by each
+endpoint and use HMAC digests for account values. Confirmation and session security
+operations retain their existing budgets. Refresh uses its source budget and
+session validation. Authenticated profile PUT and PATCH add a principal-scoped
+30/hour budget configurable with `NOCTA_RATE_ACCOUNT_PROFILE`. Reads retain their
+existing rate limits.
 
 `NOCTA_NUM_PROXIES=0` deliberately ignores untrusted X-Forwarded-For. Change only for a trusted ingress that strips/sets headers; otherwise clients can spoof rate-limit identities. NATs share IP budgets. DRF cache limits are approximate under concurrency, not strict bandwidth/credential-stuffing defenses. In-memory test cache is not multi-process production protection. Use perimeter limits and staff MFA before public deployment.
 
