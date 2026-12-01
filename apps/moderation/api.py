@@ -26,6 +26,7 @@ from .models import (
 from .policy import require_capability
 from apps.catalog.models import Track
 from apps.accounts.authentication import Authentication
+from apps.accounts.sessions import valid_session
 from apps.accounts.throttles import AccountOperationThrottle, StaffMFAThrottle
 
 
@@ -39,10 +40,11 @@ class PrivateResponse:
         return response
 
 
-def mfa_key(request):
+def mfa_key(request, *, user=None):
     if not request.auth or not request.auth.get("sid"):
         raise PermissionDenied("A live JWT session is required")
-    return f"staff-mfa:{request.user.pk}:{request.auth['sid']}:{request.user.token_version}"
+    user = user if user is not None else request.user
+    return f"staff-mfa:{user.pk}:{request.auth['sid']}:{user.token_version}"
 
 
 class StaffMFAVerificationRequired(PermissionDenied):
@@ -624,13 +626,32 @@ class StaffRoles(PrivateResponse, generics.GenericAPIView):
         if not request.user.is_superuser:
             raise PermissionDenied("Only administrators manage roles")
         data = validated(self, request)
+        target_id = data["account"].pk
+        users = get_user_model().objects
+        locked = {
+            user.pk: user
+            for user in users.select_for_update()
+            .filter(pk__in=[request.user.pk, target_id])
+            .order_by("pk")
+        }
+        actor = locked.get(request.user.pk)
+        if actor is None or not actor.is_superuser:
+            raise PermissionDenied("Only administrators manage roles")
+        services.authorize(actor, self.staff_permission)
+        valid_session(request.auth or {}, actor, lock=True)
+        if not cache.get(mfa_key(request, user=actor)):
+            raise StaffMFAVerificationRequired()
+
+        target = locked.get(target_id)
         if (
             not data["confirm"]
-            or data["account"].pk == request.user.pk
-            or data["account"].is_superuser
+            or target is None
+            or target.pk == actor.pk
+            or not target.is_active
+            or not target.is_staff
+            or target.is_superuser
         ):
             raise ValidationError("Choose a different non-superuser staff account and confirm")
-        target = get_user_model().objects.select_for_update().get(pk=data["account"].pk)
         groups = Group.objects.filter(name__in=data["roles"])
         if groups.count() != len(set(data["roles"])):
             raise ValidationError("Initialize moderation roles first")
@@ -638,7 +659,7 @@ class StaffRoles(PrivateResponse, generics.GenericAPIView):
         target.user_permissions.clear()
         revoke_all_sessions(target)
         services.audit(
-            request.user,
+            actor,
             "staff.roles.changed",
             target,
             request=request,

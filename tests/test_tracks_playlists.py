@@ -715,3 +715,31 @@ def test_shared_library_and_owner_roster_follow_live_membership(owner, other):
         )
     assert editor.get(shared).data["count"] == 0
     assert editor.get(f"{BASE}playlists/{p.pk}/").status_code == 404
+
+
+def test_suspended_artist_credit_uses_same_policy_for_filters_and_write_response(owner, other):
+    from apps.moderation.models import AccountEnforcement, Case
+
+    song = track(owner, ready=True)
+    song.artists.add(other)
+    anonymous = client()
+    catalog_url = BASE + f"tracks/?artists={other.pk}"
+    detail_url = BASE + f"tracks/{song.pk}/"
+    assert anonymous.get(catalog_url).data["count"] == 1
+    assert anonymous.get(detail_url).data["artists"] == [str(other.pk)]
+
+    case = Case.objects.create(category="abuse", account=other)
+    AccountEnforcement.objects.create(
+        case=case, actor=owner, account=other, kind="suspend", reason="Synthetic suspension"
+    )
+    assert anonymous.get(catalog_url).data["count"] == 0
+    assert anonymous.get(detail_url).data["artists"] == []
+    authenticated = client(owner)
+    assert authenticated.get(BASE + f"me/tracks/?artists={other.pk}").data["count"] == 0
+    edited = authenticated.patch(detail_url, {"title": "Updated"})
+    assert edited.status_code == 200
+    assert edited.data["artists"] == edited.data["artist_details"] == []
+    assert song.artists.filter(pk=other.pk).exists()
+
+    AccountEnforcement.objects.filter(case=case).update(ended_at=case.created_at)
+    assert anonymous.get(catalog_url).data["count"] == 1

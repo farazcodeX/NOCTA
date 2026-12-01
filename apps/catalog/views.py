@@ -12,7 +12,7 @@ from apps.discovery.queries import public_profiles
 from . import services
 from .filters import PlaylistFilter, TrackFilter
 from .models import PlaylistItem
-from .policy import playlists_for, require_owner, tracks_for
+from .policy import artist_prefetch, playlists_for, require_owner, tracks_for
 from .serializers import (
     CollaboratorSerializer,
     ItemEditSerializer,
@@ -52,9 +52,11 @@ class TrackViewSet(CatalogResponseMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         services.create_track(self.request.user, serializer)
+        prefetch_related_objects([serializer.instance], artist_prefetch())
 
     def perform_update(self, serializer):
         services.update_track(self.request.user, serializer.instance.pk, serializer)
+        prefetch_related_objects([serializer.instance], artist_prefetch())
 
     def perform_destroy(self, instance):
         services.delete_track(self.request.user, instance.pk)

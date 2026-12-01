@@ -6,7 +6,6 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.postgres.search import SearchVector, SearchQuery, SearchRank, TrigramSimilarity
 from django.db.models import (
-    Prefetch,
     Q,
     Value,
     F,
@@ -23,6 +22,7 @@ from django.db.models.functions import Lower, Cast, Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from apps.catalog.models import Track, Playlist
+from apps.catalog.policy import artist_prefetch
 from apps.moderation.policy import visible, restricted_accounts
 
 
@@ -60,11 +60,7 @@ def public_tracks():
             audio__state="ready",
         )
         .select_related("owner", "audio")
-        .prefetch_related(
-            Prefetch(
-                "artists", queryset=get_user_model().objects.exclude(pk__in=restricted_accounts())
-            )
-        )
+        .prefetch_related(artist_prefetch())
     )
 
 

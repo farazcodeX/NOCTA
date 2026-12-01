@@ -6,6 +6,14 @@ from .models import Playlist, Track
 from apps.moderation.policy import visible, restricted_accounts
 
 
+def unrestricted_artists():
+    return get_user_model().objects.exclude(pk__in=restricted_accounts())
+
+
+def artist_prefetch():
+    return Prefetch("artists", queryset=unrestricted_artists())
+
+
 def tracks_for(user):
     public = Q(
         visibility="public",
@@ -19,11 +27,7 @@ def tracks_for(user):
     return (
         visible(Track.objects.filter(public, deleted=False), "track")
         .select_related("owner", "audio")
-        .prefetch_related(
-            Prefetch(
-                "artists", queryset=get_user_model().objects.exclude(pk__in=restricted_accounts())
-            )
-        )
+        .prefetch_related(artist_prefetch())
     )
 
 
