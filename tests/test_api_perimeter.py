@@ -347,3 +347,181 @@ def test_rejected_source_does_not_spend_recipients_recovery_budget(monkeypatch):
         client.post(url, {"email": email}, format="json", REMOTE_ADDR="192.0.2.2").status_code
         == 202
     )
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("operation", ["staff/mfa", "review-access"])
+def test_credential_checks_share_exact_postgresql_admission(operation, monkeypatch):
+    from django.core.cache import cache
+
+    from apps.accounts.sessions import issue_session
+    from apps.moderation.models import AuditEvent
+
+    cache.clear()
+    monkeypatch.setitem(throttles.AccountThrottle.THROTTLE_RATES, "staff_mfa", "2/minute")
+    user = get_user_model().objects.create_user(
+        username="credential-fixture", email="staff@example.test", is_staff=True
+    )
+    access = str(issue_session(user).access_token)
+    barrier = Barrier(6, timeout=15)
+
+    def send(index):
+        close_old_connections()
+        try:
+            connection.ensure_connection()
+            pid = connection.connection.info.backend_pid
+            client = APIClient()
+            if operation == "staff/mfa":
+                client.credentials(HTTP_AUTHORIZATION="Bearer " + access)
+            barrier.wait()
+            response = client.post(
+                BASE + operation + "/",
+                {"username": user.username, "password": "synthetic-incorrect"},
+                format="json",
+                REMOTE_ADDR="192.0.2.1",
+                HTTP_X_FORWARDED_FOR=f"198.51.100.{index + 1}",
+            )
+            return pid, response.status_code
+        finally:
+            close_old_connections()
+
+    try:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            outcomes = list(pool.map(send, range(6)))
+        assert len({pid for pid, _ in outcomes}) == 6
+        scope = "staff_mfa" if operation == "staff/mfa" else "account_review_access"
+        identity = str(user.pk) if operation == "staff/mfa" else "192.0.2.1"
+        assert ApiRateBucket.objects.get(key=throttles.derived_key(scope, identity)).hits == 2
+        assert Counter(status for _, status in outcomes) == {403: 2, 429: 4}
+        assert AuditEvent.objects.filter(event="mfa.authentication_failed", actor=user).count() == (
+            2 if operation == "staff/mfa" else 0
+        )
+    finally:
+        cache.clear()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("operation", ["staff/mfa", "review-access"])
+def test_credential_limiter_storage_failure_stops_sensitive_work(operation, monkeypatch, caplog):
+    from django.core.cache import cache
+
+    from apps.accounts.models import AuthSession
+    from apps.accounts.sessions import issue_session
+    from apps.moderation.models import AuditEvent
+
+    cache.clear()
+    user = get_user_model().objects.create_user(
+        username="credential-fixture",
+        email="staff@example.test",
+        password="synthetic-correct",
+        is_staff=True,
+    )
+    client = APIClient()
+    if operation == "staff/mfa":
+        client.credentials(HTTP_AUTHORIZATION="Bearer " + str(issue_session(user).access_token))
+    sessions_before = AuthSession.objects.count()
+    audit_before = AuditEvent.objects.count()
+    monkeypatch.setattr(
+        throttles,
+        "_ADMIT",
+        throttles._ADMIT.replace("accounts_apiratebucket", "fixture_missing_rate_bucket"),
+    )
+    try:
+        response = client.post(
+            BASE + operation + "/",
+            {"username": user.username, "password": "synthetic-correct"},
+            format="json",
+        )
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "account_service_unavailable"
+        assert AuthSession.objects.count() == sessions_before
+        assert AuditEvent.objects.count() == audit_before
+        assert "fixture_missing_rate_bucket" not in str(response.data)
+        assert user.username not in caplog.text and "synthetic-correct" not in caplog.text
+    finally:
+        cache.clear()
+
+
+@pytest.mark.django_db
+def test_session_and_confirmation_budgets_are_isolated(monkeypatch):
+    from apps.accounts.models import AuthSession
+    from apps.accounts.sessions import issue_session
+
+    monkeypatch.setitem(throttles.AccountThrottle.THROTTLE_RATES, "account_security", "1/hour")
+    source = {"REMOTE_ADDR": "192.0.2.1"}
+    anonymous = APIClient()
+    reset = BASE + "auth/password-reset/confirm/"
+    verify = BASE + "auth/verification/confirm/"
+    invalid = {"token": "X" * 32, "password": "synthetic-unused"}
+    assert anonymous.post(reset, invalid, format="json", **source).status_code == 400
+    assert anonymous.post(reset, invalid, format="json", **source).status_code == 429
+    assert anonymous.post(verify, invalid, format="json", **source).status_code == 400
+    assert not AccountChallenge.objects.exists()
+
+    for index in range(2):
+        user = get_user_model().objects.create_user(
+            username=f"session-fixture-{index}", email=f"session{index}@example.test"
+        )
+        tokens = [issue_session(user) for _ in range(2)]
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION="Bearer " + str(tokens[0].access_token))
+        assert client.get(BASE + "me/sessions/", **source).status_code == 200
+        other = AuthSession.objects.get(pk=tokens[1]["sid"])
+        assert (
+            client.delete(BASE + f"me/sessions/{other.pk}/", REMOTE_ADDR="192.0.2.2").status_code
+            == 429
+        )
+        other.refresh_from_db()
+        assert other.revoked_at is None
+
+
+@pytest.mark.django_db
+def test_review_admission_rolls_back_first_budget_on_database_error():
+    from apps.accounts.models import AuthSession
+
+    # Review access has two budgets. A real PostgreSQL error on the second
+    # statement checks whether the first write is rolled back with it.
+    writes = 0
+
+    def fail_second(execute, sql, params, many, context):
+        nonlocal writes
+        if sql == throttles._ADMIT:
+            writes += 1
+            if writes == 2:
+                sql = sql.replace("accounts_apiratebucket", "fixture_missing_rate_bucket")
+        return execute(sql, params, many, context)
+
+    user = get_user_model().objects.create_user(
+        username="review-fixture", email="review@example.test", password="synthetic-correct"
+    )
+    with connection.execute_wrapper(fail_second):
+        response = APIClient().post(
+            BASE + "review-access/",
+            {"username": user.username, "password": "synthetic-correct"},
+            format="json",
+        )
+    assert writes == 2 and response.status_code == 503
+    assert not ApiRateBucket.objects.exists()
+    assert not AuthSession.objects.exists()
+
+
+@pytest.mark.django_db
+def test_rate_bucket_cleanup_failure_preserves_budgets():
+    from django.db import DatabaseError
+
+    expired = ApiRateBucket.objects.create(
+        key="b" * 64, hits=1, expires_at=timezone.now() - timedelta(seconds=1)
+    )
+    active = ApiRateBucket.objects.create(
+        key="c" * 64, hits=3, expires_at=timezone.now() + timedelta(hours=1)
+    )
+
+    def fail_delete(execute, sql, params, many, context):
+        if sql.startswith('DELETE FROM "accounts_apiratebucket"'):
+            sql = sql.replace("accounts_apiratebucket", "fixture_missing_rate_bucket")
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(fail_delete), pytest.raises(DatabaseError):
+        call_command("prune_api_rate_buckets", limit=1)
+    assert ApiRateBucket.objects.filter(pk=expired.pk, hits=1).exists()
+    assert ApiRateBucket.objects.filter(pk=active.pk, hits=3).exists()

@@ -66,8 +66,15 @@ class AccountOperationThrottle(AccountThrottle):
     def allow_request(self, request, view):
         source = request.META.get("REMOTE_ADDR") or "unknown"
         principal = f"user:{request.user.pk}" if request.user.is_authenticated else f"ip:{source}"
-        scope = "account_" + getattr(view, "account_operation", "security")
-        budgets = [self.budget("auth", "auth", principal), self.budget(scope, scope, source)]
+        namespace = "account_" + getattr(view, "account_operation", "security")
+        scope = getattr(view, "account_rate_scope", namespace)
+        operation_identity = (
+            principal if getattr(view, "account_scoped_operation", False) else source
+        )
+        budgets = [
+            self.budget("auth", "auth", principal),
+            self.budget(scope, namespace, operation_identity),
+        ]
         field = getattr(view, "identity_field", None)
         if field and isinstance(request.data, Mapping):
             identifier = request.data.get(field)
@@ -75,7 +82,7 @@ class AccountOperationThrottle(AccountThrottle):
                 identity = identifier.strip().lower()
                 if getattr(view, "source_scoped_identity", False):
                     identity = f"{source}\0{identity}"
-                budgets.append(self.budget(scope, scope + ".identity", identity))
+                budgets.append(self.budget(scope, namespace + ".identity", identity))
         admit(budgets)
         return True
 
@@ -84,4 +91,10 @@ class AccountProfileThrottle(AccountThrottle):
     def allow_request(self, request, view):
         if request.method in {"PUT", "PATCH"} and request.user.is_authenticated:
             admit([self.budget("account_profile", "account_profile", str(request.user.pk))])
+        return True
+
+
+class StaffMFAThrottle(AccountThrottle):
+    def allow_request(self, request, view):
+        admit([self.budget("staff_mfa", "staff_mfa", str(request.user.pk))])
         return True

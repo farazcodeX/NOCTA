@@ -26,6 +26,7 @@ from .models import (
 from .policy import require_capability
 from apps.catalog.models import Track
 from apps.accounts.authentication import Authentication
+from apps.accounts.throttles import AccountOperationThrottle, StaffMFAThrottle
 
 
 class PrivateResponse:
@@ -68,7 +69,7 @@ class MFAInput(serializers.Serializer):
 class StaffMFA(PrivateResponse, generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = MFAInput
-    throttle_scope = "staff_mfa"
+    throttle_classes = [StaffMFAThrottle]
 
     @extend_schema(
         responses=inline_serializer(
@@ -569,7 +570,9 @@ class ReviewAccess(PrivateResponse, generics.GenericAPIView):
     serializer_class = ReviewAccessInput
     permission_classes = [permissions.AllowAny]
     authentication_classes = []
-    throttle_scope = "staff_mfa"
+    throttle_classes = [AccountOperationThrottle]
+    account_operation = "review_access"
+    account_rate_scope = "staff_mfa"
 
     @extend_schema(
         responses=inline_serializer(

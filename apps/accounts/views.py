@@ -126,6 +126,8 @@ class VerifyRequest(ChallengeRequest):
 
 
 class ChallengeConfirm(AuthMixin, generics.GenericAPIView):
+    account_operation = "reset_confirm"
+    account_rate_scope = "account_security"
     serializer_class = ChallengeConfirmSerializer
     purpose = "reset"
 
@@ -143,6 +145,7 @@ class ChallengeConfirm(AuthMixin, generics.GenericAPIView):
 
 
 class VerifyConfirm(ChallengeConfirm):
+    account_operation = "verify_confirm"
     purpose = "verify"
 
 
@@ -150,6 +153,7 @@ class AccountSecurityMixin(AccountResponseMixin):
     permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [AccountOperationThrottle]
     account_operation = "security"
+    account_scoped_operation = True
 
 
 class Logout(AccountSecurityMixin, generics.GenericAPIView):
