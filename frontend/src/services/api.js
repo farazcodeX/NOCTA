@@ -24,9 +24,11 @@ export function makeApi({ origin, credentials = session, send = sendRequest }) {
       responseType !== 'json' &&
       !(
         responseType === 'image' &&
-        ['tracks_artwork_retrieve', 'playlists_artwork_retrieve'].includes(
-          operationName,
-        )
+        [
+          'tracks_artwork_retrieve',
+          'playlists_artwork_retrieve',
+          'users_avatar_retrieve',
+        ].includes(operationName)
       )
     )
       throw new Error('Unsupported response type.');

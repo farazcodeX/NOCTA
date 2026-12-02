@@ -189,3 +189,56 @@
   min-height: 8rem;
   padding-block: var(--s4);
 }
+
+.profile-editor {
+  display: grid;
+  min-width: 0;
+  gap: var(--s5);
+  padding-block: var(--s5);
+  border-block: 1px solid var(--line);
+}
+
+.profile-editor-fields {
+  display: grid;
+  min-width: 0;
+  gap: var(--s5);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.profile-editor .field :is(textarea, select) {
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-small);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.profile-editor .field :is(textarea, select)[aria-invalid='true'] {
+  border-color: var(--negative);
+}
+
+.profile-editor textarea {
+  resize: vertical;
+}
+
+.profile-avatar-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s4);
+}
+
+.profile-avatar-row input[type='file'] {
+  padding: var(--s2);
+}
+
+.profile-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
