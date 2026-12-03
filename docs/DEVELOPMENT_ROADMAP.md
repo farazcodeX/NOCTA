@@ -131,3 +131,17 @@ current contract; earlier milestone reports remain historical evidence. M8 adds 
 DB roles, encrypted recovery, offline MFA provisioning, private operations checks and
 ordered moderation/audit indexes without replacing prior application functionality.
 No React/frontend development is included.
+
+## Local product milestone closures
+
+All four milestones were verified in combined integration and committed locally
+as separate implementation commits on `feat/frontend-m41-artist-profile-editor`
+after independent candidate validation. Release acceptance is separate.
+[Execution record](M41_M43_COMMIT_PLAN.md#execution-record) · [Combined integration review](../../evidence/integration-m41-m43.nBU2wz/INTEGRATION_REVIEW.md)
+
+| Milestone | Local status | Closure record |
+| --- | --- | --- |
+| M41 — Artist Profile Editor | **CLOSED — VERIFIED** | [M41 closure](M41_ARTIST_PROFILE_EDITOR_CLOSURE.md) |
+| M42 — My Tracks Management | **CLOSED — VERIFIED** | [M42 closure](M42_MY_TRACKS_MANAGEMENT_CLOSURE.md) |
+| M42.1 — My Tracks Ordering and Presentation | **CLOSED — VERIFIED** | [M42.1 closure](M42_1_MY_TRACKS_ORDERING_AND_PRESENTATION_CLOSURE.md) |
+| M43 — Playlist Collaboration and Track Picker Integration | **CLOSED — VERIFIED** | [M43 closure](M43_PLAYLIST_TRACK_PICKER_CLOSURE.md) |
