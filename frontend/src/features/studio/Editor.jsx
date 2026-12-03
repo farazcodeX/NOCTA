@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Action } from '../../components/Action';
 import { BlankState, Placeholder } from '../../components/Notice';
 import { StudioArtwork } from './StudioArtwork';
@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { usePlayer } from '../playback/Player';
 import { SurfaceDialog } from '../../components/SurfaceDialog';
 import { PlayTrack, QueueTrack } from '../playback/Controls';
-import { authClient } from '../../authentication/client';
+import { authClient, safeDestination } from '../../authentication/client';
 import { session } from '../../authentication/session';
 import { useStudio } from './Studio';
 import {
@@ -78,9 +78,23 @@ export function StudioNew() {
 export function StudioEditor() {
   const { trackId } = useParams();
   const { viewer } = useStudio();
-  return <Editor key={`${viewer.scope}:${trackId}`} id={trackId} />;
+  const { state } = useLocation();
+  const origin = state?.returnTo;
+  const returnTo =
+    typeof origin === 'string' &&
+    (origin === '/studio/tracks' || origin.startsWith('/studio/tracks?')) &&
+    safeDestination(origin) === origin
+      ? origin
+      : '/studio/tracks';
+  return (
+    <Editor
+      key={`${viewer.scope}:${trackId}`}
+      id={trackId}
+      returnTo={returnTo}
+    />
+  );
 }
-function Editor({ id }) {
+function Editor({ id, returnTo }) {
   const cache = useQueryClient();
   const player = usePlayer();
   const studio = useStudio();
@@ -142,7 +156,7 @@ function Editor({ id }) {
         current(viewer.scope);
         player?.remove(id);
         await refresh(id, true);
-        navigate('/studio/tracks');
+        navigate(returnTo, { replace: true });
         return;
       }
       const next = confirm === 'publish' ? 'published' : 'draft';
@@ -171,6 +185,9 @@ function Editor({ id }) {
     <>
       <header className="studio-heading">
         <div>
+          <Link className="discovery-link studio-list-return" to={returnTo}>
+            Back to My tracks
+          </Link>
           <p className="muted">Track workspace</p>
           <h1>{track.title}</h1>
           <p className="muted">
@@ -254,6 +271,7 @@ function Editor({ id }) {
               settings={settings}
               canUpload={canUpload && !hidden}
               existing={uploads.items[0]}
+              returnTo={returnTo}
               onChanged={(activated = false) =>
                 refresh(id, activated && track.status === 'published')
               }

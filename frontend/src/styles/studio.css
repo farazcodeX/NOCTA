@@ -169,3 +169,37 @@
     width: 100%;
   }
 }
+
+.studio-track-controls {
+  align-items: end;
+  gap: var(--s4);
+}
+
+.studio-track-search {
+  display: flex;
+  flex: 1 1 18rem;
+  gap: var(--s2);
+  min-width: 0;
+  align-items: center;
+}
+
+.studio-track-search .search-field {
+  flex: 1;
+}
+
+.studio-track-search .action {
+  flex-shrink: 0;
+}
+
+.studio-list-return {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  margin-bottom: var(--s2);
+}
+
+@media (max-width: 47.99rem) {
+  .studio-track-search {
+    flex-basis: 100%;
+  }
+}
