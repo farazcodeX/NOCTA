@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { confirm, login, python, visit } from './helpers';
+import { confirm, draft, login, python, visit } from './helpers';
 
 test('creator track search, sort, pagination and editor return', async ({
   page,
@@ -156,3 +156,147 @@ test('creator track search, sort, pagination and editor return', async ({
     .click();
   await expect(page.getByLabel('Track title', { exact: true })).toBeVisible();
 });
+
+for (const appearance of ['light', 'dark']) {
+  for (const width of [1440, 375]) {
+    test(`Studio track discovery in ${appearance} appearance at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({
+        colorScheme: appearance,
+        reducedMotion: 'reduce',
+      });
+      await login(page, '/studio', 'm9_empty');
+
+      const root = page.locator('html');
+      const checkLayout = async (target = 'main') => {
+        await expect(root).toHaveAttribute('data-theme', appearance);
+        await expect(root).toHaveCSS('color-scheme', appearance);
+        expect(await root.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        const audit = await new AxeBuilder({ page })
+          .include(target)
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(audit.violations).toEqual([]);
+      };
+
+      const title = `Artwork session ${appearance} ${width}`;
+      await draft(page, title);
+      const artworkBytes = await python(
+        "import base64;from pathlib import Path;print(base64.b64encode(Path('/fixtures/art/rose-orbit.png').read_bytes()).decode())",
+      );
+      await page.getByLabel('Track artwork', { exact: true }).setInputFiles({
+        name: 'rose-orbit.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(artworkBytes, 'base64'),
+      });
+      await expect(
+        page.getByRole('img', { name: 'Selected artwork preview' }),
+      ).toBeVisible();
+      await page
+        .getByRole('button', { name: 'Save metadata', exact: true })
+        .click();
+      await expect(
+        page.getByText('Metadata saved.', { exact: true }),
+      ).toBeVisible();
+      await page
+        .getByRole('link', { name: 'Back to My tracks', exact: true })
+        .click();
+
+      const artwork = page.getByRole('img', { name: `Artwork for ${title}` });
+      await expect(artwork).toBeVisible();
+      await expect
+        .poll(() => artwork.evaluate((img) => img.naturalWidth))
+        .toBeGreaterThan(0);
+      const search = page.getByRole('searchbox', {
+        name: 'Search your tracks',
+      });
+      const publication = page.getByLabel('Publication');
+      const audio = page.getByLabel('Active audio');
+      const sort = page.getByLabel('Sort by');
+      await search.focus();
+      await expect(search).toBeFocused();
+      await expect(
+        page.locator('.studio-track-search .search-field'),
+      ).toHaveCSS('outline-style', 'solid');
+      await page.keyboard.press('Tab');
+      await expect(publication).toBeFocused();
+      await checkLayout();
+      if (process.env.NOCTA_M42_SCREENSHOTS) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({
+          path: join(
+            process.env.NOCTA_M42_SCREENSHOTS,
+            `my-tracks-${appearance}-${width}.png`,
+          ),
+          animations: 'disabled',
+        });
+      }
+
+      await publication.selectOption('draft');
+      await audio.selectOption('failed');
+      await sort.selectOption('oldest');
+      await search.fill(`No track matches ${title}`);
+      await search.press('Enter');
+      await expect(
+        page.getByRole('heading', { name: 'No matching tracks' }),
+      ).toBeVisible();
+      await checkLayout();
+      await page.getByRole('button', { name: 'Clear filters' }).click();
+      await search.fill(title);
+      await search.press('Enter');
+      const track = page.getByRole('link', { name: title, exact: true });
+      await track.click();
+
+      const inlineReturn = page.getByRole('link', {
+        name: 'Return to My Tracks',
+      });
+      await page.getByLabel('Audio file', { exact: true }).press('Tab');
+      await expect(inlineReturn).toBeFocused();
+      await expect(inlineReturn).toHaveCSS('text-decoration-line', 'underline');
+      await expect(inlineReturn).toHaveCSS('outline-style', 'solid');
+      await checkLayout();
+
+      const remove = page.getByRole('button', {
+        name: 'Delete track',
+        exact: true,
+      });
+      await remove.click();
+      const dialog = page.getByRole('dialog', { name: 'Delete track' });
+      await expect(dialog).toBeVisible();
+      await checkLayout('dialog[open]');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(remove).toBeFocused();
+
+      if (appearance === 'dark') {
+        await page
+          .getByRole('button', { name: 'Appearance and settings' })
+          .click();
+        await page
+          .getByLabel('Appearance', { exact: true })
+          .selectOption('dark');
+        await page.keyboard.press('Escape');
+        await page.emulateMedia({ colorScheme: 'light' });
+      }
+      await inlineReturn.click();
+      await expect(search).toHaveValue(title);
+      await expect(root).toHaveAttribute('data-theme', appearance);
+      if (appearance === 'dark') {
+        const destination = new URL(page.url());
+        await page.reload();
+        await expect(root).toHaveAttribute('data-theme', 'dark');
+        await login(
+          page,
+          destination.pathname + destination.search,
+          'm9_empty',
+        );
+        await expect(search).toHaveValue(title);
+        await expect(root).toHaveAttribute('data-theme', 'dark');
+      }
+    });
+  }
+}

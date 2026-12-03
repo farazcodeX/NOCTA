@@ -115,6 +115,9 @@
 .studio-upload h2 {
   margin-bottom: var(--s4);
 }
+.studio-upload-return {
+  text-decoration: underline;
+}
 .studio-notice,
 .studio-feedback {
   padding-block: var(--s4);

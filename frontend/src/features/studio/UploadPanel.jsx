@@ -310,7 +310,9 @@ export function UploadPanel({
         After transfer, your audio is processed before it is ready to play. You
         can leave and check its status later. Interrupted transfers need to be
         started again with the file.{' '}
-        <Link to={returnTo}>Return to My Tracks</Link>
+        <Link className="studio-upload-return" to={returnTo}>
+          Return to My Tracks
+        </Link>
       </p>
     </section>
   );

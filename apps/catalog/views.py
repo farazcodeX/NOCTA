@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import generics, permissions, serializers, viewsets
 from rest_framework.decorators import action
+from rest_framework.filters import OrderingFilter
 from rest_framework.response import Response
 
 from apps.discovery.queries import public_profiles
@@ -179,9 +180,21 @@ class PlaylistViewSet(CatalogResponseMixin, viewsets.ModelViewSet):
         return Response(status=204)
 
 
+class OwnedTrackOrderingFilter(OrderingFilter):
+    def get_ordering(self, request, queryset, view):
+        ordering = super().get_ordering(request, queryset, view)
+        if ordering and ordering[0] in {"created_at", "-created_at"}:
+            return [*ordering, "id"]
+        return ordering
+
+
 class MyTracks(CatalogResponseMixin, generics.ListAPIView):
     serializer_class = TrackSerializer
     permission_classes = [permissions.IsAuthenticated]
+    filter_backends = [
+        OwnedTrackOrderingFilter if backend is OrderingFilter else backend
+        for backend in generics.ListAPIView.filter_backends
+    ]
     filterset_class = TrackFilter
     search_fields = TrackViewSet.search_fields
     ordering_fields = TrackViewSet.ordering_fields
@@ -218,6 +231,7 @@ class SharedPlaylists(MyPlaylists):
 
 class ProfileTracks(MyTracks):
     permission_classes = [permissions.AllowAny]
+    filter_backends = generics.ListAPIView.filter_backends
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
