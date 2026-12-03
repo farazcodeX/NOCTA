@@ -129,6 +129,42 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
+.playlist-add-target {
+  margin-block: 0 var(--s3);
+  overflow-wrap: anywhere;
+}
+.playlist-add-feedback:empty {
+  margin: 0;
+}
+.playlist-add-feedback:not(:empty) {
+  margin-block: var(--s3);
+}
+.playlist-add-results {
+  list-style: none;
+  padding: 0;
+  margin-block: var(--s4);
+}
+.playlist-add-results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  border-bottom: 1px solid var(--line);
+  padding-block: var(--s2);
+}
+.playlist-add-results .track-line {
+  min-width: 0;
+}
+.playlist-add-results .track-text h3,
+.playlist-add-results .track-text p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.playlist-add-results .library-caption {
+  font-size: var(--font-meta);
+  text-align: end;
+}
 @media (max-width: 600px) {
   .playlist-hero {
     grid-template-columns: 1fr;

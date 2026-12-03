@@ -15,6 +15,7 @@ import { artworkStyle, CollectionState } from '../discovery/Collection';
 import { usePlayer } from '../playback/Player';
 import { LibraryTrack } from './LibraryTrack';
 import { PlaylistForm } from './PlaylistForm';
+import { PlaylistTrackPicker } from './PlaylistTrackPicker';
 import {
   editItem,
   message,
@@ -107,6 +108,7 @@ function PlaylistContents({ id, viewer }) {
   const player = usePlayer();
   const [edit, setEdit] = useState(false);
   const [remove, setRemove] = useState(false);
+  const [addingTracks, setAddingTracks] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [playError, setPlayError] = useState('');
   const mutation = useMutation({
@@ -148,6 +150,7 @@ function PlaylistContents({ id, viewer }) {
     );
   const playlist = detail.data;
   const owner = viewer.signedIn && account.data?.id === playlist.owner;
+  const canEditItems = viewer.signedIn && playlist.can_edit_items === true;
   async function playPlaylist() {
     setPlaying(true);
     setPlayError('');
@@ -246,8 +249,14 @@ function PlaylistContents({ id, viewer }) {
       <section className="content-section" aria-labelledby="playlist-tracks">
         <div className="section-heading">
           <h2 id="playlist-tracks">Tracks</h2>
-          {playlist.can_edit_items && (
-            <Link to="/search">Find tracks to add</Link>
+          {canEditItems && (
+            <Action
+              tone="outline"
+              aria-haspopup="dialog"
+              onClick={() => setAddingTracks(true)}
+            >
+              Add tracks
+            </Action>
           )}
         </div>
         <CollectionState result={items} label="Tracks">
@@ -269,6 +278,14 @@ function PlaylistContents({ id, viewer }) {
           </ol>
         </CollectionState>
       </section>
+      {canEditItems && (
+        <PlaylistTrackPicker
+          playlist={playlist}
+          scope={viewer.scope}
+          visible={addingTracks}
+          dismiss={() => setAddingTracks(false)}
+        />
+      )}
       {edit && (
         <PlaylistForm
           playlist={playlist}
