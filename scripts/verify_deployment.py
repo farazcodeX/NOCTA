@@ -83,6 +83,28 @@ def verify_ingress(origin, cert, frontend):
 
 def verify_browser(compose, run, origin, cert, root):
     password = secrets.token_urlsafe(24)
+    prepared = root / "media" / "playback" / "staging-prepared.mp3"
+    prepared.parent.mkdir(mode=0o700, exist_ok=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=330:duration=30",
+            "-threads",
+            "1",
+            "-b:a",
+            "128k",
+            str(prepared),
+        ],
+        check=True,
+    )
+    prepared.chmod(0o600)
+    # Prepared playback fixtures have no upload sessions or processing jobs.
     run(
         compose
         + [
@@ -93,11 +115,37 @@ def verify_browser(compose, run, origin, cert, root):
             "manage.py",
             "shell",
             "-c",
-            "from django.contrib.auth import get_user_model;"
-            f"[get_user_model().objects.create_user(username=n, email=n+'@example.test', "
-            f"password={password!r}, verified=True) for n in ('staging_owner', 'staging_viewer')]",
+            f"""
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from apps.audio.models import AudioAsset
+from apps.catalog.models import Track
+
+user = get_user_model()
+owner = user.objects.create_user(
+    username="staging_owner", email="staging_owner@example.test", password={password!r},
+    verified=True,
+)
+user.objects.create_user(
+    username="staging_viewer", email="staging_viewer@example.test", password={password!r},
+    verified=True,
+)
+for number, title, visibility in [
+    (1, "Staging prepared one", "public"),
+    (2, "Staging prepared two", "public"),
+    (3, "Staging prepared private", "private"),
+]:
+    track = Track.objects.create(
+        id=f"46464646-4646-4646-8464-{{number:012d}}", owner=owner, title=title,
+        visibility=visibility, status="published", published_at=timezone.now(),
+    )
+    AudioAsset.objects.create(
+        track=track, state="ready", playback_key="playback/staging-prepared.mp3",
+        original_bytes=0, reserved_bytes=0, duration=30, waveform=[0.25, 0.6, 0.9] * 10,
+    )
+""",
         ],
-        "disposable browser account setup",
+        "disposable browser account and prepared playback setup",
     )
     audio = root / "tone.wav"
     subprocess.run(

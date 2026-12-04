@@ -89,7 +89,10 @@ the default loopback bind for private staging. The existing ingress is HTTPS
 only and publishes no HTTP redirect listener.
 
 The ingress-only drill starts PostgreSQL, the migration service, web and Nginx.
-It covers private upload admission and queue creation against real storage. For
+It covers private upload admission and queue creation against real storage.
+The browser option also loads generated, prepared playback fixtures for HTTPS
+range delivery, seeking, and playlist checks. These fixtures have no processing
+jobs. For
 operational staging with the worker, use the production host procedure above and
 run the full topology drill without `--ingress-only`. That mode requires both
 AppArmor profiles in enforce mode. Enable mail delivery only after completing

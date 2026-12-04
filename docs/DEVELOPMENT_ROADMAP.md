@@ -158,3 +158,9 @@ M45 adds the built React frontend to the existing TLS ingress and a disposable
 loopback staging drill. Release acceptance still requires the approved worker
 host, verified SMTP, and one complete journey with freshly processed audio.
 [M45 verification](M45_PRIVATE_STAGING_INGRESS.md) · [Release readiness](M45_RELEASE_READINESS.md)
+
+M46 verifies account email against an authenticated local STARTTLS receiver and
+closes an upload cleanup gap after database rollback. The milestone separately
+records prepared-media, playlist and privacy checks. AppArmor enforcement,
+production SMTP and fresh-upload processing remain release gates.
+[M46 verification](M46_PRODUCT_COMPLETION.md) · [Release readiness](M46_RELEASE_READINESS.md)

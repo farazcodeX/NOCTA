@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test';
 const password = process.env.NOCTA_STAGING_TEST_PASSWORD;
 const audioFixture = process.env.NOCTA_STAGING_TEST_WAV;
 
-async function login(page, username) {
-  await page.goto('/auth/sign-in');
+async function login(page, username, destination = '/account') {
+  await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(destination)}`);
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   const response = page.waitForResponse(
@@ -13,10 +13,38 @@ async function login(page, username) {
   );
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   const { access } = await (await response).json();
-  await expect(
-    page.getByRole('heading', { name: `Welcome, ${username}.` }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(new URL(destination, page.url()).href);
+  if (destination === '/account')
+    await expect(
+      page.getByRole('heading', { name: `Welcome, ${username}.` }),
+    ).toBeVisible();
   return { Authorization: `Bearer ${access}` };
+}
+
+async function createPrivatePlaylist(page, title) {
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Library', exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: 'Create playlist', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Create playlist' });
+  await dialog.getByLabel('Title').fill(title);
+  const playlistCreated = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/playlists/') &&
+      response.request().method() === 'POST',
+  );
+  await dialog
+    .getByRole('button', { name: 'Create playlist', exact: true })
+    .click();
+  const playlist = await playlistCreated;
+  expect(playlist.status()).toBe(201);
+  const { id } = await playlist.json();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+
+  return id;
 }
 
 for (const viewport of [
@@ -48,7 +76,7 @@ for (const viewport of [
     expect((await page.goto('/search?q=staging')).status()).toBe(200);
     await dataResponse;
     await expect(
-      page.getByRole('link', { name: 'staging_owner' }),
+      page.getByRole('link', { name: 'staging_owner', exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Search NOCTA', exact: true }),
@@ -58,7 +86,7 @@ for (const viewport of [
       page.getByRole('heading', { name: 'Search NOCTA', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'staging_owner' }),
+      page.getByRole('link', { name: 'staging_owner', exact: true }),
     ).toBeVisible();
     expect(
       await page.evaluate(
@@ -121,30 +149,26 @@ test('real registration, authenticated Studio upload and second-account privacy'
     page.getByText('Queued for processing', { exact: true }),
   ).toBeVisible();
 
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Library', exact: true })
-    .click();
-  await page
-    .getByRole('button', { name: 'Create playlist', exact: true })
-    .click();
-  const dialog = page.getByRole('dialog', { name: 'Create playlist' });
-  await dialog.getByLabel('Title').fill('M45 private playlist');
-  const playlistCreated = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/v1/playlists/') &&
-      response.request().method() === 'POST',
-  );
-  await dialog
-    .getByRole('button', { name: 'Create playlist', exact: true })
-    .click();
-  const playlist = await playlistCreated;
-  expect(playlist.status()).toBe(201);
-  const { id } = await playlist.json();
   await expect(
-    page.getByRole('heading', { name: 'M45 private playlist' }),
+    page.getByRole('button', { name: 'Publish track', exact: true }),
+  ).toBeDisabled();
+  await page.getByLabel('Genre', { exact: true }).fill('ambient');
+  await page
+    .getByRole('button', { name: 'Save metadata', exact: true })
+    .click();
+  await expect(
+    page.getByText('Metadata saved.', { exact: true }),
   ).toBeVisible();
+  const savedTrack = await page.request.get(`/api/v1/tracks/${track}/`, {
+    headers: owner,
+  });
+  expect(await savedTrack.json()).toMatchObject({
+    genre: 'ambient',
+    status: 'draft',
+    visibility: 'private',
+  });
 
+  const id = await createPrivatePlaylist(page, 'M45 private playlist');
   const persisted = await page.request.get(`/api/v1/playlists/${id}/`, {
     headers: owner,
   });
@@ -172,4 +196,201 @@ test('real registration, authenticated Studio upload and second-account privacy'
   } finally {
     await isolated.close();
   }
+});
+
+const preparedPrivate = '46464646-4646-4646-8464-000000000003';
+const preparedPublic = '46464646-4646-4646-8464-000000000001';
+
+for (const width of [1440, 375]) {
+  test(`prepared private audio plays and seeks through TLS at ${width}px`, async ({
+    page,
+    browser,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await login(page, 'staging_owner', `/track/${preparedPrivate}`);
+    const ticket = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/playback-ticket/') &&
+        response.status() === 200,
+    );
+    const range = page.waitForResponse(
+      (response) =>
+        response.url().includes(`/tracks/${preparedPrivate}/stream/`) &&
+        response.status() === 206,
+    );
+    await page
+      .getByRole('button', {
+        name: 'Play Staging prepared private',
+        exact: true,
+      })
+      .click();
+    await ticket;
+    const delivery = await range;
+    expect(delivery.headers()['content-range']).toMatch(/^bytes /);
+    expect(delivery.headers()['cache-control']).toContain('no-store');
+    expect(delivery.headers()['x-accel-redirect']).toBeUndefined();
+    const audio = page.locator('audio');
+    await expect
+      .poll(() =>
+        audio.evaluate((node) => !node.paused && node.currentTime > 0),
+      )
+      .toBe(true);
+    await page.getByLabel('Seek waveform').fill('12');
+    await expect
+      .poll(() => audio.evaluate((node) => node.currentTime))
+      .toBeGreaterThan(11);
+    await page.screenshot({
+      path: testInfo.outputPath('prepared-playback.png'),
+    });
+
+    const separate = await browser.newContext();
+    try {
+      const viewer = await separate.newPage();
+      const bearer = await login(viewer, 'staging_viewer');
+      expect(
+        (
+          await viewer.request.post(
+            `/api/v1/tracks/${preparedPrivate}/playback-ticket/`,
+            { headers: bearer },
+          )
+        ).status(),
+      ).toBe(404);
+      expect(
+        (
+          await viewer.request.get(
+            `/api/v1/tracks/${preparedPrivate}/stream/`,
+            {
+              headers: { ...bearer, Range: 'bytes=0-63' },
+            },
+          )
+        ).status(),
+      ).toBe(404);
+      expect(
+        (
+          await viewer.request.get(`/api/v1/tracks/${preparedPublic}/stream/`, {
+            headers: { Range: 'bytes=0-63' },
+          })
+        ).status(),
+      ).toBe(206);
+      expect(
+        (
+          await viewer.request.get('/_protected/playback/staging-prepared.mp3')
+        ).status(),
+      ).toBe(404);
+    } finally {
+      await separate.close();
+    }
+  });
+}
+
+test('private playlist metadata and prepared-track edits persist across a new sign-in', async ({
+  page,
+}) => {
+  await login(page, 'staging_owner');
+  const id = await createPrivatePlaylist(page, 'Staging playlist draft');
+  await page
+    .getByRole('button', { name: 'Edit playlist', exact: true })
+    .click();
+  const edit = page.getByRole('dialog', { name: 'Edit playlist' });
+  await edit.getByLabel('Title').fill('Staging order');
+  await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Staging order', exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add tracks', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Add tracks' });
+  const search = picker.getByRole('searchbox', {
+    name: 'Search playable tracks',
+  });
+  await search.fill('Staging prepared');
+  await search.press('Enter');
+  for (const title of ['Staging prepared one', 'Staging prepared two']) {
+    await picker
+      .getByRole('button', { name: `Add ${title}`, exact: true })
+      .click();
+    await expect(
+      picker.getByText(`Added ${title} to this playlist.`),
+    ).toBeVisible();
+  }
+  await page.keyboard.press('Escape');
+  const rows = page.locator('.library-tracks .track-text h3');
+  await expect(rows).toHaveText([
+    'Staging prepared one',
+    'Staging prepared two',
+  ]);
+  await page
+    .getByRole('button', { name: 'Move Staging prepared two up', exact: true })
+    .click();
+  await expect(rows).toHaveText([
+    'Staging prepared two',
+    'Staging prepared one',
+  ]);
+
+  await page.reload();
+  await login(page, 'staging_owner', `/playlists/${id}`);
+  await expect(
+    page.getByRole('heading', { name: 'Staging order', exact: true }),
+  ).toBeVisible();
+  await expect(rows).toHaveText([
+    'Staging prepared two',
+    'Staging prepared one',
+  ]);
+  await page
+    .getByRole('button', {
+      name: 'Remove Staging prepared two from playlist',
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Remove track from playlist?' })
+    .getByRole('button', { name: 'Remove track', exact: true })
+    .click();
+  await expect(rows).toHaveText(['Staging prepared one']);
+  await login(page, 'staging_owner', `/playlists/${id}`);
+  await expect(rows).toHaveText(['Staging prepared one']);
+});
+
+test('Studio shows a rejected transfer and deletes the private draft', async ({
+  page,
+}) => {
+  const owner = await login(page, 'staging_owner', '/studio/new');
+  await page
+    .getByLabel('Track title', { exact: true })
+    .fill('Staging rejected draft');
+  await page.getByRole('button', { name: 'Create private draft' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Staging rejected draft' }),
+  ).toBeVisible();
+  const id = new URL(page.url()).pathname.split('/').at(-1);
+  await page.getByLabel('Audio file', { exact: true }).setInputFiles({
+    name: 'unsupported.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from('This fixture has an invalid audio signature.'),
+  });
+  const rejected = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/content/') &&
+      response.request().method() === 'PUT',
+  );
+  await page.getByRole('button', { name: 'Upload audio', exact: true }).click();
+  expect((await rejected).status()).toBe(400);
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Invalid or incomplete upload' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh upload status' }).click();
+  await expect(
+    page.getByText('Upload cancelled', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Delete track', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete track' })
+    .getByRole('button', { name: 'Confirm delete', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/studio\/tracks$/);
+  expect(
+    (
+      await page.request.get(`/api/v1/tracks/${id}/`, { headers: owner })
+    ).status(),
+  ).toBe(404);
 });
