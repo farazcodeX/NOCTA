@@ -1,4 +1,8 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import {
+  replaceEqualDeep,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import { authClient } from '../../authentication/client';
 import { session } from '../../authentication/session';
 import { apiOrigin } from '../../services/origin';
@@ -12,6 +16,11 @@ export const playlistKey = (scope, id) => [
   'playlist',
   id,
 ];
+export const libraryCollectionKey = (scope, operation, id) => [
+  ...libraryKey(scope),
+  operation,
+  id ?? 'me',
+];
 export function useLibraryCollection(operation, scope, enabled = true, id) {
   const origin = apiOrigin(
     import.meta.env.VITE_API_ORIGIN,
@@ -21,7 +30,7 @@ export function useLibraryCollection(operation, scope, enabled = true, id) {
   const accessSensitive =
     id || [historyOperation, 'me_playlists_shared_list'].includes(operation);
   const result = useInfiniteQuery({
-    queryKey: [...libraryKey(scope), operation, id ?? 'me'],
+    queryKey: libraryCollectionKey(scope, operation, id),
     enabled,
     staleTime: 0,
     ...(accessSensitive && { gcTime: 0, refetchOnWindowFocus: true }),
@@ -65,6 +74,10 @@ export function usePlaylist(id, scope, viewerId) {
     staleTime: 0,
     gcTime: 0,
     refetchOnWindowFocus: true,
+    structuralSharing: (previous, next) =>
+      previous?.revision > next.revision
+        ? previous
+        : replaceEqualDeep(previous, next),
     queryFn: ({ signal }) =>
       authClient().request('playlists_retrieve', {
         parameters: { id },

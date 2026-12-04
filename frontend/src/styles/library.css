@@ -129,6 +129,17 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
+.playlist-item-control[aria-disabled='true'] {
+  color: var(--ink-secondary);
+  background: var(--panel-soft);
+  cursor: default;
+}
+.playlist-item-feedback:empty {
+  margin: 0;
+}
+.playlist-remove-description {
+  overflow-wrap: anywhere;
+}
 .playlist-add-target {
   margin-block: 0 var(--s3);
   overflow-wrap: anywhere;
