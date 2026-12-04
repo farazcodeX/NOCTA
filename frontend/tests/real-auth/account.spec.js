@@ -60,7 +60,9 @@ test('real Django account lifecycle, verification, recovery, reload and revocati
     .getByLabel('Email token', { exact: true })
     .fill(await token('Verify your email using'));
   await page.getByRole('button', { name: 'Verify email' }).click();
-  await expect(page.getByRole('status')).toContainText('Email verified');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Email verified' }),
+  ).toBeVisible();
   await signIn('incorrect-password');
   await expect(page.getByRole('alert')).toContainText('Sign-in failed');
   const firstLogin = page.waitForResponse(
@@ -127,7 +129,9 @@ test('real Django account lifecycle, verification, recovery, reload and revocati
   await page.goto('/auth/forgot-password');
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Send recovery email' }).click();
-  await expect(page.getByRole('status')).toContainText('If eligible');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'If eligible' }),
+  ).toBeVisible();
   await page.goto('/auth/reset-password');
   await page
     .getByLabel('Email token', { exact: true })
@@ -137,7 +141,9 @@ test('real Django account lifecycle, verification, recovery, reload and revocati
     .getByLabel('Confirm password', { exact: true })
     .fill(password + 'new');
   await page.getByRole('button', { name: 'Reset password' }).click();
-  await expect(page.getByRole('status')).toContainText('Password reset');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Password reset' }),
+  ).toBeVisible();
   await signIn(password + 'new');
   await expect(
     page.getByRole('heading', { name: `Welcome, ${username}.` }),
