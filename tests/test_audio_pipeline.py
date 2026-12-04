@@ -11,7 +11,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import close_old_connections
+from django.db import close_old_connections, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -266,6 +266,67 @@ def test_cancel_expire_and_interrupted_copy_release_reservations(owner, tmp_path
     owner.refresh_from_db()
     assert owner.used_bytes == 0
     assert UploadSession.objects.get(pk=session.pk).state == "expired"
+
+
+@pytest.mark.parametrize("action", ["complete", "cancel", "expire", "delete", "delete_with_asset"])
+def test_upload_finalization_rollback_keeps_retry_and_cleanup_consistent(owner, tmp_path, action):
+    c = client(owner)
+    t = track(owner)
+    data = make_file(tmp_path, "wav").read()
+    if action == "delete_with_asset":
+        # A previous failed upload supplies an asset but no active rendition.
+        AudioAsset.objects.create(track=t, state="failed", original_bytes=0, reserved_bytes=0)
+    pk = initiate(c, t, data, replace=action == "delete_with_asset").data["id"]
+    url = BASE + f"uploads/{pk}/"
+    assert (
+        c.put(
+            url + "content/",
+            {"file": SimpleUploadedFile("tone.wav", data)},
+            format="multipart",
+        ).status_code
+        == 200
+    )
+    with transaction.atomic():
+        assert c.post(url + "complete/").status_code == 202
+        transaction.set_rollback(True)
+    session = UploadSession.objects.get(pk=pk)
+    original_key = f"originals/{pk}"
+    store = storage()
+    assert session.state == "uploaded" and session.version_id is None
+    assert not ProcessingJob.objects.exists()
+    assert store.checksum(original_key) == hashlib.sha256(data).hexdigest()
+    assert not store.path(session.staging_key).exists()
+
+    if action == "complete":
+        first = c.post(url + "complete/")
+        second = c.post(url + "complete/")
+        assert first.status_code == second.status_code == 202
+        assert first.data["version"]["id"] == second.data["version"]["id"]
+        assert ProcessingJob.objects.get().state == "queued"
+        assert not StorageGarbage.objects.filter(key=original_key).exists()
+        assert store.path(original_key).is_file()
+        return
+
+    if action == "cancel":
+        assert c.delete(url).status_code == 204
+        assert c.delete(url).status_code == 204
+    elif action == "expire":
+        UploadSession.objects.filter(pk=pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        assert cleanup()["uploads"] == 1
+        assert not store.path(original_key).exists()
+    else:
+        assert c.delete(BASE + f"tracks/{t.pk}/").status_code == 204
+
+    if action != "expire":
+        assert StorageGarbage.objects.filter(key=original_key).exists()
+        cleanup()
+    owner.refresh_from_db()
+    session.refresh_from_db()
+    assert owner.used_bytes == session.reserved_bytes == 0
+    assert session.state == ("expired" if action == "expire" else "cancelled")
+    assert not store.path(original_key).exists()
+    assert not ProcessingJob.objects.exists()
+    assert cleanup()["files"] == 0
 
 
 def test_declared_size_is_not_trusted_and_upload_limits_are_configurable(owner, tmp_path, settings):

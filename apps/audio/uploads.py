@@ -156,7 +156,7 @@ def complete(user, pk):
         return session
     if session.state != "uploaded" or session.expires_at <= timezone.now():
         raise UploadConflict("Upload is incomplete or expired")
-    original = "originals/" + str(session.pk)
+    original = session.original_storage_key
     storage().promote(session.staging_key, original)
     version = MediaVersion.objects.create(
         track=track,
@@ -209,8 +209,8 @@ def cancel(user, pk):
         version.state = "cancelled"
         version.save(update_fields=["reserved_bytes", "state", "updated_at"])
         ProcessingJob.objects.filter(version=version).update(state="cancelled", lease_token=None)
-    if session.staging_key:
-        StorageGarbage.objects.get_or_create(key=session.staging_key)
+    for key in sorted(session.abandoned_storage_keys()):
+        StorageGarbage.objects.get_or_create(key=key)
     owner.used_bytes -= release
     owner.save(update_fields=["used_bytes"])
     session.reserved_bytes = 0

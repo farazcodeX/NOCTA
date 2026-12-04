@@ -29,7 +29,7 @@ def references():
     ):
         retained.update([a, b])
     for session in UploadSession.objects.filter(reserved_bytes__gt=0):
-        retained.update([session.staging_key, "originals/" + str(session.pk)])
+        retained.update([session.staging_key, session.original_storage_key])
     return retained - {""}
 
 

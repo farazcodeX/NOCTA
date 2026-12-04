@@ -26,7 +26,8 @@ def cleanup(sender, instance, **kwargs):
         keys = {instance.original_key, instance.playback_key}
         for original, playback in versions.values_list("original_key", "playback_key"):
             keys.update([original, playback])
-        keys.update(sessions.values_list("staging_key", flat=True))
+        for session in sessions.only("staging_key", "state", "version_id").iterator():
+            keys.update(session.abandoned_storage_keys())
         for key in sorted(keys - {""}):
             StorageGarbage.objects.get_or_create(key=key)
         versions.update(state="cancelled", reserved_bytes=0)

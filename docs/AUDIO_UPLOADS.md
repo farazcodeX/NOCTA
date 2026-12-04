@@ -27,6 +27,12 @@ Content is a bounded whole-file multipart transfer, not resumable chunks. At 100
 
 Quota is administratively managed per User (`quota_bytes`, default 1 GiB). Initiation reserves declared bytes + 1 MiB under the account row lock; actual upload count enforces that declaration. Worker expands the reservation for estimated output before processing and commits original + actual MP3 bytes + serialized waveform bytes. Until ready, used_bytes includes reservations; retained superseded versions remain charged. Cancellation/rejection releases quota; terminal transient failures retain/charge the original for retry. One pending upload per track is constrained in PostgreSQL, plus configurable per-account pending-session/job limits. Reconciliation reports mismatches and can repair safely.
 
+If file promotion succeeds and the database transaction rolls back, the
+existing upload session can retry completion with the same source. If the
+session is cancelled, expires, or its track is deleted first, the cleanup
+queue covers both possible file locations and the reservation is released.
+Storage removal uses the normal private cleanup task.
+
 Replacement uses `replace:true` at initiation. Playback and published readiness continue using the old ready version while the candidate processes, including failure. Final activation switches the pointer atomically. Explicit deletion uses the audio endpoint, not cancellation of a ready session.
 
 Validation/quota errors are 400, authentication 401, permission 403/404, lifecycle conflicts 409, rate limits 429; storage outages may yield 5xx and can leave safely retained state for retry/expiry. Retrying completion after a lost response is safe. Initiation/content/status/cancel share `NOCTA_RATE_UPLOAD` (30/hour); completion and retry use independent 30/hour budgets. Database-backed DRF throttles are approximate under concurrency; row locks and constraints enforce hard storage/workload limits. Poll conservatively or tune the shared upload budget for your client.

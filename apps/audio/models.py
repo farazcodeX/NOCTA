@@ -94,6 +94,18 @@ class UploadSession(Entity):
     error = models.CharField(max_length=80, blank=True)
     retries = models.PositiveSmallIntegerField(default=0)
 
+    @property
+    def original_storage_key(self):
+        return f"originals/{self.pk}"
+
+    def abandoned_storage_keys(self):
+        keys = {self.staging_key} - {""}
+        # Promotion precedes the database commit. A rolled-back completion can
+        # leave the source at its original key while the session is still uploaded.
+        if self.state == "uploaded" and self.version_id is None:
+            keys.add(self.original_storage_key)
+        return keys
+
     class Meta:
         constraints = [
             models.UniqueConstraint(
