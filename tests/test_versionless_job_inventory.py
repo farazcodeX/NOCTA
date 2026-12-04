@@ -10,6 +10,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.db import connection, transaction
+from django.db.migrations.executor import MigrationExecutor
+from django.db.models import F
 from django.db.models.query import QuerySet
 
 from apps.audio.models import AudioAsset, MediaVersion, ProcessingJob, StorageGarbage, UploadSession
@@ -328,7 +330,23 @@ def test_inventory_time_predicates_match_actual_claim_filters(sample):
     assert not fresh.exists()
 
 
-def test_cross_track_active_version_is_ambiguous_without_session_attribution():
+@pytest.fixture
+def legacy_media_link_schema():
+    executor = MigrationExecutor(connection)
+    latest = executor.loader.graph.leaf_nodes()
+    executor.migrate([("audio", "0004_media_relationship_keys")])
+    try:
+        yield
+    finally:
+        AudioAsset.objects.filter(active_version__isnull=False).exclude(
+            track_id=F("active_version__track_id")
+        ).update(active_version=None)
+        MigrationExecutor(connection).migrate(latest)
+
+
+def test_cross_track_active_version_is_ambiguous_without_session_attribution(
+    legacy_media_link_schema,
+):
     owner = get_user_model().objects.create_user(username="first", email="first@example.test")
     other = get_user_model().objects.create_user(username="second", email="second@example.test")
     track = Track.objects.create(owner=owner, title="first track")
