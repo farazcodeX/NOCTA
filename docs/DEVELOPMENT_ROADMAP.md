@@ -151,3 +151,10 @@ M44 delivers individual playlist reordering and removal for owners and authorize
 shared editors alongside the existing M43 picker. M44.1 keeps displayed track order
 and the mutation revision in sync after a shared-editor poll. The implementation and
 tests were verified again and committed locally as `496674144ca43eb3c35dbedf04c7658a9f52ff49`.
+
+## Private staging release verification
+
+M45 adds the built React frontend to the existing TLS ingress and a disposable
+loopback staging drill. Release acceptance still requires the approved worker
+host, verified SMTP, and one complete journey with freshly processed audio.
+[M45 verification](M45_PRIVATE_STAGING_INGRESS.md) · [Release readiness](M45_RELEASE_READINESS.md)

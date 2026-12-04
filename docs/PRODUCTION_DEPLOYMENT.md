@@ -15,6 +15,11 @@ public production infrastructure.
    PostgreSQL/Nginx default images are pinned to actual inspected digests. Rebuild
    intentionally for distribution security updates; apt package resolution means a
    source rebuild is not a bit-for-bit substitute for a retained release image.
+   Build the corresponding frontend with `(cd frontend && npm ci && npm run build)`.
+   Use the default same-origin API configuration. Copy only the contents of
+   `frontend/dist` into a versioned release directory readable by container UID1000,
+   and set `NOCTA_FRONTEND_DIR` to that directory. Retain the matching frontend
+   build for rollback. The ingress mounts this directory read-only.
 3. Copy the deployment, runtime and email env templates outside Git into
    mode-0600 files. Put SMTP configuration only in the email env file. Provide real values securely. Create separate migration and runtime
    files with their respective role credentials; do not give runtime the DB owner.
@@ -62,6 +67,33 @@ migrations once, reapply grants, run checks, then start matching web and worker 
 Schema rollback is not assumed safe: inspect migration compatibility and recover a
 separate DB/media target if necessary. Never run migrations concurrently from web
 replicas. Keep the old database/media offline until cutover is verified.
+
+## Loopback-only private staging drill
+
+From the repository root, build both release artifacts and run the disposable
+Compose drill:
+
+```bash
+(cd frontend && npm ci && npm run build)
+docker build --target production -t nocta-staging:local .
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium \
+  python scripts/verify_deployment.py --image nocta-staging:local --ingress-only --browser
+```
+
+The drill needs Docker Compose, OpenSSL, FFmpeg and, for `--browser`, Chromium
+and `certutil`. The browser trusts only the disposable local certificate through
+its staging trust store. The drill publishes a loopback HTTPS port, runs the
+checks, and tears down its fixture project. Set `NOCTA_STAGING_BROWSER_OUTPUT` to
+a dedicated output directory outside the checkout to retain screenshots. Keep
+the default loopback bind for private staging. The existing ingress is HTTPS
+only and publishes no HTTP redirect listener.
+
+The ingress-only drill starts PostgreSQL, the migration service, web and Nginx.
+It covers private upload admission and queue creation against real storage. For
+operational staging with the worker, use the production host procedure above and
+run the full topology drill without `--ingress-only`. That mode requires both
+AppArmor profiles in enforce mode. Enable mail delivery only after completing
+the SMTP preconditions below.
 
 ## SMTP network and supervision
 
