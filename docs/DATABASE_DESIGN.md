@@ -139,3 +139,33 @@ current contract; earlier milestone reports remain historical evidence. M8 adds 
 DB roles, encrypted recovery, offline MFA provisioning, private operations checks and
 ordered moderation/audit indexes without replacing prior application functionality.
 No React/frontend development is included.
+
+## M47 — media relationship integrity
+
+PostgreSQL enforces three composite foreign keys in addition to the model's
+individual foreign keys:
+
+| Constraint | Referencing columns | Referenced columns |
+| --- | --- | --- |
+| `upload_track_owner_fk` | `audio_uploadsession(track_id, user_id)` | `catalog_track(id, owner_id)` |
+| `upload_version_track_fk` | `audio_uploadsession(version_id, track_id)` | `audio_mediaversion(id, track_id)` |
+| `asset_active_version_track_fk` | `audio_audioasset(active_version_id, track_id)` | `audio_mediaversion(id, track_id)` |
+
+The parent keys use composite unique indexes. All three foreign keys are
+initially deferred, so PostgreSQL checks the whole transaction at commit.
+Nullable version links still represent an upload that has yet to complete or
+a version cleared by Django's deletion collector. Track deletion still
+collects its own media and upload records. The composite constraints are
+maintained by explicit migrations. The Django model retains its individual
+foreign keys and deletion rules.
+
+Explicit upload retry holds the owner and track locks, then locks the upload,
+failed media version, and failed processing job. It queues all three in one
+transaction and clears the old job lease. A missing or inconsistent version or
+job leaves the existing state and quota intact. Status and list reads include
+the processing job in the existing related-object query.
+
+Identity lookups use PostgreSQL expression indexes on `UPPER(username)` and
+`UPPER(email)`, matching Django's PostgreSQL `iexact` predicate. Existing
+case-insensitive uniqueness constraints remain in place.
+[Verification record](M47_DATABASE_COMPLETION.md)

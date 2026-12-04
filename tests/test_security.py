@@ -242,8 +242,11 @@ def test_delete_track_before_upload_completion(tmp_path, settings, received):
     session.refresh_from_db()
     assert owner.used_bytes == session.reserved_bytes == 0
     assert session.state == "cancelled"
-    expected = [session.staging_key] if received else []
-    assert list(StorageGarbage.objects.values_list("key", flat=True)) == expected
+    expected = {session.staging_key, session.original_storage_key} if received else set()
+    if received:
+        # Completion may have promoted a source before a database rollback.
+        assert not storage().path(session.original_storage_key).exists()
+    assert set(StorageGarbage.objects.values_list("key", flat=True)) == expected
     assert cleanup()["files"] == len(expected)
     assert cleanup()["files"] == 0
     assert not StorageGarbage.objects.exists()
@@ -302,11 +305,13 @@ def test_delete_replaced_audio_queues_all_versions_and_preserves_other_owner(tmp
     other.refresh_from_db()
     assert owner.used_bytes == 0 and other.used_bytes == other_used
     assert set(StorageGarbage.objects.values_list("key", flat=True)) == keys | {
-        retained.playback_key
+        pending.original_storage_key,
+        retained.playback_key,
     }
     store = storage()
     assert all(store.path(key).is_file() for key in keys)
-    assert cleanup() == {"uploads": 0, "versions": 0, "files": 5, "protected": 1}
+    assert not store.path(pending.original_storage_key).exists()
+    assert cleanup() == {"uploads": 0, "versions": 0, "files": 6, "protected": 1}
     assert cleanup() == {"uploads": 0, "versions": 0, "files": 0, "protected": 1}
     assert not any(store.path(key).exists() for key in keys)
     assert list(StorageGarbage.objects.values_list("key", flat=True)) == [retained.playback_key]

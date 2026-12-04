@@ -158,7 +158,8 @@ def test_ownership_status_checksum_and_private_path_contract(owner, tmp_path):
     assert owner.used_bytes == 0 and not AudioAsset.objects.exists()
 
 
-def test_idempotent_initiation_completion_and_single_job(owner, tmp_path):
+@pytest.mark.parametrize("run_decoder", [False, True], ids=["database", "real_decoder"])
+def test_idempotent_initiation_completion_and_single_job(owner, tmp_path, run_decoder):
     t = track(owner)
     data = make_file(tmp_path, "wav").read()
     c = client(owner)
@@ -189,7 +190,9 @@ def test_idempotent_initiation_completion_and_single_job(owner, tmp_path):
     assert first.status_code == second.status_code == 202
     assert first.data["version"]["id"] == second.data["version"]["id"]
     assert ProcessingJob.objects.count() == MediaVersion.objects.count() == 1
-    assert process_one() and not process_one()
+    assert ProcessingJob.objects.get().state == "queued"
+    if run_decoder:
+        assert process_one() and not process_one()
 
 
 @pytest.mark.parametrize(
