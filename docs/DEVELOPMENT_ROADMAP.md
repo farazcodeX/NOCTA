@@ -134,7 +134,7 @@ No React/frontend development is included.
 
 ## Local product milestone closures
 
-All four milestones were verified in combined integration and committed locally
+M41 through M43 were verified in combined integration and committed locally
 as separate implementation commits on `feat/frontend-m41-artist-profile-editor`
 after independent candidate validation. Release acceptance is separate.
 [Execution record](M41_M43_COMMIT_PLAN.md#execution-record) · [Combined integration review](../../evidence/integration-m41-m43.nBU2wz/INTEGRATION_REVIEW.md)
@@ -145,3 +145,9 @@ after independent candidate validation. Release acceptance is separate.
 | M42 — My Tracks Management | **CLOSED — VERIFIED** | [M42 closure](M42_MY_TRACKS_MANAGEMENT_CLOSURE.md) |
 | M42.1 — My Tracks Ordering and Presentation | **CLOSED — VERIFIED** | [M42.1 closure](M42_1_MY_TRACKS_ORDERING_AND_PRESENTATION_CLOSURE.md) |
 | M43 — Playlist Collaboration and Track Picker Integration | **CLOSED — VERIFIED** | [M43 closure](M43_PLAYLIST_TRACK_PICKER_CLOSURE.md) |
+| M44 — Playlist Track Management | **CLOSED — VERIFIED IN CURRENT COMBINED INTEGRATION** | [M44 closure](M44_PLAYLIST_TRACK_MANAGEMENT_CLOSURE.md) |
+
+M44 delivers individual playlist reordering and removal for owners and authorized
+shared editors alongside the existing M43 picker. M44.1 keeps displayed track order
+and the mutation revision in sync after a shared-editor poll. The implementation and
+tests were verified again and committed locally as `496674144ca43eb3c35dbedf04c7658a9f52ff49`.
