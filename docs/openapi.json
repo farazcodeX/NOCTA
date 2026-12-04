@@ -204,12 +204,22 @@
       "ArtistHighlights": {
         "properties": {
           "latest": {
-            "allOf": [
+            "anyOf": [
               {
-                "$ref": "#/components/schemas/HighlightTrack"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/HighlightTrack"
+                  }
+                ]
+              },
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true,
+                "type": "object"
               }
-            ],
-            "nullable": true
+            ]
           },
           "related_artists": {
             "items": {
@@ -3965,12 +3975,22 @@
             "type": "string"
           },
           "version": {
-            "allOf": [
+            "anyOf": [
               {
-                "$ref": "#/components/schemas/Version"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Version"
+                  }
+                ]
+              },
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true,
+                "type": "object"
               }
             ],
-            "nullable": true,
             "readOnly": true
           }
         },

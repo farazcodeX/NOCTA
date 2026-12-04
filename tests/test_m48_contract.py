@@ -225,6 +225,8 @@ def test_catalog_media_and_playlist_revision_responses(listener, tmp_path, setti
         data={"expected_bytes": 64},
     )
     assert upload["version"] is None
+    version_schema = SCHEMA["components"]["schemas"]["UploadStatus"]["properties"]["version"]
+    assert {"type": "object", "nullable": True, "enum": [None]} in version_schema["anyOf"]
 
     audio = AudioAsset.objects.create(
         track_id=track["id"],

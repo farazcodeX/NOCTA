@@ -41,7 +41,17 @@ class RestrictedReviewScheme(JWTAuthenticationScheme):
 
 def document_errors(result, generator, request, public):
     """Document shared error envelopes without copying request-specific values."""
-    result.setdefault("components", {}).setdefault("schemas", {})["NoctaError"] = {
+    schemas = result.setdefault("components", {}).setdefault("schemas", {})
+    for schema in schemas.values():
+        for field in schema.get("properties", {}).values():
+            if field.get("nullable") and "type" not in field and "allOf" in field:
+                # OAS 3.0 nullable applies only alongside an explicit type.
+                field.pop("nullable")
+                field["anyOf"] = [
+                    {"allOf": field.pop("allOf")},
+                    {"type": "object", "nullable": True, "enum": [None]},
+                ]
+    schemas["NoctaError"] = {
         "type": "object",
         "required": ["error"],
         "properties": {
