@@ -172,6 +172,8 @@ atomic across the upload, media version and processing job, and indexes the
 actual case-insensitive identity lookups. The [M47 verification record](M47_DATABASE_COMPLETION.md)
 documents the local PostgreSQL results and upgrade procedure.
 
-M48 is API Completion. Check the existing OpenAPI contract against real
-responses and complete integration gaps found during that check. M49 follows
-with backend finalization, then full backend integration and release verification.
+M48 aligns the v1 contract with runtime responses from PostgreSQL-backed
+HTTP tests and fixes search validation and pagination. The
+[M48 verification record](M48_API_COMPLETION.md) documents the operation
+inventory, tested results and exclusions. M49 follows with backend
+finalization, then full backend integration and release verification.
