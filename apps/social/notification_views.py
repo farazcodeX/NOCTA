@@ -127,7 +127,10 @@ class ReadNotification(NotificationBase):
 
 
 class BulkRead(NotificationBase):
-    @extend_schema(request=BulkSerializer, responses=CountSerializer)
+    @extend_schema(
+        request=BulkSerializer,
+        responses={200: CountSerializer, 404: {"$ref": "#/components/schemas/NoctaError"}},
+    )
     @transaction.atomic
     def post(self, request):
         payload = BulkSerializer(data=request.data)

@@ -175,6 +175,7 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "PREPROCESSING_HOOKS": ["nocta.schema.include_explicit_head"],
     "ENUM_NAME_OVERRIDES": {"TrackStatusEnum": [("draft", "draft"), ("published", "published")]},
 }
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

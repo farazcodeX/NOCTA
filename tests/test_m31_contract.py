@@ -78,10 +78,10 @@ def json_schema(value):
     return {"anyOf": [result, {"type": "null"}]} if value.get("nullable") else result
 
 
-def validate_response(schema, path, payload):
-    response = schema["paths"][path]["get"]["responses"]["200"]["content"]["application/json"][
-        "schema"
-    ]
+def validate_response(schema, path, payload, *, method="get", status=200):
+    response = schema["paths"][path][method]["responses"][str(status)]["content"][
+        "application/json"
+    ]["schema"]
     document = json_schema(deepcopy(schema))
     document.update(json_schema(response))
     Draft7Validator(document).validate(payload)

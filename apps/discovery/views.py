@@ -1,3 +1,5 @@
+from math import isfinite
+
 from django.db import connection
 from django.db.models import F, Q, Case, When, Value, IntegerField, Exists, OuterRef
 from django.shortcuts import get_object_or_404
@@ -10,6 +12,14 @@ from rest_framework.throttling import ScopedRateThrottle
 from apps.catalog.serializers import TrackSerializer
 from . import queries, events
 from .models import PlaybackSession
+
+
+class FiniteDurationField(serializers.FloatField):
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        if not isfinite(value):
+            raise serializers.ValidationError("Use a finite duration in seconds.")
+        return value
 
 
 class SearchParams(serializers.Serializer):
@@ -26,8 +36,8 @@ class SearchParams(serializers.Serializer):
     creator = serializers.UUIDField(required=False)
     published_after = serializers.DateTimeField(required=False)
     published_before = serializers.DateTimeField(required=False)
-    duration_min = serializers.FloatField(required=False, min_value=0, max_value=3600)
-    duration_max = serializers.FloatField(required=False, min_value=0, max_value=3600)
+    duration_min = FiniteDurationField(required=False, min_value=0, max_value=3600)
+    duration_max = FiniteDurationField(required=False, min_value=0, max_value=3600)
     title = serializers.CharField(required=False, max_length=200)
 
 
@@ -67,16 +77,14 @@ class Search(PublicBase):
     serializer_class = ResultSerializer
 
     @extend_schema(
-        parameters=[OpenApiParameter(n, str) for n in SearchParams().fields],
+        parameters=[SearchParams],
         responses=ResultSerializer(many=True),
     )
     def get(self, request):
         params = self.params()
         text = queries.query_text(params["q"])
-        if not text:
-            return Response({"count": 0, "next": None, "previous": None, "results": []})
         kinds = ["track", "profile", "playlist"] if params["type"] == "all" else [params["type"]]
-        qs = queries.unified(text, kinds, params)
+        qs = queries.unified(text, kinds, params) if text else []
         page = self.paginate_queryset(qs)
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
@@ -112,7 +120,10 @@ class Browse(PublicBase):
     serializer_class = TrackSerializer
 
     @extend_schema(
-        parameters=[BrowseParams],
+        parameters=[
+            BrowseParams,
+            OpenApiParameter("search", str, description="Compatibility alias when q is empty."),
+        ],
         responses={
             200: TrackSerializer(many=True),
             404: OpenApiResponse(

@@ -56,7 +56,7 @@ class UploadStatusSerializer(serializers.ModelSerializer):
     def get_cancel_allowed(self, obj) -> bool:
         return obj.state not in ["ready", "cancelled", "expired"]
 
-    version = VersionSerializer(read_only=True)
+    version = VersionSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = UploadSession

@@ -124,7 +124,11 @@ class PlaylistViewSet(CatalogResponseMixin, viewsets.ModelViewSet):
         return super().get_serializer_class()
 
     @extend_schema(methods=["GET"], responses=PlaylistItemSerializer(many=True))
-    @extend_schema(methods=["PUT", "POST", "PATCH", "DELETE"], responses=revision_response)
+    @extend_schema(methods=["PUT", "POST", "PATCH", "DELETE"], responses={200: revision_response})
+    @extend_schema(
+        methods=["DELETE"],
+        description="Remove a track. Send the track UUID and current playlist revision in the body.",
+    )
     @action(detail=True, methods=["get", "put", "post", "patch", "delete"])
     def items(self, request, pk=None):
         playlist = self.get_object()
@@ -152,6 +156,10 @@ class PlaylistViewSet(CatalogResponseMixin, viewsets.ModelViewSet):
         filters=False,
     )
     @extend_schema(methods=["PUT", "DELETE"], responses={204: None})
+    @extend_schema(
+        methods=["DELETE"],
+        description="Remove a collaborator. Send the collaborator's user UUID in the body.",
+    )
     @action(
         detail=True,
         methods=["get", "put", "delete"],

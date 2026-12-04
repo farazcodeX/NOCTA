@@ -1,6 +1,18 @@
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 
 
+def include_explicit_head(endpoints):
+    """Include explicit HEAD handlers while leaving automatic HEAD aliases implicit."""
+    head = [
+        (path, regex, "HEAD", callback)
+        for path, regex, method, callback in endpoints
+        if method == "GET"
+        and "head" in callback.cls.http_method_names
+        and callable(getattr(callback.cls, "head", None))
+    ]
+    return [*endpoints, *head]
+
+
 class JWTAuthenticationScheme(OpenApiAuthenticationExtension):
     target_class = "apps.accounts.authentication.Authentication"
     name = "jwtAuth"
@@ -46,18 +58,44 @@ def document_errors(result, generator, request, public):
             }
         },
     }
-    for path, entry in result.get("paths", {}).items():
+    paths = result.get("paths", {})
+    # These two existing DELETE actions consume the same body as a sibling method.
+    # drf-spectacular omits bodies on DELETE even with an explicit request serializer.
+    for path, sibling in (
+        ("/api/v1/playlists/{id}/items/", "post"),
+        ("/api/v1/playlists/{id}/collaborators/", "put"),
+    ):
+        entry = paths.get(path, {})
+        if "delete" in entry and sibling in entry:
+            entry["delete"]["requestBody"] = entry[sibling]["requestBody"]
+    for path, entry in paths.items():
         for method, operation in entry.items():
             if method not in {"get", "head", "post", "put", "patch", "delete", "options"}:
                 continue
             errors = ["400", "429", "500"]
             if any(item for item in operation.get("security", []) if item):
                 errors += ["401", "403"]
-            if "{" in path:
+            if "{" in path or (
+                path != "/api/v1/discovery/taxonomy/"
+                and any(
+                    item.get("in") == "query" and item["name"] == "page"
+                    for item in operation.get("parameters", [])
+                )
+            ):
                 errors += ["404"]
             if method in {"post", "put", "patch", "delete"}:
                 errors += ["409"]
-            if "/health/" in path or "/stream/" in path:
+            if operation.get("requestBody"):
+                errors += ["413", "415"]
+            if (
+                path.startswith("/api/v1/auth/")
+                or path
+                in {
+                    "/api/v1/review-access/",
+                    "/api/v1/staff/mfa/",
+                }
+                or (path == "/api/v1/me/" and method in {"patch", "put"})
+            ):
                 errors += ["503"]
             for status in errors:
                 operation.setdefault("responses", {}).setdefault(
@@ -69,15 +107,23 @@ def document_errors(result, generator, request, public):
                             "403": "Permission or current policy denied",
                             "404": "Resource unavailable",
                             "409": "State or revision conflict",
+                            "413": "Request body exceeds the allowed size",
+                            "415": "Unsupported request media type",
                             "429": "Rate limit exceeded; respect Retry-After",
                             "500": "Unexpected service failure",
                             "503": "Dependency or media unavailable",
                         }[status],
-                        "content": {
-                            "application/json": {
-                                "schema": {"$ref": "#/components/schemas/NoctaError"}
+                        **(
+                            {
+                                "content": {
+                                    "application/json": {
+                                        "schema": {"$ref": "#/components/schemas/NoctaError"}
+                                    }
+                                }
                             }
-                        },
+                            if method != "head"
+                            else {}
+                        ),
                     },
                 )
             for status, response in operation["responses"].items():

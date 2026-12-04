@@ -282,7 +282,7 @@ class CaseViewSet(
         obj = services.transition(request.user, pk, validated(self, request), request)
         return Response(CaseSerializer(obj).data)
 
-    @extend_schema(responses=EnforcementResult)
+    @extend_schema(responses={201: EnforcementResult})
     @action(detail=True, methods=["post"], serializer_class=EnforcementInput)
     def enforce(self, request, pk=None):
         obj = services.enforce(request.user, pk, validated(self, request), request)
@@ -577,9 +577,12 @@ class ReviewAccess(PrivateResponse, generics.GenericAPIView):
     account_rate_scope = "staff_mfa"
 
     @extend_schema(
-        responses=inline_serializer(
-            name="ReviewAccessResult", fields={"access": serializers.CharField()}
-        )
+        responses={
+            200: inline_serializer(
+                name="ReviewAccessResult", fields={"access": serializers.CharField()}
+            ),
+            403: {"$ref": "#/components/schemas/NoctaError"},
+        }
     )
     def post(self, request):
         from django.contrib.auth import authenticate

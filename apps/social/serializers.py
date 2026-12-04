@@ -53,9 +53,15 @@ class CommentSerializer(serializers.ModelSerializer):
 
 class ActivitySerializer(serializers.ModelSerializer):
     actor_name = serializers.CharField(source="actor.username", read_only=True)
-    track_title = serializers.CharField(source="track.title", read_only=True, default=None)
-    track_owner = serializers.UUIDField(source="track.owner_id", read_only=True, default=None)
-    playlist_title = serializers.CharField(source="playlist.title", read_only=True, default=None)
+    track_title = serializers.CharField(
+        source="track.title", read_only=True, allow_null=True, default=None
+    )
+    track_owner = serializers.UUIDField(
+        source="track.owner_id", read_only=True, allow_null=True, default=None
+    )
+    playlist_title = serializers.CharField(
+        source="playlist.title", read_only=True, allow_null=True, default=None
+    )
 
     class Meta:
         model = Activity

@@ -29,6 +29,11 @@ from .throttles import AccountOperationThrottle, AccountProfileThrottle
 
 User = get_user_model()
 security_logger = logging.getLogger("nocta.account.security")
+token_pair_response = inline_serializer(
+    name="TokenPair",
+    fields={"access": serializers.CharField(), "refresh": serializers.CharField()},
+)
+invalid_credentials = {"$ref": "#/components/schemas/NoctaError"}
 
 
 class AccountResponseMixin:
@@ -57,6 +62,7 @@ class Login(AuthMixin, TokenObtainPairView):
     source_scoped_identity = True
     serializer_class = LoginSerializer
 
+    @extend_schema(responses={200: token_pair_response, 401: invalid_credentials})
     def post(self, request, *args, **kwargs):
         try:
             response = super().post(request, *args, **kwargs)
@@ -67,6 +73,9 @@ class Login(AuthMixin, TokenObtainPairView):
         return response
 
 
+@extend_schema_view(
+    post=extend_schema(responses={200: token_pair_response, 401: invalid_credentials})
+)
 class Refresh(AuthMixin, TokenRefreshView):
     account_operation = "refresh"
     serializer_class = RefreshSerializer

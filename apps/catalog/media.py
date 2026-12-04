@@ -61,4 +61,11 @@ class Avatar(ImageView):
 
 
 for cls in [ImageView, PlaylistArtwork, Avatar]:
-    extend_schema_view(get=extend_schema(responses=OpenApiTypes.BINARY))(cls)
+    extend_schema_view(
+        get=extend_schema(
+            responses={
+                (200, "image/*"): OpenApiTypes.BINARY,
+                (200, "application/octet-stream"): OpenApiTypes.BINARY,
+            }
+        )
+    )(cls)
