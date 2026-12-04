@@ -103,6 +103,22 @@ or production monitoring.
 
 ## Local verification
 
+M46 adds a disposable loopback SMTP receiver that negotiates STARTTLS and
+authenticates before accepting message data. The Django email worker sends
+actual verification and password-reset messages to this receiver. The
+regression checks temporary SMTP rejection and retry, Message-ID reuse,
+one-time token consumption, certificate trust failure before handoff, and
+redaction of private delivery data. It requires OpenSSL and disposable
+PostgreSQL:
+
+```bash
+pytest -q tests/test_account_smtp.py tests/test_account_email_delivery.py \
+  tests/test_email_release_integration.py
+```
+
+Production SMTP still requires a provider-authorized delivery test on the
+target host and its scoped egress network.
+
 The focused PostgreSQL run passed 105 tests across
 `test_account_email_delivery.py`, `test_accounts.py`, `test_auth_accounts.py`,
 and the weak-reset regression in `test_security.py`. The delivery tests use
