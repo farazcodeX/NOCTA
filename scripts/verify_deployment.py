@@ -81,6 +81,55 @@ def verify_ingress(origin, cert, frontend):
     )
 
 
+def verify_prepared_playback(origin, cert, password, expected):
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=str(cert))),
+    )
+
+    def request(path, status, *, method="GET", data=None, headers=None):
+        body = json.dumps(data).encode() if data is not None else None
+        headers = {"Content-Type": "application/json", **(headers or {})}
+        call = urllib.request.Request(origin + path, data=body, headers=headers, method=method)
+        try:
+            response = opener.open(call, timeout=10)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            assert response.status == status, (method, status, response.status)
+            return response.headers, response.read()
+
+    path = "/api/v1/tracks/46464646-4646-4646-8464-000000000003"
+    _, body = request(
+        "/api/v1/auth/login/",
+        200,
+        method="POST",
+        data={"username": "staging_owner", "password": password},
+    )
+    auth = {"Authorization": "Bearer " + json.loads(body)["access"]}
+    _, body = request(path + "/playback-ticket/", 200, method="POST", data={}, headers=auth)
+    ticket = json.loads(body)["url"]
+    assert ticket.startswith(path + "/stream/?ticket=")
+    headers, body = request(ticket, 200)
+    assert body == expected and headers.get_content_type() == "audio/mpeg"
+    assert "no-store" in headers["Cache-Control"] and "X-Accel-Redirect" not in headers
+
+    span = {"Range": "bytes=32-95"}
+    headers, body = request(ticket, 206, headers=span)
+    assert headers["Content-Range"] == f"bytes 32-95/{len(expected)}" and body == expected[32:96]
+    headers, body = request(ticket, 200, method="HEAD", headers=span)
+    assert int(headers["Content-Length"]) == len(expected) and body == b""
+    assert "Content-Range" not in headers
+    headers, _ = request(ticket, 416, headers={"Range": f"bytes={len(expected)}-"})
+    assert headers["Content-Range"] == f"bytes */{len(expected)}"
+    _, body = request(ticket, 200, headers={**span, "If-Range": '"stale"'})
+    assert body == expected
+
+    request("/api/v1/auth/logout-current/", 204, method="POST", data={}, headers=auth)
+    request(ticket, 401, headers=span)
+    print("PASS prepared HTTPS playback: GET, HEAD, byte range, 416, If-Range and revocation")
+
+
 def verify_browser(compose, run, origin, cert, root):
     password = secrets.token_urlsafe(24)
     prepared = root / "media" / "playback" / "staging-prepared.mp3"
@@ -147,6 +196,7 @@ for number, title, visibility in [
         ],
         "disposable browser account and prepared playback setup",
     )
+    verify_prepared_playback(origin, cert, password, prepared.read_bytes())
     audio = root / "tone.wav"
     subprocess.run(
         [

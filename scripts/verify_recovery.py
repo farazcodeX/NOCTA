@@ -24,12 +24,27 @@ ROOT = Path(__file__).resolve().parents[1]
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 
-def valid_child_environment(phase, state, environment):
+def local_database_host(host, port, stored_fixture):
+    if host in LOOPBACK_HOSTS:
+        return True
+    return (
+        stored_fixture
+        and Path(host).is_absolute()
+        and re.fullmatch(r"[0-9]{1,5}", port) is not None
+        and (Path(host) / f".s.PGSQL.{port}").is_socket()
+    )
+
+
+def valid_child_environment(phase, state, environment, stored_fixture=False):
     suffix = "src" if phase == "seed" else "dst"
     return (
         state is not None
         and environment.get("DJANGO_SETTINGS_MODULE") == "nocta.settings.test"
-        and environment.get("POSTGRES_HOST") in LOOPBACK_HOSTS
+        and local_database_host(
+            environment.get("POSTGRES_HOST", ""),
+            environment.get("POSTGRES_PORT", "5432"),
+            stored_fixture,
+        )
         and re.fullmatch(
             rf"nocta_recovery_{suffix}_[a-f0-9]{{10}}", environment.get("POSTGRES_DB", "")
         )
@@ -296,7 +311,7 @@ def main():
     )
     args = parser.parse_args()
     if args.phase:
-        if not valid_child_environment(args.phase, args.state, os.environ):
+        if not valid_child_environment(args.phase, args.state, os.environ, args.stored_fixture):
             parser.error(
                 "Recovery phases require test settings and a generated local recovery database"
             )
@@ -304,10 +319,13 @@ def main():
         return 0
     load_local_env(ROOT / ".env")
     host = os.getenv("POSTGRES_HOST", "127.0.0.1")
-    if host not in LOOPBACK_HOSTS:
-        parser.error("Recovery drills require disposable PostgreSQL on loopback")
     if args.stored_fixture and not args.postgres_container:
         parser.error("--stored-fixture requires an explicit disposable PostgreSQL container")
+    port = os.getenv("POSTGRES_PORT", "5432")
+    if not local_database_host(host, port, args.stored_fixture):
+        parser.error(
+            "Use disposable PostgreSQL on loopback or a local socket with --stored-fixture"
+        )
     suffix = uuid.uuid4().hex[:10]
     roles = {kind: "nocta_" + kind + "_" + suffix for kind in ["migration", "runtime", "backup"]}
     passwords = {role: secrets.token_urlsafe(32) for role in roles.values()}
@@ -317,7 +335,7 @@ def main():
         user=os.environ["POSTGRES_USER"],
         password=os.environ.get("POSTGRES_PASSWORD", ""),
         host=host,
-        port=os.getenv("POSTGRES_PORT", "5432"),
+        port=port,
     )
     container = args.postgres_container or os.getenv("NOCTA_POSTGRES_CONTAINER", "nocta-db-1")
     connection = psycopg.connect(**admin, autocommit=True)
@@ -503,6 +521,7 @@ def main():
                     "verify",
                     "--state",
                     str(state),
+                    *(["--stored-fixture"] if args.stored_fixture else []),
                 ],
                 env,
             )
