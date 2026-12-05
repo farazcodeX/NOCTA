@@ -175,10 +175,18 @@ documents the local PostgreSQL results and upgrade procedure.
 M48 aligns the v1 contract with runtime responses from PostgreSQL-backed
 HTTP tests and fixes search validation and pagination. The
 [M48 verification record](M48_API_COMPLETION.md) documents the operation
-inventory, tested results and exclusions. M49 follows with backend
-finalization, then full backend integration and release verification.
+inventory, tested results and exclusions.
 
 M49 closes two audio lifecycle gaps and verifies PostgreSQL, prepared-media
 HTTPS, authenticated local SMTP and encrypted recovery. The release
 decision remains gated on an approved host for real decoder enforcement,
 fresh-upload playback and target SMTP. [M49 verification](M49_BACKEND_FINALIZATION.md)
+
+### Final release decision
+
+M47, M48 and M49 are locally complete. Backend feature development is
+complete for the current scope. **NO-GO — Release approval remains blocked.**
+The remaining work is release-gate verification on the approved host,
+including AppArmor enforcement, real audio processing and fresh-upload
+playback, and production SMTP delivery.
+[Final release readiness](FINAL_RELEASE_READINESS.md)
