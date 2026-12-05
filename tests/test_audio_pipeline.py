@@ -765,3 +765,73 @@ def test_decoder_stages_cannot_replace_the_rendition_through_output_mount(
     with storage().open(asset.playback_key) as published:
         assert published.read() == rendition
     assert not list((storage().root / "work").iterdir())
+
+
+def test_worker_records_failure_when_rendition_cleanup_is_unavailable(owner, tmp_path, monkeypatch):
+    from apps.audio.storage import LocalPrivateStorage
+
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    version = session.version
+    # Change the checksum without invoking a decoder.
+    MediaVersion.objects.filter(pk=version.pk).update(sha256="0" * 64)
+    delete = LocalPrivateStorage.delete
+
+    def refuse_rendition_cleanup(store, key):
+        if key.startswith("playback/"):
+            raise OSError("Temporary storage failure")
+        return delete(store, key)
+
+    monkeypatch.setattr(LocalPrivateStorage, "delete", refuse_rendition_cleanup)
+    assert process_one()
+    session.refresh_from_db()
+    owner.refresh_from_db()
+    version.refresh_from_db()
+    job = ProcessingJob.objects.get(version=version)
+    assert session.state == version.state == "rejected"
+    assert job.state == "failed" and job.lease_until is None and job.error == "invalid_media"
+    assert owner.used_bytes == version.reserved_bytes == 0
+    rendition = f"playback/{version.pk}-{job.lease_token}.mp3"
+    assert set(StorageGarbage.objects.values_list("key", flat=True)) == {
+        version.original_key,
+        rendition,
+    }
+    assert cleanup()["files"] == 2
+    assert list(StorageGarbage.objects.values_list("key", flat=True)) == [rendition]
+    monkeypatch.setattr(LocalPrivateStorage, "delete", delete)
+    assert cleanup()["files"] == 1
+    assert cleanup()["files"] == 0
+
+
+def test_cleanup_rechecks_retention_after_version_changes(owner, tmp_path, monkeypatch):
+    from apps.audio import cleanup as maintenance
+    from apps.audio.services import fail
+
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    fail(claim_job(), terminal=True)
+    version = session.version
+    past = timezone.now() - timedelta(days=365)
+    MediaVersion.objects.filter(pk=version.pk).update(updated_at=past)
+    owner.refresh_from_db()
+    charged = owner.used_bytes
+    retire = maintenance.retire
+
+    def refreshed_since_scan(*args, **kwargs):
+        MediaVersion.objects.filter(pk=version.pk).update(updated_at=timezone.now())
+        return retire(*args, **kwargs)
+
+    monkeypatch.setattr(maintenance, "retire", refreshed_since_scan)
+    assert cleanup()["versions"] == 0
+    session.refresh_from_db()
+    owner.refresh_from_db()
+    version.refresh_from_db()
+    assert session.state == version.state == "failed"
+    assert owner.used_bytes == charged > 0
+    assert storage().path(version.original_key).is_file()
+    assert not StorageGarbage.objects.exists()
+
+    monkeypatch.setattr(maintenance, "retire", retire)
+    MediaVersion.objects.filter(pk=version.pk).update(updated_at=past)
+    assert cleanup()["versions"] == 1
+    assert cleanup()["versions"] == 0
+    owner.refresh_from_db()
+    assert owner.used_bytes == 0

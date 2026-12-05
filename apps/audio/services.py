@@ -210,6 +210,13 @@ def fail(job, permanent=False, reason="processing_failed", terminal=False):
         )
 
 
+def discard_rendition(key):
+    try:
+        storage(create=False).delete(key)
+    except (OSError, ValueError):
+        StorageGarbage.objects.get_or_create(key=key)
+
+
 def process_one():
     job = claim_job()
     if job is None:
@@ -220,11 +227,13 @@ def process_one():
     if superseded(version):
         fail(job, reason="superseded", terminal=True)
         return True
-    store = storage()
     key = "playback/" + str(version.pk) + "-" + str(job.lease_token) + ".mp3"
+    reason = "processing_failed"
+    permanent = False
     try:
         if job.attempts > 3:
             raise OSError("Retry limit")
+        store = storage()
         with store.source(version.original_key) as source, store.workspace() as work:
             if version.sha256 and store.checksum(version.original_key) != version.sha256:
                 raise InvalidMedia("Original checksum mismatch")
@@ -344,39 +353,38 @@ def process_one():
                 "copied" if copy else "encoded",
                 verified,
             ):
-                store.delete(key)
+                discard_rendition(key)
     except PermissionDenied:
-        store.delete(key)
-        fail(job)
+        pass
     except InvalidMedia:
-        store.delete(key)
-        fail(job, permanent=True)
+        permanent = True
     except subprocess.CalledProcessError as error:
-        store.delete(key)
         diagnostic = error.stderr or b""
         if error.returncode < 0 or error.returncode in (
             128 + signal.SIGKILL,
             128 + signal.SIGXCPU,
             128 + signal.SIGXFSZ,
         ):
-            fail(job, reason="decoder_terminated")
-        elif error.returncode in (126, 127) or diagnostic.startswith((b"bwrap:", b"prlimit:")):
-            fail(job)
-        elif any(
-            message in diagnostic
-            for message in (
-                b"No space left on device",
-                b"Cannot allocate memory",
-                b"Input/output error",
+            reason = "decoder_terminated"
+        elif (
+            error.returncode not in (126, 127)
+            and not diagnostic.startswith((b"bwrap:", b"prlimit:"))
+            and not any(
+                message in diagnostic
+                for message in (
+                    b"No space left on device",
+                    b"Cannot allocate memory",
+                    b"Input/output error",
+                )
             )
         ):
-            fail(job)
-        else:
-            fail(job, permanent=True)
+            permanent = True
     except subprocess.TimeoutExpired:
-        store.delete(key)
-        fail(job, reason="decoder_timeout")
+        reason = "decoder_timeout"
     except (OSError, subprocess.SubprocessError, ValueError):
-        store.delete(key)
-        fail(job)
+        pass
+    else:
+        return True
+    fail(job, permanent=permanent, reason=reason)
+    discard_rendition(key)
     return True
