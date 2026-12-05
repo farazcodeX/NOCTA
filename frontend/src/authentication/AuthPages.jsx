@@ -10,6 +10,7 @@ import {
 } from 'react-router-dom';
 import { Field } from '../components/Fields';
 import { session } from './session';
+import { ProfileEditor } from './ProfileEditor';
 import { authClient, safeDestination } from './client';
 
 const modes = {
@@ -348,10 +349,16 @@ export default function AuthPage({ mode }) {
 }
 export function AccountPage() {
   const profile = useOutletContext();
+  const editorDirty = useRef(false);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   async function logout() {
     if (busy) return;
+    if (
+      editorDirty.current &&
+      !window.confirm('Leave the profile editor and sign out?')
+    )
+      return;
     setBusy(true);
     try {
       await authClient().logout();
@@ -381,12 +388,14 @@ export function AccountPage() {
         <Link className="discovery-link" to="/safety">
           Safety Center
         </Link>
-        <Link
-          className="discovery-link"
-          to={`/profiles/${encodeURIComponent(profile.username)}`}
-        >
-          View public profile
-        </Link>
+        {!profile.private && (
+          <Link
+            className="discovery-link"
+            to={`/profiles/${encodeURIComponent(profile.username)}`}
+          >
+            View public profile
+          </Link>
+        )}
         <Link className="discovery-link" to="/feed">
           Following activity
         </Link>
@@ -399,6 +408,12 @@ export function AccountPage() {
             : 'Your email is not verified yet.'}
         </p>
         {!profile.verified && <Link to="/auth/verify">Verify email</Link>}
+        <ProfileEditor
+          key={`${session.scope()}:${profile.id}`}
+          scope={session.scope()}
+          profile={profile}
+          dirtyRef={editorDirty}
+        />
         <button className="action" disabled={busy} onClick={logout}>
           Sign out
         </button>

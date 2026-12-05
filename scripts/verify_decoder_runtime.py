@@ -1,6 +1,8 @@
 """Fail-closed real decoder smoke check for a proposed Linux/container runtime."""
 
+import argparse
 import subprocess
+import wave
 import sys
 import tempfile
 from pathlib import Path
@@ -11,7 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 def main():
     from django.conf import settings
 
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-apparmor", action="store_true")
+    args = parser.parse_args()
+
     settings.configure(
+        NOCTA_REQUIRE_DECODER_APPARMOR=args.require_apparmor,
         NOCTA_MEDIA_MEMORY=536870912,
         NOCTA_MEDIA_SCRATCH=268435456,
         MAX_AUDIO_SECONDS=3600,
@@ -23,27 +30,9 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         source = work / "synthetic.wav"
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-filter_threads",
-                "1",
-                "-filter_complex_threads",
-                "1",
-                "-v",
-                "error",
-                "-f",
-                "lavfi",
-                "-i",
-                "sine=duration=1",
-                "-threads",
-                "1",
-                str(source),
-            ],
-            capture_output=True,
-            check=True,
-            timeout=20,
-        )
+        with wave.open(str(source), "wb") as sample:
+            sample.setparams((1, 2, 44100, 0, "NONE", "not compressed"))
+            sample.writeframes(b"\x00\x00" * 44100)
         assert inspect(source, work)["codec"] == "pcm_s16le"
         run(
             "ffmpeg",

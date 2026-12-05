@@ -53,3 +53,15 @@ simulated 64-core CPU count. Local passes do not establish a successful remote
 Actions run. The older Bubblewrap mount-denial log concerns host AppArmor policy;
 the current workflow explicitly loads and selects `nocta-media-ci`. Keep that
 profile and the fail-closed decoder preflight.
+
+## Production AppArmor stack
+
+The production Compose base now attaches `nocta-media-worker`. The CI policy
+above remains scoped to its existing test configuration. Production Bubblewrap
+starts a trusted launcher via a named, non-fallback stacked transition to
+`nocta-media-worker//&nocta-media-decoder`. The restrictive layer remains in
+force when the launcher executes FFmpeg or FFprobe. The private proc mount is
+used to attest the process's own label. The decoder profile has no network,
+mount or arbitrary executable permission. Install both policies and run the
+approved-host checks before using the production worker. See the
+[M34 host procedure](../docs/M34_SECURITY_HARDENING_REPORT.md#host-installation-and-verification).

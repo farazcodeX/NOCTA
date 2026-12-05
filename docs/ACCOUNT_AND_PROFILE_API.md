@@ -13,7 +13,7 @@ Prefix `/api/v1/`; JSON unless avatar multipart. Public means no credential requ
 | POST | auth/logout-current/ | U; no body |204 revoke current access-token session; other devices survive |
 | POST | auth/logout-all/ | U; no body |204 revoke all caller sessions |
 | POST | auth/verification/ | Public; `{email}` |202 generic; send only if eligible |
-| POST | auth/verification/resend/ | Public; `{email}` |202 same policy, consumes previous verification challenge |
+| POST | auth/verification/resend/ | Public; `{email}` |202 same policy; earlier live links retain their original expiry |
 | POST | auth/verification/confirm/ | Public; `{token}` |204; malformed/expired/reused/wrong-purpose400 |
 | POST | auth/password-reset/ | Public; `{email}` |202 generic for known/unknown/inactive |
 | POST | auth/password-reset/confirm/ | Public; token,password, optional password_confirm |204; invalid token/password400; revokes all sessions |
@@ -71,6 +71,10 @@ Email verification request/resend and password-reset request:
 ```json
 {"detail":"If eligible, an email has been sent."}
 ```
+
+Public requests for the same account and purpose within one minute share one
+delivery. A later resend leaves unexpired links usable. Successful confirmation
+consumes all outstanding challenges for that purpose.
 
 Confirmation: `POST auth/verification/confirm/` with `{token:"<email-token>"}` returns204. Password-reset confirmation:
 

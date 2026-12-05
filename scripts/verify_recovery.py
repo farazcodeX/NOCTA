@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -20,9 +21,95 @@ from nocta.config import load_local_env
 from nocta.operations.database import provision, check_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
+LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 
-def child(phase, state):
+def local_database_host(host, port, stored_fixture):
+    if host in LOOPBACK_HOSTS:
+        return True
+    return (
+        stored_fixture
+        and Path(host).is_absolute()
+        and re.fullmatch(r"[0-9]{1,5}", port) is not None
+        and (Path(host) / f".s.PGSQL.{port}").is_socket()
+    )
+
+
+def valid_child_environment(phase, state, environment, stored_fixture=False):
+    suffix = "src" if phase == "seed" else "dst"
+    return (
+        state is not None
+        and environment.get("DJANGO_SETTINGS_MODULE") == "nocta.settings.test"
+        and local_database_host(
+            environment.get("POSTGRES_HOST", ""),
+            environment.get("POSTGRES_PORT", "5432"),
+            stored_fixture,
+        )
+        and re.fullmatch(
+            rf"nocta_recovery_{suffix}_[a-f0-9]{{10}}", environment.get("POSTGRES_DB", "")
+        )
+        is not None
+    )
+
+
+def activate_synthetic_fixture(tone):
+    """Populate a completed recovery fixture without invoking the media decoder."""
+    from apps.audio.models import MediaVersion
+    from apps.audio.services import activate, claim_job
+    from apps.audio.storage import storage
+
+    job = claim_job()
+    assert job is not None
+    version = MediaVersion.objects.get(pk=job.version_id)
+    # Encode a trusted, generated sine wave. No uploaded media is passed to this command.
+    output = tone.with_suffix(".mp3")
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=duration=1",
+            "-b:a",
+            "128k",
+            "-y",
+            str(output),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    store = storage()
+    key = f"playback/{version.pk}-{job.lease_token}.mp3"
+    size, checksum, _ = store.put_file(key, output)
+    original = {
+        "duration": 1.0,
+        "codec": "pcm_s16le",
+        "sample_rate": 44100,
+        "channels": 1,
+        "bitrate": 705600,
+        "container": "wav",
+        "bit_depth": 16,
+    }
+    rendition = {**original, "codec": "mp3", "container": "mp3", "bitrate": 128000}
+    assert activate(job, original, key, [0.0, 0.12, 0.0], size, checksum, "encoded", rendition)
+
+
+def inventory_media(root):
+    files = {}
+    for path in root.rglob("*"):
+        if path.is_file():
+            with path.open("rb") as stream:
+                files[path.relative_to(root)] = (
+                    path.stat().st_size,
+                    hashlib.file_digest(stream, "sha256").hexdigest(),
+                )
+    return files
+
+
+def child(phase, state, stored_fixture):
     import django
 
     django.setup()
@@ -85,8 +172,11 @@ def child(phase, state):
         )
         queued_before = ProcessingJob.objects.filter(state="queued").count()
         started = time.perf_counter()
-        assert process_one()
-        worker_seconds = round(time.perf_counter() - started, 4)
+        if stored_fixture:
+            activate_synthetic_fixture(tone)
+        else:
+            assert process_one()
+        fixture_seconds = round(time.perf_counter() - started, 4)
         asset = AudioAsset.objects.get(track_id=pk)
         assert asset.state == "ready"
         assert c.patch(path, {"status": "published"}, format="json").status_code == 200
@@ -127,7 +217,7 @@ def child(phase, state):
                 "before": queued_before,
                 "after": ProcessingJob.objects.filter(state="queued").count(),
                 "synthetic_audio_seconds": 1,
-                "processing_seconds": worker_seconds,
+                "processing_seconds": None if stored_fixture else fixture_seconds,
             },
         }
         state.write_text(json.dumps(data, default=str))
@@ -137,6 +227,13 @@ def child(phase, state):
         asset = AudioAsset.objects.get(track_id=expected["track"])
         assert str(asset.active_version_id) == expected["version"]
         assert MediaVersion.objects.filter(pk=expected["version"]).exists()
+        restored_version = asset.active_version
+        assert restored_version.track_id == asset.track_id
+        from apps.audio.storage import storage
+
+        store = storage(create=False)
+        assert store.checksum(restored_version.original_key) == restored_version.sha256
+        assert store.checksum(restored_version.playback_key) == restored_version.playback_sha256
         assert asset.waveform == expected["waveform"]
         assert list(
             Playlist.objects.get(pk=expected["playlist"])
@@ -206,14 +303,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase", choices=["seed", "verify"])
     parser.add_argument("--state", type=Path)
+    parser.add_argument("--postgres-container")
     parser.add_argument(
-        "--postgres-container", default=os.getenv("NOCTA_POSTGRES_CONTAINER", "nocta-db-1")
+        "--stored-fixture",
+        action="store_true",
+        help="Use trusted synthetic stored media for recovery-only verification without the decoder.",
     )
     args = parser.parse_args()
     if args.phase:
-        child(args.phase, args.state)
+        if not valid_child_environment(args.phase, args.state, os.environ, args.stored_fixture):
+            parser.error(
+                "Recovery phases require test settings and a generated local recovery database"
+            )
+        child(args.phase, args.state, args.stored_fixture)
         return 0
     load_local_env(ROOT / ".env")
+    host = os.getenv("POSTGRES_HOST", "127.0.0.1")
+    if args.stored_fixture and not args.postgres_container:
+        parser.error("--stored-fixture requires an explicit disposable PostgreSQL container")
+    port = os.getenv("POSTGRES_PORT", "5432")
+    if not local_database_host(host, port, args.stored_fixture):
+        parser.error(
+            "Use disposable PostgreSQL on loopback or a local socket with --stored-fixture"
+        )
     suffix = uuid.uuid4().hex[:10]
     roles = {kind: "nocta_" + kind + "_" + suffix for kind in ["migration", "runtime", "backup"]}
     passwords = {role: secrets.token_urlsafe(32) for role in roles.values()}
@@ -222,9 +334,10 @@ def main():
         dbname=os.getenv("POSTGRES_DB", "nocta"),
         user=os.environ["POSTGRES_USER"],
         password=os.environ.get("POSTGRES_PASSWORD", ""),
-        host=os.getenv("POSTGRES_HOST", "127.0.0.1"),
-        port=os.getenv("POSTGRES_PORT", "5432"),
+        host=host,
+        port=port,
     )
+    container = args.postgres_container or os.getenv("NOCTA_POSTGRES_CONTAINER", "nocta-db-1")
     connection = psycopg.connect(**admin, autocommit=True)
     old_env = os.environ.copy()
     (ROOT / "var").mkdir(exist_ok=True)
@@ -249,6 +362,8 @@ def main():
             env = os.environ.copy()
             env.update(
                 DJANGO_SETTINGS_MODULE="nocta.settings.test",
+                POSTGRES_HOST=admin["host"],
+                POSTGRES_PORT=admin["port"],
                 POSTGRES_DB=names[0],
                 POSTGRES_USER=roles["migration"],
                 POSTGRES_PASSWORD=passwords[roles["migration"]],
@@ -284,6 +399,7 @@ def main():
                     "seed",
                     "--state",
                     str(state),
+                    *(["--stored-fixture"] if args.stored_fixture else []),
                 ],
                 env,
             )
@@ -340,24 +456,54 @@ def main():
                         raise AssertionError("Backup role unexpectedly allowed a source mutation")
             from nocta.operations.backup import create, unpack, restore_payload
 
+            with psycopg.connect(
+                **{
+                    **admin,
+                    "dbname": names[0],
+                    "user": roles["runtime"],
+                    "password": passwords[roles["runtime"]],
+                }
+            ):
+                try:
+                    create(
+                        root / "backups",
+                        media,
+                        container=container,
+                        recipient=cert,
+                        quiesced=True,
+                    )
+                except ValueError as error:
+                    assert str(error).startswith("Other database clients are connected")
+                else:
+                    raise AssertionError("Backup accepted a connected runtime client")
+            assert not (root / "backups").exists()
+
+            source_inventory = inventory_media(media)
+            started = time.perf_counter()
             backup = create(
                 root / "backups",
                 media,
-                container=args.postgres_container,
+                container=container,
                 recipient=cert,
                 quiesced=True,
             )
+            backup_seconds = round(time.perf_counter() - started, 4)
             payload = root / "payload"
             payload.mkdir(mode=0o700)
-            unpack(backup, payload, container=args.postgres_container, certificate=cert, key=key)
+            started = time.perf_counter()
+            metadata = unpack(backup, payload, container=container, certificate=cert, key=key)
             os.environ.update(
                 PGDATABASE=names[1],
                 PGUSER=roles["migration"],
                 PGPASSWORD=passwords[roles["migration"]],
             )
-            restore_payload(
-                payload, restored, container=args.postgres_container, confirmed_database=names[1]
-            )
+            restore_payload(payload, restored, container=container, confirmed_database=names[1])
+            restore_seconds = round(time.perf_counter() - started, 4)
+            assert inventory_media(restored) == source_inventory
+            assert metadata["media"] == {
+                "files": len(source_inventory),
+                "bytes": sum(size for size, _ in source_inventory.values()),
+            }
             with psycopg.connect(**{**admin, "dbname": names[1]}) as target:
                 provision(
                     target,
@@ -375,20 +521,30 @@ def main():
                     "verify",
                     "--state",
                     str(state),
+                    *(["--stored-fixture"] if args.stored_fixture else []),
                 ],
                 env,
             )
             # Corrupted encrypted artifacts must fail before any target is touched.
             artifact = backup / "backup.cms"
+            missing = root / "missing"
+            missing.mkdir()
+            artifact.rename(missing / artifact.name)
+            try:
+                unpack(backup, payload, container=container, certificate=cert, key=key)
+            except FileNotFoundError:
+                pass
+            else:
+                raise AssertionError("Missing backup artifact accepted")
+            (missing / artifact.name).rename(artifact)
+            encrypted_bytes = artifact.stat().st_size
             data = bytearray(artifact.read_bytes())
             data[-1] ^= 1
             artifact.write_bytes(data)
             corrupt = root / "corrupt"
             corrupt.mkdir()
             try:
-                unpack(
-                    backup, corrupt, container=args.postgres_container, certificate=cert, key=key
-                )
+                unpack(backup, corrupt, container=container, certificate=cert, key=key)
             except ValueError:
                 pass
             else:
@@ -400,8 +556,20 @@ def main():
                         "restored_database_and_media": True,
                         "runtime_privilege_denials": True,
                         "backup_write_denials": True,
+                        "connected_runtime_client_rejected": True,
                         "restored_sessions_revoked": True,
                         "corruption_rejected": True,
+                        "missing_artifact_rejected": True,
+                        "fixture": "stored_synthetic"
+                        if args.stored_fixture
+                        else "sandboxed_worker",
+                        "media_checksums_match": True,
+                        "media": metadata["media"],
+                        "database_dump_bytes": metadata["database_bytes"],
+                        "encrypted_artifact_bytes": encrypted_bytes,
+                        "postgresql_version_num": metadata["source_postgresql_version_num"],
+                        "backup_seconds": backup_seconds,
+                        "restore_seconds": restore_seconds,
                         "source_and_target": "isolated disposable PostgreSQL databases",
                         "worker_queue": json.loads(state.read_text())["worker_queue"],
                     },

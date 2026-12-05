@@ -738,3 +738,79 @@ def test_duplicate_reports_serialize_on_reporter(world):
         ids = list(executor.map(submit, range(2)))
     assert ids[0] == ids[1]
     assert Case.objects.count() == Report.objects.count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [("revoke_session", 401), ("remove_admin", 403), ("promote_target", 400)],
+)
+def test_staff_role_change_rechecks_authorization_after_validation(
+    world, monkeypatch, change, expected
+):
+    from threading import Event
+
+    from django.core.management import call_command
+
+    from apps.accounts.sessions import revoke_session
+    from apps.moderation import api
+
+    user_model = get_user_model()
+    target = world[2]
+    admin = user_model.objects.create_superuser(
+        username="boundary-admin", email="boundary-admin@mod.test", password=PASSWORD
+    )
+    token = authenticate_staff(APIClient(), admin)
+    call_command("setup_moderation_roles")
+    permissions = set(target.user_permissions.values_list("pk", flat=True))
+    validated = api.validated
+    validation_complete = Event()
+    state_changed = Event()
+
+    def coordinate(view, request):
+        data = validated(view, request)
+        validation_complete.set()
+        assert state_changed.wait(timeout=15), "timed out waiting for fixture state change"
+        return data
+
+    monkeypatch.setattr(api, "validated", coordinate)
+
+    def send():
+        close_old_connections()
+        try:
+            auth_client = APIClient()
+            auth_client.credentials(HTTP_AUTHORIZATION="Bearer " + str(token.access_token))
+            return auth_client.post(
+                "/api/v1/staff/roles/",
+                {
+                    "account": str(target.pk),
+                    "roles": ["Auditor"],
+                    "reason": "Synthetic role assignment",
+                    "confirm": True,
+                },
+                format="json",
+            ).status_code
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = pool.submit(send)
+        try:
+            assert validation_complete.wait(timeout=15), (
+                "staff role request failed before validation"
+            )
+            if change == "revoke_session":
+                revoke_session(admin, token["sid"])
+            elif change == "remove_admin":
+                user_model.objects.filter(pk=admin.pk).update(is_superuser=False)
+            else:
+                user_model.objects.filter(pk=target.pk).update(is_superuser=True)
+        finally:
+            state_changed.set()
+        assert result.result(timeout=15) == expected
+
+    target.refresh_from_db()
+    assert target.token_version == 0
+    assert not target.groups.exists()
+    assert set(target.user_permissions.values_list("pk", flat=True)) == permissions
+    assert not AuditEvent.objects.filter(event="staff.roles.changed").exists()

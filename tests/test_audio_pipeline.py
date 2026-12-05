@@ -11,7 +11,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import close_old_connections
+from django.db import close_old_connections, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -158,7 +158,8 @@ def test_ownership_status_checksum_and_private_path_contract(owner, tmp_path):
     assert owner.used_bytes == 0 and not AudioAsset.objects.exists()
 
 
-def test_idempotent_initiation_completion_and_single_job(owner, tmp_path):
+@pytest.mark.parametrize("run_decoder", [False, True], ids=["database", "real_decoder"])
+def test_idempotent_initiation_completion_and_single_job(owner, tmp_path, run_decoder):
     t = track(owner)
     data = make_file(tmp_path, "wav").read()
     c = client(owner)
@@ -189,7 +190,9 @@ def test_idempotent_initiation_completion_and_single_job(owner, tmp_path):
     assert first.status_code == second.status_code == 202
     assert first.data["version"]["id"] == second.data["version"]["id"]
     assert ProcessingJob.objects.count() == MediaVersion.objects.count() == 1
-    assert process_one() and not process_one()
+    assert ProcessingJob.objects.get().state == "queued"
+    if run_decoder:
+        assert process_one() and not process_one()
 
 
 @pytest.mark.parametrize(
@@ -266,6 +269,67 @@ def test_cancel_expire_and_interrupted_copy_release_reservations(owner, tmp_path
     owner.refresh_from_db()
     assert owner.used_bytes == 0
     assert UploadSession.objects.get(pk=session.pk).state == "expired"
+
+
+@pytest.mark.parametrize("action", ["complete", "cancel", "expire", "delete", "delete_with_asset"])
+def test_upload_finalization_rollback_keeps_retry_and_cleanup_consistent(owner, tmp_path, action):
+    c = client(owner)
+    t = track(owner)
+    data = make_file(tmp_path, "wav").read()
+    if action == "delete_with_asset":
+        # A previous failed upload supplies an asset but no active rendition.
+        AudioAsset.objects.create(track=t, state="failed", original_bytes=0, reserved_bytes=0)
+    pk = initiate(c, t, data, replace=action == "delete_with_asset").data["id"]
+    url = BASE + f"uploads/{pk}/"
+    assert (
+        c.put(
+            url + "content/",
+            {"file": SimpleUploadedFile("tone.wav", data)},
+            format="multipart",
+        ).status_code
+        == 200
+    )
+    with transaction.atomic():
+        assert c.post(url + "complete/").status_code == 202
+        transaction.set_rollback(True)
+    session = UploadSession.objects.get(pk=pk)
+    original_key = f"originals/{pk}"
+    store = storage()
+    assert session.state == "uploaded" and session.version_id is None
+    assert not ProcessingJob.objects.exists()
+    assert store.checksum(original_key) == hashlib.sha256(data).hexdigest()
+    assert not store.path(session.staging_key).exists()
+
+    if action == "complete":
+        first = c.post(url + "complete/")
+        second = c.post(url + "complete/")
+        assert first.status_code == second.status_code == 202
+        assert first.data["version"]["id"] == second.data["version"]["id"]
+        assert ProcessingJob.objects.get().state == "queued"
+        assert not StorageGarbage.objects.filter(key=original_key).exists()
+        assert store.path(original_key).is_file()
+        return
+
+    if action == "cancel":
+        assert c.delete(url).status_code == 204
+        assert c.delete(url).status_code == 204
+    elif action == "expire":
+        UploadSession.objects.filter(pk=pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        assert cleanup()["uploads"] == 1
+        assert not store.path(original_key).exists()
+    else:
+        assert c.delete(BASE + f"tracks/{t.pk}/").status_code == 204
+
+    if action != "expire":
+        assert StorageGarbage.objects.filter(key=original_key).exists()
+        cleanup()
+    owner.refresh_from_db()
+    session.refresh_from_db()
+    assert owner.used_bytes == session.reserved_bytes == 0
+    assert session.state == ("expired" if action == "expire" else "cancelled")
+    assert not store.path(original_key).exists()
+    assert not ProcessingJob.objects.exists()
+    assert cleanup()["files"] == 0
 
 
 def test_declared_size_is_not_trusted_and_upload_limits_are_configurable(owner, tmp_path, settings):
@@ -629,3 +693,145 @@ def test_invalid_probe_fields_fail_closed(tmp_path, field, value):
     response = subprocess.CompletedProcess([], 0, stdout=json.dumps(report).encode())
     with patch("apps.audio.decoder.run", return_value=response), pytest.raises(InvalidMedia):
         inspect(tmp_path / "input", tmp_path)
+
+
+def test_worker_rejects_nonregular_output_before_reprobing_or_publishing(
+    owner, tmp_path, monkeypatch
+):
+    from apps.audio import services
+
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    benign = tmp_path / "fixture"
+    benign.write_bytes(b"fixture")
+    probes = []
+
+    def inspect_source(source, work):
+        probes.append(source)
+        return {"codec": "pcm_s16le", "duration": 1}
+
+    def produce_link(binary, arguments, source, work, *, timeout):
+        (work / "playback.mp3").symlink_to(benign)
+
+    monkeypatch.setattr(services, "inspect", inspect_source)
+    monkeypatch.setattr(services, "run", produce_link)
+    assert process_one()
+
+    session.refresh_from_db()
+    assert session.state == "rejected" and session.error == "invalid_media"
+    assert len(probes) == 1
+    assert not AudioAsset.objects.get(track=session.track).active_version_id
+    assert not list((storage().root / "work").iterdir())
+    assert not list((storage().root / "playback").iterdir())
+    assert benign.read_bytes() == b"fixture"
+
+
+def test_decoder_stages_cannot_replace_the_rendition_through_output_mount(
+    owner, tmp_path, monkeypatch
+):
+    from apps.audio import services
+
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    rendition = b"fixture-rendered-by-the-encoder"
+    destinations = []
+
+    def inspect_source(source, work):
+        destinations.append(work)
+        assert not list(work.iterdir())
+        if source.name == "playback.mp3":
+            assert source.read_bytes() == rendition
+            (work / "playback.mp3").write_bytes(b"fixture-from-probe")
+            return {"codec": "mp3", "duration": 1}
+        return {"codec": "pcm_s16le", "duration": 1, "sample_rate": 44100}
+
+    def transcode(binary, arguments, source, work, *, timeout):
+        destinations.append(work)
+        assert not list(work.iterdir())
+        if source.name == "playback.mp3":
+            assert source.read_bytes() == rendition
+            assert arguments[arguments.index("-i") - 2 : arguments.index("-i")] == ["-f", "mp3"]
+            (work / "playback.mp3").write_bytes(b"fixture-from-waveform-decoder")
+            (work / "peaks.pcm").write_bytes(b"\x00\x00" * 8000)
+        else:
+            (work / "playback.mp3").write_bytes(rendition)
+
+    monkeypatch.setattr(services, "inspect", inspect_source)
+    monkeypatch.setattr(services, "run", transcode)
+    assert process_one()
+
+    assert len(set(destinations)) == 4
+    session.refresh_from_db()
+    assert session.state == "ready"
+    asset = AudioAsset.objects.get(track=session.track)
+    with storage().open(asset.playback_key) as published:
+        assert published.read() == rendition
+    assert not list((storage().root / "work").iterdir())
+
+
+def test_worker_records_failure_when_rendition_cleanup_is_unavailable(owner, tmp_path, monkeypatch):
+    from apps.audio.storage import LocalPrivateStorage
+
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    version = session.version
+    # Change the checksum without invoking a decoder.
+    MediaVersion.objects.filter(pk=version.pk).update(sha256="0" * 64)
+    delete = LocalPrivateStorage.delete
+
+    def refuse_rendition_cleanup(store, key):
+        if key.startswith("playback/"):
+            raise OSError("Temporary storage failure")
+        return delete(store, key)
+
+    monkeypatch.setattr(LocalPrivateStorage, "delete", refuse_rendition_cleanup)
+    assert process_one()
+    session.refresh_from_db()
+    owner.refresh_from_db()
+    version.refresh_from_db()
+    job = ProcessingJob.objects.get(version=version)
+    assert session.state == version.state == "rejected"
+    assert job.state == "failed" and job.lease_until is None and job.error == "invalid_media"
+    assert owner.used_bytes == version.reserved_bytes == 0
+    rendition = f"playback/{version.pk}-{job.lease_token}.mp3"
+    assert set(StorageGarbage.objects.values_list("key", flat=True)) == {
+        version.original_key,
+        rendition,
+    }
+    assert cleanup()["files"] == 2
+    assert list(StorageGarbage.objects.values_list("key", flat=True)) == [rendition]
+    monkeypatch.setattr(LocalPrivateStorage, "delete", delete)
+    assert cleanup()["files"] == 1
+    assert cleanup()["files"] == 0
+
+
+def test_cleanup_rechecks_retention_after_version_changes(owner, tmp_path, monkeypatch):
+    from apps.audio import cleanup as maintenance
+    from apps.audio.services import fail
+
+    session = staged(client(owner), track(owner), make_file(tmp_path, "wav").read())
+    fail(claim_job(), terminal=True)
+    version = session.version
+    past = timezone.now() - timedelta(days=365)
+    MediaVersion.objects.filter(pk=version.pk).update(updated_at=past)
+    owner.refresh_from_db()
+    charged = owner.used_bytes
+    retire = maintenance.retire
+
+    def refreshed_since_scan(*args, **kwargs):
+        MediaVersion.objects.filter(pk=version.pk).update(updated_at=timezone.now())
+        return retire(*args, **kwargs)
+
+    monkeypatch.setattr(maintenance, "retire", refreshed_since_scan)
+    assert cleanup()["versions"] == 0
+    session.refresh_from_db()
+    owner.refresh_from_db()
+    version.refresh_from_db()
+    assert session.state == version.state == "failed"
+    assert owner.used_bytes == charged > 0
+    assert storage().path(version.original_key).is_file()
+    assert not StorageGarbage.objects.exists()
+
+    monkeypatch.setattr(maintenance, "retire", retire)
+    MediaVersion.objects.filter(pk=version.pk).update(updated_at=past)
+    assert cleanup()["versions"] == 1
+    assert cleanup()["versions"] == 0
+    owner.refresh_from_db()
+    assert owner.used_bytes == 0

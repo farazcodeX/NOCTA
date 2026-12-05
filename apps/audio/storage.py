@@ -87,7 +87,11 @@ class LocalPrivateStorage:
         return dest
 
     def put_file(self, key, path):
-        with path.open("rb") as source:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as source:
+            info = os.fstat(source.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Unsafe media input")
             return self.write(
                 key, iter(lambda: source.read(65536), b""), settings.NOCTA_MEDIA_SCRATCH
             )

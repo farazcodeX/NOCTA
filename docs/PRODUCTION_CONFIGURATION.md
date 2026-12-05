@@ -28,13 +28,29 @@ Runtime DB connection age defaults60s, connect timeout5s, test connections0s. Ke
 web+worker+maintenance connections under the server budget. No arbitrary PostgreSQL
 memory/connection tuning was introduced without measurements.
 
-Ingress: NOCTA_TRUST_PROXY=true and NOCTA_NUM_PROXIES=1 only behind the supplied direct
-Nginx ingress, which overwrites scheme and client IP headers. Direct backend access
-must remain blocked. Additional proxies/CDNs need a separately verified trust-chain
-configuration. Allowed origins are exact HTTPS origins; API cookies/credentialed CORS
-are disabled. Browser idempotency and exposed Range/request-ID headers are explicit.
-Nginx101MiB request cap matches the default100MiB audio limit plus multipart overhead;
-change both deliberately if changing upload limits.
+Ingress uses the supplied Nginx edge service and an unpublished web port.
+Configure `NOCTA_TRUST_PROXY=true` and `NOCTA_TRUSTED_PROXIES` with the exact
+Nginx socket-peer address on the web edge network. Prefer explicit individual
+addresses. A CIDR can contain at most 16 addresses and must be dedicated to
+trusted proxies. Confirm the peer remains stable on recreation or use an
+operator-approved static assignment. A legacy `NOCTA_NUM_PROXIES` value grants
+no trust. Do not copy fixture addresses into deployment configuration.
+Additional hops must overwrite or safely append `X-Forwarded-For` and preserve
+the same trust boundary. Revalidate actual HTTPS, host, CORS allow/deny and
+CSRF behavior before release. Allowed origins remain exact HTTPS origins
+and credentialed cross-origin API access stays disabled.
+Nginx enforces 1 MiB for authentication bodies and keeps the existing 101 MiB
+outer cap for media uploads. Django caps JSON, URL-encoded bodies and multipart
+form metadata at 1 MiB. File parts still stream using the existing upload
+limits and handlers. The unpublished local readiness path is HTTP-exempt.
+
+Run the additive account-rate migration before starting updated web workers.
+Reapply the documented runtime grants. The production database preflight checks
+limiter-table access. Schedule `python manage.py prune_api_rate_buckets --limit
+10000` periodically with the restricted runtime role. Observe whether a batch
+reaches its limit and adjust scheduling to keep up with expiry. A rejected
+account request returns 429 with Retry-After. A storage failure returns a
+generic 503 for protected operations. See [M37](M37_API_PERIMETER_SECURITY_REPORT.md).
 
 HSTS defaults0 with subdomains/preload false. Enable NOCTA_HSTS_SECONDS and optionally
 subdomains/preload only after the real HTTPS/domain lifecycle is verified. Secure

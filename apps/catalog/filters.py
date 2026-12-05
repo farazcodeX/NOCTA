@@ -1,8 +1,8 @@
 import django_filters
-from django.contrib.auth import get_user_model
 from django.db.models import Q
 
 from .models import Playlist, Track
+from .policy import unrestricted_artists
 
 
 class TrackFilter(django_filters.FilterSet):
@@ -20,7 +20,7 @@ class TrackFilter(django_filters.FilterSet):
         allowed = Q(private=False)
         if self.request and self.request.user.is_authenticated:
             allowed |= Q(pk=self.request.user.pk)
-        if not get_user_model().objects.filter(allowed, pk=value, is_active=True).exists():
+        if not unrestricted_artists().filter(allowed, pk=value, is_active=True).exists():
             return qs.none()
         return qs.filter(artists__id=value).distinct()
 

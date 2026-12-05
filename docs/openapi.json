@@ -55,6 +55,7 @@
             "type": "string"
           },
           "playlist_title": {
+            "nullable": true,
             "readOnly": true,
             "type": "string"
           },
@@ -66,10 +67,12 @@
           },
           "track_owner": {
             "format": "uuid",
+            "nullable": true,
             "readOnly": true,
             "type": "string"
           },
           "track_title": {
+            "nullable": true,
             "readOnly": true,
             "type": "string"
           }
@@ -201,12 +204,22 @@
       "ArtistHighlights": {
         "properties": {
           "latest": {
-            "allOf": [
+            "anyOf": [
               {
-                "$ref": "#/components/schemas/HighlightTrack"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/HighlightTrack"
+                  }
+                ]
+              },
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true,
+                "type": "object"
               }
-            ],
-            "nullable": true
+            ]
           },
           "related_artists": {
             "items": {
@@ -3041,23 +3054,6 @@
         ],
         "type": "string"
       },
-      "Refresh": {
-        "properties": {
-          "access": {
-            "readOnly": true,
-            "type": "string"
-          },
-          "refresh": {
-            "maxLength": 4096,
-            "type": "string"
-          }
-        },
-        "required": [
-          "access",
-          "refresh"
-        ],
-        "type": "object"
-      },
       "RefreshRequest": {
         "properties": {
           "refresh": {
@@ -3625,6 +3621,17 @@
         ],
         "type": "object"
       },
+      "StreamUnavailable": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "type": "object"
+      },
       "Taxon": {
         "properties": {
           "name": {
@@ -3637,6 +3644,21 @@
         "required": [
           "name",
           "tracks"
+        ],
+        "type": "object"
+      },
+      "TokenPair": {
+        "properties": {
+          "access": {
+            "type": "string"
+          },
+          "refresh": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "access",
+          "refresh"
         ],
         "type": "object"
       },
@@ -3662,6 +3684,7 @@
             "type": "string"
           },
           "audio_state": {
+            "nullable": true,
             "readOnly": true,
             "type": "string"
           },
@@ -3676,6 +3699,7 @@
           },
           "duration": {
             "format": "double",
+            "nullable": true,
             "readOnly": true,
             "type": "number"
           },
@@ -3951,9 +3975,20 @@
             "type": "string"
           },
           "version": {
-            "allOf": [
+            "anyOf": [
               {
-                "$ref": "#/components/schemas/Version"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Version"
+                  }
+                ]
+              },
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true,
+                "type": "object"
               }
             ],
             "readOnly": true
@@ -4071,6 +4106,7 @@
         "properties": {
           "duration": {
             "format": "double",
+            "nullable": true,
             "type": "number"
           },
           "peaks": {
@@ -4218,6 +4254,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -4383,6 +4437,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -4711,6 +4801,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -4744,6 +4870,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -4790,7 +4934,14 @@
         },
         "responses": {
           "200": {
-            "description": "No response body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -4818,6 +4969,24 @@
               }
             }
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "409": {
             "content": {
               "application/json": {
@@ -4827,6 +4996,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -4869,6 +5074,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -5007,6 +5230,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -5155,6 +5396,24 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5275,6 +5534,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -5308,6 +5603,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -5442,6 +5755,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -5475,6 +5824,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -5603,6 +5970,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -5636,6 +6039,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -5686,7 +6107,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refresh"
+                  "$ref": "#/components/schemas/TokenPair"
                 }
               }
             },
@@ -5718,6 +6139,24 @@
               }
             }
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "409": {
             "content": {
               "application/json": {
@@ -5727,6 +6166,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -5769,6 +6244,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -5901,6 +6394,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -5934,6 +6463,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -6069,6 +6616,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -6102,6 +6685,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -6230,6 +6831,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -6263,6 +6900,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -6398,6 +7053,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -6431,6 +7122,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -6917,6 +7626,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -7111,6 +7856,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -7278,6 +8059,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -7434,6 +8233,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -7759,6 +8594,14 @@
             }
           },
           {
+            "description": "Compatibility alias when q is empty.",
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "tag",
             "schema": {
@@ -7952,6 +8795,14 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "description": "Artist search",
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8027,6 +8878,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -8086,6 +8955,37 @@
         "operationId": "discovery_playlists_list",
         "parameters": [
           {
+            "in": "query",
+            "name": "creator",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Genre of a public track in the playlist",
+            "in": "query",
+            "name": "genre",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ordering",
+            "schema": {
+              "enum": [
+                "-created_at",
+                "-title",
+                "created_at",
+                "oldest",
+                "recent",
+                "title"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "A page number within the paginated result set.",
             "in": "query",
             "name": "page",
@@ -8101,6 +9001,14 @@
             "required": false,
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "description": "Playlist search",
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -8168,6 +9076,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -8318,6 +9244,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -8659,6 +9603,14 @@
             }
           },
           {
+            "description": "Compatibility alias when q is empty.",
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "tag",
             "schema": {
@@ -8946,6 +9898,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -9181,24 +10151,6 @@
               }
             },
             "description": "Unexpected service failure",
-            "headers": {
-              "X-Request-ID": {
-                "description": "Server-generated correlation identifier",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoctaError"
-                }
-              }
-            },
-            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -9566,6 +10518,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -9599,6 +10587,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -9730,6 +10736,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -9763,6 +10805,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -9888,6 +10948,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -10055,6 +11133,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -10357,6 +11453,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -10544,6 +11676,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -10722,6 +11872,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -11009,6 +12177,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -11354,6 +12540,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -11521,6 +12725,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -11679,6 +12901,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -12085,6 +13325,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -12390,6 +13648,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -12560,24 +13836,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoctaError"
-                }
-              }
-            },
-            "description": "Dependency or media unavailable",
-            "headers": {
-              "X-Request-ID": {
-                "description": "Server-generated correlation identifier",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -12701,6 +13959,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -12877,6 +14153,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -13026,6 +14338,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "409": {
             "content": {
               "application/json": {
@@ -13035,6 +14365,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -13868,6 +15234,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -14048,6 +15450,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -14244,6 +15682,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -14401,6 +15857,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -14932,6 +16424,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -15127,6 +16655,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -15197,7 +16761,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/*": {
                 "schema": {
                   "format": "binary",
                   "type": "string"
@@ -15342,6 +16912,7 @@
     },
     "/api/v1/playlists/{id}/collaborators/": {
       "delete": {
+        "description": "Remove a collaborator. Send the collaborator's user UUID in the body.",
         "operationId": "playlists_collaborators_destroy",
         "parameters": [
           {
@@ -15355,6 +16926,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaboratorRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaboratorRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaboratorRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "No response body",
@@ -15448,6 +17039,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -15820,6 +17447,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -15875,6 +17538,7 @@
     },
     "/api/v1/playlists/{id}/items/": {
       "delete": {
+        "description": "Remove a track. Send the track UUID and current playlist revision in the body.",
         "operationId": "playlists_items_destroy",
         "parameters": [
           {
@@ -15888,9 +17552,36 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemEditRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemEditRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "204": {
-            "description": "No response body",
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistRevision"
+                }
+              }
+            },
+            "description": "",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -15981,6 +17672,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -16398,6 +18125,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -16593,6 +18356,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -16779,6 +18578,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -17114,6 +18949,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -17270,6 +19123,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -17635,6 +19524,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -17925,6 +19850,24 @@
               }
             }
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "409": {
             "content": {
               "application/json": {
@@ -17934,6 +19877,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -17984,6 +19963,24 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18002,6 +19999,7 @@
             "in": "query",
             "name": "artist",
             "schema": {
+              "format": "uuid",
               "type": "string"
             }
           },
@@ -18009,6 +20007,7 @@
             "in": "query",
             "name": "creator",
             "schema": {
+              "format": "uuid",
               "type": "string"
             }
           },
@@ -18016,27 +20015,45 @@
             "in": "query",
             "name": "duration_max",
             "schema": {
-              "type": "string"
+              "format": "double",
+              "maximum": 3600,
+              "minimum": 0,
+              "type": "number"
             }
           },
           {
             "in": "query",
             "name": "duration_min",
             "schema": {
-              "type": "string"
+              "format": "double",
+              "maximum": 3600,
+              "minimum": 0,
+              "type": "number"
             }
           },
           {
             "in": "query",
             "name": "genre",
             "schema": {
+              "maxLength": 80,
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "* `relevance` - relevance\n* `recent` - recent\n* `oldest` - oldest\n* `popular` - popular\n* `trending` - trending",
             "in": "query",
             "name": "ordering",
             "schema": {
+              "default": "relevance",
+              "enum": [
+                "relevance",
+                "recent",
+                "oldest",
+                "popular",
+                "trending"
+              ],
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -18062,6 +20079,7 @@
             "in": "query",
             "name": "published_after",
             "schema": {
+              "format": "date-time",
               "type": "string"
             }
           },
@@ -18069,6 +20087,7 @@
             "in": "query",
             "name": "published_before",
             "schema": {
+              "format": "date-time",
               "type": "string"
             }
           },
@@ -18076,6 +20095,8 @@
             "in": "query",
             "name": "q",
             "schema": {
+              "default": "",
+              "maxLength": 200,
               "type": "string"
             }
           },
@@ -18083,6 +20104,8 @@
             "in": "query",
             "name": "tag",
             "schema": {
+              "maxLength": 40,
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -18090,13 +20113,25 @@
             "in": "query",
             "name": "title",
             "schema": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "* `all` - all\n* `track` - track\n* `artist` - artist\n* `profile` - profile\n* `playlist` - playlist",
             "in": "query",
             "name": "type",
             "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "track",
+                "artist",
+                "profile",
+                "playlist"
+              ],
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -18165,6 +20200,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -18333,6 +20386,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -18698,6 +20769,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -18856,6 +20963,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -19173,6 +21298,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -19421,7 +21564,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -19520,6 +21663,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -19919,6 +22098,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -20107,6 +22322,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -20313,6 +22564,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -20471,6 +22758,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -20836,6 +23141,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -21003,6 +23344,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -21036,6 +23413,24 @@
               }
             },
             "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Dependency or media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -21161,6 +23556,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -21398,6 +23829,24 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -21555,6 +24004,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -22086,6 +24571,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -22281,6 +24802,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -22351,7 +24908,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/*": {
                 "schema": {
                   "format": "binary",
                   "type": "string"
@@ -22950,6 +25513,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -23327,6 +25926,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -24043,6 +26678,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -24231,6 +26902,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -24991,11 +27698,159 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NoctaError"
+                  "$ref": "#/components/schemas/StreamUnavailable"
                 }
               }
             },
-            "description": "Dependency or media unavailable",
+            "description": "",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "playbackTicket": []
+          },
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "tracks"
+        ]
+      },
+      "head": {
+        "description": "Return playback metadata without a body. Range headers are ignored.",
+        "operationId": "tracks_stream_head",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Playback metadata",
+            "headers": {
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Last-Modified": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked credentials",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded; respect Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retry",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected service failure",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Media unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -25154,6 +28009,42 @@
               }
             },
             "description": "State or revision conflict",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -26009,6 +28900,42 @@
               }
             }
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Request body exceeds the allowed size",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Unsupported request media type",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/json": {
@@ -26343,6 +29270,24 @@
               }
             },
             "description": "Permission or current policy denied",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated correlation identifier",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoctaError"
+                }
+              }
+            },
+            "description": "Resource unavailable",
             "headers": {
               "X-Request-ID": {
                 "description": "Server-generated correlation identifier",
@@ -26946,7 +29891,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/*": {
                 "schema": {
                   "format": "binary",
                   "type": "string"

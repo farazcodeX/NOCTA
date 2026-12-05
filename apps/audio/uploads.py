@@ -156,7 +156,7 @@ def complete(user, pk):
         return session
     if session.state != "uploaded" or session.expires_at <= timezone.now():
         raise UploadConflict("Upload is incomplete or expired")
-    original = "originals/" + str(session.pk)
+    original = session.original_storage_key
     storage().promote(session.staging_key, original)
     version = MediaVersion.objects.create(
         track=track,
@@ -209,8 +209,8 @@ def cancel(user, pk):
         version.state = "cancelled"
         version.save(update_fields=["reserved_bytes", "state", "updated_at"])
         ProcessingJob.objects.filter(version=version).update(state="cancelled", lease_token=None)
-    if session.staging_key:
-        StorageGarbage.objects.get_or_create(key=session.staging_key)
+    for key in sorted(session.abandoned_storage_keys()):
+        StorageGarbage.objects.get_or_create(key=key)
     owner.used_bytes -= release
     owner.save(update_fields=["used_bytes"])
     session.reserved_bytes = 0
@@ -236,7 +236,17 @@ def retry(user, pk):
     session = UploadSession.objects.select_for_update().get(pk=pk)
     if session.state != "failed" or session.retries >= MAX_EXPLICIT_RETRIES:
         raise UploadConflict("Only transient failures can be retried, at most three times")
-    if superseded(session.version):
+    version = (
+        MediaVersion.objects.select_for_update()
+        .filter(pk=session.version_id, state="failed")
+        .first()
+    )
+    if version is None:
+        raise UploadConflict("Upload has no retryable media version")
+    job = ProcessingJob.objects.select_for_update().filter(version=version, state="failed").first()
+    if job is None:
+        raise UploadConflict("Upload has no retryable processing job")
+    if superseded(version):
         raise UploadConflict("A newer version is already active")
     if (
         UploadSession.objects.filter(track_id=session.track_id, state__in=PENDING)
@@ -255,8 +265,23 @@ def retry(user, pk):
     session.state = "queued"
     session.error = ""
     session.save(update_fields=["retries", "state", "error", "updated_at"])
-    MediaVersion.objects.filter(pk=session.version_id).update(state="queued")
-    ProcessingJob.objects.filter(version_id=session.version_id).update(
-        state="queued", attempts=0, available_at=timezone.now(), error=""
+    version.state = "queued"
+    version.save(update_fields=["state", "updated_at"])
+    job.state = "queued"
+    job.attempts = 0
+    job.available_at = timezone.now()
+    job.error = ""
+    job.lease_until = None
+    job.lease_token = None
+    job.save(
+        update_fields=[
+            "state",
+            "attempts",
+            "available_at",
+            "error",
+            "lease_until",
+            "lease_token",
+            "updated_at",
+        ]
     )
     return session

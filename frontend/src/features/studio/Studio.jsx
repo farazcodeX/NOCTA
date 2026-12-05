@@ -2,14 +2,17 @@ import {
   Link,
   NavLink,
   Outlet,
+  useLocation,
   useOutletContext,
   useSearchParams,
 } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { authClient } from '../../authentication/client';
 import { useViewer, dateLabel } from '../track/data';
 import { Action } from '../../components/Action';
+import { SearchField } from '../../components/Fields';
+import { BlankState } from '../../components/Notice';
 import { StudioArtwork } from './StudioArtwork';
 import { CollectionState } from '../discovery/Collection';
 import { PlayTrack } from '../playback/Controls';
@@ -132,13 +135,123 @@ export function StudioFrame() {
     </div>
   );
 }
-function TrackRow({ track }) {
+const audioStates = ['queued', 'processing', 'ready', 'failed'];
+const searchLimit = 200;
+
+function trackCriteria(params) {
+  const q = (params.get('q') ?? '').trim().slice(0, searchLimit);
+  const status = params.get('status');
+  const audio = params.get('audio');
+  return {
+    ...(q ? { search: q } : {}),
+    ...(['draft', 'published'].includes(status) ? { status } : {}),
+    ...(audioStates.includes(audio) ? { audio_state: audio } : {}),
+    ...(params.get('sort') === 'oldest' ? { ordering: 'created_at' } : {}),
+  };
+}
+
+function TrackFilters({ query, locationKey, update }) {
+  const [draft, setDraft] = useState(query.search ?? '');
+  const [previousLocation, setPreviousLocation] = useState(locationKey);
+  const timer = useRef(null);
+  const search = useRef(null);
+  if (previousLocation !== locationKey) {
+    setPreviousLocation(locationKey);
+    setDraft(query.search ?? '');
+  }
+  useEffect(() => () => clearTimeout(timer.current), [locationKey]);
+
+  function apply(patch) {
+    clearTimeout(timer.current);
+    update({ q: draft.trim(), ...patch });
+  }
+
+  return (
+    <form
+      className="studio-filters studio-track-controls"
+      role="search"
+      aria-label="My tracks"
+      onSubmit={(event) => {
+        event.preventDefault();
+        apply({});
+      }}
+    >
+      <div className="studio-track-search">
+        <SearchField
+          ref={search}
+          label="Search your tracks"
+          placeholder="Search your tracks"
+          maxLength={searchLimit}
+          value={draft}
+          onChange={(event) => {
+            const value = event.target.value;
+            setDraft(value);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => update({ q: value.trim() }), 300);
+          }}
+        />
+        {draft && (
+          <Action
+            tone="subtle"
+            onClick={() => {
+              setDraft('');
+              apply({ q: '' });
+              search.current?.focus();
+            }}
+          >
+            Clear search
+          </Action>
+        )}
+      </div>
+      <label>
+        Publication
+        <select
+          value={query.status ?? ''}
+          onChange={(event) => apply({ status: event.target.value })}
+        >
+          <option value="">All tracks</option>
+          <option value="draft">Drafts</option>
+          <option value="published">Published</option>
+        </select>
+      </label>
+      <label>
+        Active audio
+        <select
+          value={query.audio_state ?? ''}
+          onChange={(event) => apply({ audio: event.target.value })}
+        >
+          <option value="">All audio states</option>
+          {audioStates.map((state) => (
+            <option key={state}>{state}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Sort by
+        <select
+          value={query.ordering ? 'oldest' : ''}
+          onChange={(event) => apply({ sort: event.target.value })}
+        >
+          <option value="">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+      </label>
+    </form>
+  );
+}
+
+function TrackRow({ track, returnTo }) {
+  const state = returnTo ? { returnTo } : undefined;
   const names = (track.artist_details || []).map((a) => a.name).join(', ');
   return (
     <li className="studio-track">
       <StudioArtwork track={track} />
       <div className="studio-track-copy">
-        <Link className="studio-track-title" to={`/studio/tracks/${track.id}`}>
+        <Link
+          className="studio-track-title"
+          to={`/studio/tracks/${track.id}`}
+          state={state}
+        >
           {track.title}
         </Link>
         {names && <p>{names}</p>}
@@ -156,6 +269,7 @@ function TrackRow({ track }) {
         <Link
           className="action action-outline"
           to={`/studio/tracks/${track.id}`}
+          state={state}
         >
           Manage<span className="visually-hidden"> {track.title}</span>
         </Link>
@@ -166,21 +280,41 @@ function TrackRow({ track }) {
 export function StudioTracks({ overview = false }) {
   const { viewer, account, canCreate } = useStudio();
   const [params, setParams] = useSearchParams();
-  const status = ['draft', 'published'].includes(params.get('status'))
-    ? params.get('status')
-    : '';
-  const audio = ['queued', 'processing', 'ready', 'failed'].includes(
-    params.get('audio'),
-  )
-    ? params.get('audio')
-    : '';
-  const query = overview
-    ? {}
-    : {
-        ...(status ? { status } : {}),
-        ...(audio ? { audio_state: audio } : {}),
-      };
+  const location = useLocation();
+  const cache = useQueryClient();
+  const query = overview ? {} : trackCriteria(params);
   const result = useStudioCollection(viewer.scope, 'me_tracks_list', query);
+  const filtered = Boolean(query.status || query.audio_state);
+  const noMatches =
+    (filtered || query.search) &&
+    !result.isPending &&
+    !result.isError &&
+    !result.items.length;
+  const returnTo = overview ? undefined : location.pathname + location.search;
+
+  function updateCriteria(patch) {
+    const next = new URLSearchParams(params);
+    for (const [name, value] of Object.entries(patch)) {
+      if (value) next.set(name, value);
+      else next.delete(name);
+    }
+    const nextQuery = trackCriteria(next);
+    if (JSON.stringify(query) !== JSON.stringify(nextQuery)) {
+      const key = [...studioKey(viewer.scope), 'me_tracks_list', nextQuery];
+      // A filter change restarts the collection even when its first page is cached.
+      // Browser history and editor return can still restore cached pages.
+      void cache.cancelQueries({ queryKey: key, exact: true });
+      cache.setQueryData(key, (cached) =>
+        cached?.pages.length > 1
+          ? {
+              pages: cached.pages.slice(0, 1),
+              pageParams: cached.pageParams.slice(0, 1),
+            }
+          : cached,
+      );
+    }
+    if (next.toString() !== params.toString()) setParams(next);
+  }
   const drafts = useQuery({
     queryKey: [...studioKey(viewer.scope), 'me_tracks_list', 'draft-count'],
     enabled: overview,
@@ -241,57 +375,47 @@ export function StudioTracks({ overview = false }) {
         </>
       )}
       {!overview && (
-        <div className="studio-filters">
-          <label>
-            Publication
-            <select
-              value={status}
-              onChange={(event) => {
-                const next = new URLSearchParams(params);
-                event.target.value
-                  ? next.set('status', event.target.value)
-                  : next.delete('status');
-                setParams(next);
-              }}
-            >
-              <option value="">All tracks</option>
-              <option value="draft">Drafts</option>
-              <option value="published">Published</option>
-            </select>
-          </label>
-          <label>
-            Active audio
-            <select
-              value={audio}
-              onChange={(event) => {
-                const next = new URLSearchParams(params);
-                event.target.value
-                  ? next.set('audio', event.target.value)
-                  : next.delete('audio');
-                setParams(next);
-              }}
-            >
-              <option value="">All audio states</option>
-              {['queued', 'processing', 'ready', 'failed'].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <TrackFilters
+          query={query}
+          locationKey={location.key}
+          update={updateCriteria}
+        />
       )}
       <section className="content-section">
         <h2>{overview ? 'Your tracks' : 'Track collection'}</h2>
-        <CollectionState
-          result={result}
-          label="Studio tracks"
-          emptyMessage="Your private drafts and releases will appear here. Start by creating a track."
-        >
-          <ol className="studio-tracks">
-            {result.items.map((track) => (
-              <TrackRow key={track.id} track={track} />
-            ))}
-          </ol>
-        </CollectionState>
+        {noMatches ? (
+          <>
+            <div role="status">
+              <BlankState heading="No matching tracks">
+                {query.search && filtered
+                  ? 'Try another search or adjust the publication and audio filters.'
+                  : query.search
+                    ? 'Try a different title or description.'
+                    : 'Try a different publication or audio filter.'}
+              </BlankState>
+            </div>
+            <Action
+              tone="outline"
+              onClick={() =>
+                updateCriteria({ q: '', status: '', audio: '', sort: '' })
+              }
+            >
+              Clear filters
+            </Action>
+          </>
+        ) : (
+          <CollectionState
+            result={result}
+            label="Studio tracks"
+            emptyMessage="Your private drafts and releases will appear here. Start by creating a track."
+          >
+            <ol className="studio-tracks">
+              {result.items.map((track) => (
+                <TrackRow key={track.id} track={track} returnTo={returnTo} />
+              ))}
+            </ol>
+          </CollectionState>
+        )}
       </section>
     </>
   );

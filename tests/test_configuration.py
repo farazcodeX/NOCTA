@@ -117,6 +117,9 @@ def test_invalid_typed_values_are_redacted(monkeypatch):
         ({"NOCTA_DELIVERY": "local"}, "NOCTA_DELIVERY"),
         ({"NOCTA_DELIVERY": "unknown"}, "NOCTA_DELIVERY"),
         ({"NOCTA_TRUST_PROXY": "maybe"}, "NOCTA_TRUST_PROXY"),
+        ({"NOCTA_TRUST_PROXY": "1", "NOCTA_TRUSTED_PROXIES": ""}, "NOCTA_TRUSTED_PROXIES"),
+        ({"NOCTA_TRUSTED_PROXIES": "0.0.0.0/0"}, "NOCTA_TRUSTED_PROXIES"),
+        ({"NOCTA_TRUSTED_PROXIES": "192.0.2.1:8080"}, "NOCTA_TRUSTED_PROXIES"),
         ({"CORS_ALLOWED_ORIGINS": "*"}, "CORS_ALLOWED_ORIGINS"),
         ({"CORS_ALLOWED_ORIGINS": "http://client.example.com"}, "CORS_ALLOWED_ORIGINS"),
         ({"CORS_ALLOWED_ORIGINS": "https://client.example.com/path"}, "CORS_ALLOWED_ORIGINS"),
@@ -147,7 +150,8 @@ print(json.dumps({
  'conn_age': db['CONN_MAX_AGE'], 'health_checks': db['CONN_HEALTH_CHECKS'],
  'atomic_requests': db['ATOMIC_REQUESTS'], 'options': db['OPTIONS'],
  'timezone': s.TIME_ZONE, 'i18n': s.USE_I18N, 'tz': s.USE_TZ,
- 'email_backend': s.EMAIL_BACKEND, 'media': str(s.MEDIA_ROOT), 'static': str(s.STATIC_ROOT),
+ 'email_backend': s.EMAIL_BACKEND, 'email_file_path': str(getattr(s, 'EMAIL_FILE_PATH', None)),
+ 'media': str(s.MEDIA_ROOT), 'static': str(s.STATIC_ROOT),
  'password_hashers': s.PASSWORD_HASHERS, 'has_secret': bool(s.SECRET_KEY)
 }))
 """
@@ -188,7 +192,11 @@ def test_production_defaults_are_restrictive_and_env_driven(tmp_path):
 
 
 def test_proxy_trust_requires_explicit_opt_in():
-    process = settings_process("nocta.settings.production", {"NOCTA_TRUST_PROXY": "1"}, SNAPSHOT)
+    process = settings_process(
+        "nocta.settings.production",
+        {"NOCTA_TRUST_PROXY": "1", "NOCTA_TRUSTED_PROXIES": "192.0.2.1,2001:db8::2"},
+        SNAPSHOT,
+    )
     assert process.returncode == 0, process.stderr
     assert json.loads(process.stdout)["proxy"] == ["HTTP_X_FORWARDED_PROTO", "https"]
 
@@ -198,8 +206,11 @@ def test_development_and_test_settings_remain_separate():
     test = settings_process("nocta.settings.test", script=SNAPSHOT)
     assert dev.returncode == test.returncode == 0
     dev_data, test_data = json.loads(dev.stdout), json.loads(test.stdout)
-    assert dev_data["debug"] and "console" in dev_data["email_backend"]
-    assert not test_data["debug"] and "locmem" in test_data["email_backend"]
+    assert dev_data["debug"]
+    assert dev_data["email_backend"] == "django.core.mail.backends.filebased.EmailBackend"
+    assert Path(dev_data["email_file_path"]) == ROOT / "var" / "mail"
+    assert not test_data["debug"]
+    assert test_data["email_backend"] == "django.core.mail.backends.locmem.EmailBackend"
     assert test_data["conn_age"] == 0
     assert any("MD5" in hasher for hasher in test_data["password_hashers"])
 

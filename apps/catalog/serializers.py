@@ -48,8 +48,12 @@ def visible_artists(track, user):
 class TrackSerializer(serializers.ModelSerializer):
     artist_details = serializers.SerializerMethodField()
     social = TrackSummary(source="*", read_only=True)
-    duration = serializers.FloatField(source="audio.duration", read_only=True, default=None)
-    audio_state = serializers.CharField(source="audio.state", read_only=True, default=None)
+    duration = serializers.FloatField(
+        source="audio.duration", read_only=True, allow_null=True, default=None
+    )
+    audio_state = serializers.CharField(
+        source="audio.state", read_only=True, allow_null=True, default=None
+    )
     owner = serializers.UUIDField(source="owner_id", read_only=True)
     artwork_url = serializers.SerializerMethodField()
     artwork = serializers.ImageField(write_only=True, required=False, validators=[validate_image])

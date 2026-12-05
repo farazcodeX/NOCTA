@@ -203,6 +203,7 @@ stream_responses = {
         OpenApiTypes.BINARY, description="Requested single byte range"
     ),
     416: OpenApiResponse(description="Unsatisfiable range, Content-Range: bytes */size"),
+    503: inline_serializer(name="StreamUnavailable", fields={"detail": serializers.CharField()}),
 }
 Stream = extend_schema_view(
     get=extend_schema(
@@ -213,14 +214,31 @@ Stream = extend_schema_view(
             OpenApiParameter("playback_session", str, OpenApiParameter.QUERY),
         ],
     ),
-    head=extend_schema(responses=stream_responses),
+    head=extend_schema(
+        operation_id="tracks_stream_head",
+        description="Return playback metadata without a body. Range headers are ignored.",
+        responses={
+            200: OpenApiResponse(description="Playback metadata"),
+            503: OpenApiResponse(description="Media unavailable"),
+        },
+        parameters=[
+            OpenApiParameter(name, kind, OpenApiParameter.HEADER, response=[200])
+            for name, kind in [
+                ("Accept-Ranges", str),
+                ("Content-Length", int),
+                ("ETag", str),
+                ("Last-Modified", str),
+                ("Cache-Control", str),
+            ]
+        ],
+    ),
 )(Stream)
 Waveform = extend_schema_view(
     get=extend_schema(
         responses=inline_serializer(
             name="Waveform",
             fields={
-                "duration": serializers.FloatField(),
+                "duration": serializers.FloatField(allow_null=True),
                 "peaks": serializers.ListField(child=serializers.FloatField()),
             },
         )

@@ -44,6 +44,9 @@ class UploadStatusSerializer(serializers.ModelSerializer):
         return bool(
             obj.state == "failed"
             and obj.version_id
+            and obj.version.state == "failed"
+            and getattr(obj.version, "job", None)
+            and obj.version.job.state == "failed"
             and self.get_retries_remaining(obj)
             and obj.user.verified
             and not obj.track.taken_down
@@ -53,7 +56,7 @@ class UploadStatusSerializer(serializers.ModelSerializer):
     def get_cancel_allowed(self, obj) -> bool:
         return obj.state not in ["ready", "cancelled", "expired"]
 
-    version = VersionSerializer(read_only=True)
+    version = VersionSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = UploadSession
@@ -94,7 +97,7 @@ class UploadBase(generics.GenericAPIView):
 
     def session(self):
         return get_object_or_404(
-            UploadSession.objects.select_related("version", "track", "user"),
+            UploadSession.objects.select_related("version__job", "track", "user"),
             pk=self.kwargs["pk"],
             user=self.request.user,
         )
@@ -217,7 +220,7 @@ class MyUploads(UploadBase, generics.ListAPIView):
         filters.is_valid(raise_exception=True)
         rows = (
             UploadSession.objects.filter(user=self.request.user)
-            .select_related("version", "track", "user")
+            .select_related("version__job", "track", "user")
             .order_by("-created_at", "-id")
         )
         if "track" in filters.validated_data:

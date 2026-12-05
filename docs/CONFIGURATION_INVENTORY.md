@@ -51,6 +51,7 @@ Regenerate with `python scripts/configuration_reference.py`. Values below are co
 | `NOCTA_PLAYBACK_START_LIMIT` | `60` | `base.py` | See release policy |
 | `NOCTA_PLAYBACK_TTL` | `60` | `base.py` | See release policy |
 | `NOCTA_RATE_ACCOUNT_LOGIN` | `'20/hour'` | `base.py` | See release policy |
+| `NOCTA_RATE_ACCOUNT_PROFILE` | `'30/hour'` | `base.py` | See release policy |
 | `NOCTA_RATE_ACCOUNT_REFRESH` | `'120/hour'` | `base.py` | See release policy |
 | `NOCTA_RATE_ACCOUNT_REGISTER` | `'10/hour'` | `base.py` | See release policy |
 | `NOCTA_RATE_ACCOUNT_RESET` | `'5/hour'` | `base.py` | See release policy |
@@ -75,6 +76,7 @@ Regenerate with `python scripts/configuration_reference.py`. Values below are co
 | `NOCTA_STAFF_MFA_SECONDS` | `300` | `base.py` | See release policy |
 | `NOCTA_STATIC_ROOT` | `unset` | `base.py` | See release policy |
 | `NOCTA_TRENDING_DAYS` | `7` | `base.py` | See release policy |
+| `NOCTA_TRUSTED_PROXIES` | `unset` | `base.py` | See release policy |
 | `NOCTA_TRUST_PROXY` | `unset` | `production.py` | See release policy |
 | `NOCTA_UPLOAD_TTL` | `3600` | `base.py` | See release policy |
 | `NOCTA_WAVEFORM_PEAKS` | `1000` | `base.py` | See release policy |

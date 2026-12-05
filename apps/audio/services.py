@@ -15,7 +15,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError, PermissionDenied
 
 from apps.catalog.models import Track
-from .decoder import InvalidMedia, inspect, peaks, run
+from .decoder import InvalidMedia, inspect, output_size, peaks, run
 from .models import AudioAsset, MediaVersion, ProcessingJob, StorageGarbage, UploadSession
 from .storage import storage
 from .uploads import cancel, complete, initiate, receive, superseded
@@ -47,15 +47,23 @@ def upload(track, user, uploaded):
 @transaction.atomic
 def claim_job():
     now = timezone.now()
-    job = (
-        ProcessingJob.objects.select_for_update(skip_locked=True)
-        .filter(
-            Q(state="queued", available_at__lte=now) | Q(state="processing", lease_until__lt=now)
-        )
+    eligible = ProcessingJob.objects.filter(
+        Q(state="queued", available_at__lte=now) | Q(state="processing", lease_until__lt=now),
+        version__isnull=False,
+    )
+    # Upload mutations serialize on the track before locking media or job rows.
+    # Lock only the track in this query, then recheck eligibility under the job lock.
+    candidate = (
+        eligible.select_related("version__track")
+        .only("version__track__id")
+        .select_for_update(of=("version__track",), no_key=True, skip_locked=True)
         .order_by("created_at")
         .first()
     )
-    if not job:
+    if candidate is None:
+        return None
+    job = eligible.select_for_update(skip_locked=True).filter(pk=candidate.pk).first()
+    if job is None:
         return None
     job.attempts += 1
     job.state = "processing"
@@ -202,6 +210,13 @@ def fail(job, permanent=False, reason="processing_failed", terminal=False):
         )
 
 
+def discard_rendition(key):
+    try:
+        storage(create=False).delete(key)
+    except (OSError, ValueError):
+        StorageGarbage.objects.get_or_create(key=key)
+
+
 def process_one():
     job = claim_job()
     if job is None:
@@ -212,15 +227,18 @@ def process_one():
     if superseded(version):
         fail(job, reason="superseded", terminal=True)
         return True
-    store = storage()
     key = "playback/" + str(version.pk) + "-" + str(job.lease_token) + ".mp3"
+    reason = "processing_failed"
+    permanent = False
     try:
         if job.attempts > 3:
             raise OSError("Retry limit")
+        store = storage()
         with store.source(version.original_key) as source, store.workspace() as work:
             if version.sha256 and store.checksum(version.original_key) != version.sha256:
                 raise InvalidMedia("Original checksum mismatch")
-            metadata = inspect(source, work)
+            with store.workspace() as probe_work:
+                metadata = inspect(source, probe_work)
             reserve_work(job, metadata)
             copy = metadata["codec"] == "mp3" and metadata["channels"] <= 2
             encode = (
@@ -263,97 +281,110 @@ def process_one():
                 timeout=480,
             )
             output = work / "playback.mp3"
-            verified = inspect(output, work)
+            output_size(output)
+            # Later subprocesses may read the rendition as input, but must
+            # never receive its directory as their writable output mount.
+            with store.workspace() as probe_work:
+                verified = inspect(output, probe_work)
             if verified["codec"] != "mp3":
                 raise InvalidMedia("Invalid playback codec")
             if abs(verified["duration"] - metadata["duration"]) > max(
                 1, metadata["duration"] * 0.02
             ):
                 raise InvalidMedia("Incomplete playback output")
-            run(
-                "ffmpeg",
-                [
-                    "-nostdin",
-                    "-v",
-                    "error",
-                    "-xerror",
-                    "-protocol_whitelist",
-                    "file,pipe",
-                    "-i",
-                    "/work/input",
-                    "-vn",
-                    "-threads",
-                    "1",
-                    "-ac",
-                    "1",
-                    "-ar",
-                    "8000",
-                    "-t",
-                    str(settings.MAX_AUDIO_SECONDS),
-                    "-f",
-                    "s16le",
-                    "-y",
-                    "/work/output/peaks.pcm",
-                ],
-                output,
-                work,
-                timeout=120,
-            )
-            if sum(p.stat().st_size for p in work.iterdir()) > settings.NOCTA_MEDIA_SCRATCH:
-                raise InvalidMedia("Scratch limit exceeded")
-            pcm = work / "peaks.pcm"
-            # Mono 8 kHz signed 16-bit PCM must account for the inspected audio.
-            size = pcm.stat().st_size
-            if size % 2 or abs(size / 16000 - metadata["duration"]) > max(
-                1, metadata["duration"] * 0.02
-            ):
-                raise InvalidMedia("Incomplete decoded audio")
-            waveform = peaks(pcm)
-            store.put_file(key, output)
+            with store.workspace() as wave_work:
+                run(
+                    "ffmpeg",
+                    [
+                        "-nostdin",
+                        "-v",
+                        "error",
+                        "-xerror",
+                        "-protocol_whitelist",
+                        "file,pipe",
+                        "-f",
+                        "mp3",
+                        "-i",
+                        "/work/input",
+                        "-vn",
+                        "-threads",
+                        "1",
+                        "-ac",
+                        "1",
+                        "-ar",
+                        "8000",
+                        "-t",
+                        str(settings.MAX_AUDIO_SECONDS),
+                        "-f",
+                        "s16le",
+                        "-y",
+                        "/work/output/peaks.pcm",
+                    ],
+                    output,
+                    wave_work,
+                    timeout=120,
+                )
+                if (
+                    sum(
+                        output_size(p)
+                        for directory in (work, wave_work)
+                        for p in directory.iterdir()
+                    )
+                    > settings.NOCTA_MEDIA_SCRATCH
+                ):
+                    raise InvalidMedia("Scratch limit exceeded")
+                pcm = wave_work / "peaks.pcm"
+                # Mono 8 kHz signed 16-bit PCM must account for the inspected audio.
+                size = output_size(pcm)
+                if size % 2 or abs(size / 16000 - metadata["duration"]) > max(
+                    1, metadata["duration"] * 0.02
+                ):
+                    raise InvalidMedia("Incomplete decoded audio")
+                waveform = peaks(pcm)
+            playback_size, _, _ = store.put_file(key, output)
             checksum = store.checksum(key)
             if not activate(
                 job,
                 metadata,
                 key,
                 waveform,
-                output.stat().st_size,
+                playback_size,
                 checksum,
                 "copied" if copy else "encoded",
                 verified,
             ):
-                store.delete(key)
+                discard_rendition(key)
     except PermissionDenied:
-        store.delete(key)
-        fail(job)
+        pass
     except InvalidMedia:
-        store.delete(key)
-        fail(job, permanent=True)
+        permanent = True
     except subprocess.CalledProcessError as error:
-        store.delete(key)
         diagnostic = error.stderr or b""
         if error.returncode < 0 or error.returncode in (
             128 + signal.SIGKILL,
             128 + signal.SIGXCPU,
             128 + signal.SIGXFSZ,
         ):
-            fail(job, reason="decoder_terminated")
-        elif error.returncode in (126, 127) or diagnostic.startswith((b"bwrap:", b"prlimit:")):
-            fail(job)
-        elif any(
-            message in diagnostic
-            for message in (
-                b"No space left on device",
-                b"Cannot allocate memory",
-                b"Input/output error",
+            reason = "decoder_terminated"
+        elif (
+            error.returncode not in (126, 127)
+            and not diagnostic.startswith((b"bwrap:", b"prlimit:"))
+            and not any(
+                message in diagnostic
+                for message in (
+                    b"No space left on device",
+                    b"Cannot allocate memory",
+                    b"Input/output error",
+                )
             )
         ):
-            fail(job)
-        else:
-            fail(job, permanent=True)
+            permanent = True
     except subprocess.TimeoutExpired:
-        store.delete(key)
-        fail(job, reason="decoder_timeout")
+        reason = "decoder_timeout"
     except (OSError, subprocess.SubprocessError, ValueError):
-        store.delete(key)
-        fail(job)
+        pass
+    else:
+        return True
+    fail(job, permanent=permanent, reason=reason)
+    discard_rendition(key)
     return True

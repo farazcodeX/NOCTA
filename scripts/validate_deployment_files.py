@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     with tempfile.TemporaryDirectory(prefix="nocta-config-") as tmp:
         root = Path(tmp)
-        for directory in ["media", "static", "tls"]:
+        for directory in ["media", "static", "frontend", "tls"]:
             (root / directory).mkdir(mode=0o700)
         env = root / "runtime.env"
         env.write_text(
@@ -39,6 +39,7 @@ def main():
             "NOCTA_DB_ADMIN_PASSWORD_FILE": str(password),
             "NOCTA_MEDIA_DIR": str(root / "media"),
             "NOCTA_STATIC_DIR": str(root / "static"),
+            "NOCTA_FRONTEND_DIR": str(root / "frontend"),
             "NOCTA_TLS_DIR": str(root / "tls"),
         }
         result = subprocess.run(
@@ -85,9 +86,22 @@ def main():
             assert any("no-new-privileges" in s for s in item["security_opt"])
             assert item["mem_limit"] and item["cpus"]
             assert all(path.startswith("/") for path in item.get("tmpfs", []))
+        (frontend_mount,) = [
+            mount
+            for mount in services["nginx"]["volumes"]
+            if mount["target"] == "/srv/nocta/frontend"
+        ]
+        assert frontend_mount["type"] == "bind"
+        assert frontend_mount["source"] == str(root / "frontend")
+        assert frontend_mount["read_only"]
+        assert not frontend_mount.get("bind", {}).get("create_host_path", False)
         assert config["networks"]["backend"]["internal"] is True
         assert any("seccomp" in s for s in services["worker"]["security_opt"])
         audio = services["worker"]
+        assert "apparmor=nocta-media-worker" in audio["security_opt"]
+        assert audio["command"] == ["python", "manage.py", "process_audio"]
+        assert audio["init"] is True
+        assert audio["stop_grace_period"] == "15m0s"
         assert (audio["cpus"], int(audio["mem_limit"]), audio["pids_limit"]) == (
             1,
             768 * 1024**2,
@@ -111,7 +125,6 @@ def main():
         )["services"]["worker"]
         assert with_apparmor == {
             **audio,
-            "security_opt": [*audio["security_opt"], "apparmor=nocta-media-ci"],
             "pids_limit": 80,
         }
         worker = services["email-worker"]

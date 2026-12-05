@@ -1,0 +1,24 @@
+abi <abi/4.0>,
+#include <tunables/global>
+
+profile nocta-media-decoder flags=(mediate_deleted) {
+  deny network,
+
+  /work/decoder-guard.py r,
+  /usr/local/bin/nocta-decoder-python mr,
+  /usr/local/lib/python3.12/** r,
+  /{usr/,}lib{,64}/** mr,
+  /usr/local/lib/libpython3.12.so* mr,
+  /work/bin/{ffmpeg,ffprobe} mrix,
+  /etc/ld.so.cache r,
+  /work/ r,
+  /work/input r,
+  /work/output/ r,
+  /work/output/** rw,
+  /dev/null rw,
+  /dev/{urandom,random} r,
+  @{PROC}/[0-9]*/attr/current r,
+  @{PROC}/self/attr/current r,
+  signal (receive) peer=nocta-media-worker,
+  signal (send,receive) peer=nocta-media-decoder,
+}

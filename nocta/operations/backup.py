@@ -59,8 +59,22 @@ def safe_members(archive):
     return archive.getmembers()
 
 
+def media_root(path):
+    path = Path(path)
+    if path.is_symlink() or not path.is_dir():
+        raise ValueError("Media source must be a real directory")
+    return path.resolve(strict=True)
+
+
+def media_totals(archive):
+    files = [member for member in safe_members(archive) if member.isfile()]
+    return {"files": len(files), "bytes": sum(member.size for member in files)}
+
+
 def pack_media(root, destination):
-    root = root.resolve(strict=True)
+    root = media_root(root)
+    if Path(destination).resolve().is_relative_to(root):
+        raise ValueError("Media archive must be outside its source")
     with tarfile.open(destination, "w") as archive:
         for path in sorted(root.rglob("*")):
             if path.is_symlink():
@@ -73,19 +87,30 @@ def pack_media(root, destination):
 
 def verify_inner(root, container=None):
     manifest = json.loads((root / "manifest.json").read_text())
-    if manifest.get("format") != 1:
+    if manifest.get("format") not in {1, 2}:
         raise ValueError("Unknown backup format")
     for name in ["database.dump", "media.tar"]:
         if manifest["sha256"].get(name) != digest(root / name):
             raise ValueError("Backup checksum mismatch")
+    if manifest["format"] == 2 and (
+        manifest["quiesced"] is not True
+        or type(manifest["source_postgresql_version_num"]) is not int
+        or manifest["source_postgresql_version_num"] < 10000
+        or manifest["database_bytes"] != (root / "database.dump").stat().st_size
+    ):
+        raise ValueError("Backup database metadata mismatch")
+    with tarfile.open(root / "media.tar") as archive:
+        if manifest["format"] == 2:
+            if manifest["media"] != media_totals(archive):
+                raise ValueError("Backup media metadata mismatch")
+        else:
+            safe_members(archive)
     with (root / "database.dump").open("rb") as source:
         run(
             client("pg_restore", container, interactive=True) + ["--list"],
             stdin=source,
             stdout=subprocess.DEVNULL,
         )
-    with tarfile.open(root / "media.tar") as archive:
-        safe_members(archive)
     return manifest
 
 
@@ -96,14 +121,19 @@ def create(
         raise ValueError("Stop web/worker/maintenance writers and explicitly confirm quiescence")
     if not recipient and not plaintext_drill:
         raise ValueError("A recipient certificate is required outside isolated plaintext drills")
+    media = media_root(media)
+    destination = Path(destination)
+    if destination.resolve().is_relative_to(media):
+        raise ValueError("Backup destination must be outside its media source")
     if int(
         query(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type='client backend'",
+            # PostgreSQL hides other roles' backend_type from the backup role.
+            "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() "
+            "AND pid<>pg_backend_pid() AND (backend_type IS NULL OR backend_type='client backend')",
             container,
         )
     ):
         raise ValueError("Other database clients are connected; quiescence is not established")
-    destination = Path(destination)
     destination.mkdir(mode=0o700, parents=True, exist_ok=True)
     if destination.is_symlink() or destination.stat().st_mode & 0o077:
         raise ValueError("Backup destination must be a private mode-0700 directory")
@@ -123,11 +153,16 @@ def create(
                     client("pg_dump", container) + ["--format=custom", "--no-owner", "--no-acl"],
                     stdout=output,
                 )
-            pack_media(Path(media), payload / "media.tar")
+            pack_media(media, payload / "media.tar")
+            with tarfile.open(payload / "media.tar") as archive:
+                totals = media_totals(archive)
             manifest = {
-                "format": 1,
+                "format": 2,
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "quiesced": True,
+                "source_postgresql_version_num": int(query("SHOW server_version_num", container)),
+                "database_bytes": (payload / "database.dump").stat().st_size,
+                "media": totals,
                 "sha256": {name: digest(payload / name) for name in ["database.dump", "media.tar"]},
                 "configuration": "Keep secrets in the separately backed-up secret vault; restore requires matching release/configuration.",
             }

@@ -1,6 +1,7 @@
 """Compatibility discovery routes; indexed services own matching and public policy."""
 
 from django.db.models import Exists, OuterRef, Q, F, Prefetch
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema, extend_schema_view
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.throttling import ScopedRateThrottle
@@ -13,6 +14,9 @@ from .serializers import PlaylistSerializer
 Discovery = Browse
 
 
+@extend_schema_view(
+    get=extend_schema(parameters=[OpenApiParameter("search", str, description="Artist search")])
+)
 class ArtistDiscovery(generics.ListAPIView):
     serializer_class = ProfileSerializer
     filter_backends = []
@@ -35,6 +39,19 @@ class ArtistDiscovery(generics.ListAPIView):
         return qs.order_by("username", "id")
 
 
+PLAYLIST_DISCOVERY_ORDERINGS = ("recent", "oldest", "title", "-title", "-created_at", "created_at")
+
+
+@extend_schema_view(
+    get=extend_schema(
+        parameters=[
+            OpenApiParameter("search", str, description="Playlist search"),
+            OpenApiParameter("creator", OpenApiTypes.UUID),
+            OpenApiParameter("genre", str, description="Genre of a public track in the playlist"),
+            OpenApiParameter("ordering", str, enum=list(PLAYLIST_DISCOVERY_ORDERINGS)),
+        ]
+    )
+)
 class PlaylistDiscovery(generics.ListAPIView):
     serializer_class = PlaylistSerializer
     filter_backends = []
@@ -59,7 +76,7 @@ class PlaylistDiscovery(generics.ListAPIView):
                 )
             )
         order = self.request.query_params.get("ordering", "recent")
-        if order not in {"recent", "oldest", "title", "-title", "-created_at", "created_at"}:
+        if order not in PLAYLIST_DISCOVERY_ORDERINGS:
             raise ValidationError("Unsupported playlist ordering")
         expression = (
             F("published_at").asc(nulls_last=True)

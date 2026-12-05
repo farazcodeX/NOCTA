@@ -83,10 +83,12 @@ services:
     security_opt:
       - no-new-privileges:true
       - seccomp=./media-worker-seccomp.json
+      - apparmor=nocta-media-worker
     mem_limit: 768m
     cpus: 1.0
     pids_limit: ${NOCTA_WORKER_PIDS_LIMIT:-64}
     restart: unless-stopped
+    stop_grace_period: 15m
     networks: [backend]
     volumes:
       - ${NOCTA_MEDIA_DIR}:/app/var/media
@@ -143,6 +145,12 @@ services:
       - ${NOCTA_TLS_DIR:?Provision certificate directory}:/run/tls:ro
       - ${NOCTA_MEDIA_DIR}:/srv/nocta/media:ro
       - ${NOCTA_STATIC_DIR}:/srv/nocta/static:ro
+      - type: bind
+        source: ${NOCTA_FRONTEND_DIR:?Provide the built React frontend directory}
+        target: /srv/nocta/frontend
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on: [web]
 networks:
   backend: {internal: true}

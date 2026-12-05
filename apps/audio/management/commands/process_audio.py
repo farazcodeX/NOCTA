@@ -1,10 +1,12 @@
-import time
 import logging
+import signal
+import time
+
 from django.core.cache import cache
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from django.core.management.base import BaseCommand
-
+from apps.audio.decoder import require_worker_profile
 from apps.audio.services import process_one
 
 
@@ -15,14 +17,33 @@ class Command(BaseCommand):
         parser.add_argument("--once", action="store_true")
 
     def handle(self, *args, **options):
-        while True:
-            try:
-                cache.set("nocta-media-worker", timezone.now().isoformat(), 120)
-                worked = process_one()
-            except Exception:
-                logging.getLogger(__name__).error("media_worker_unavailable")
-                worked = False
-            if options["once"]:
-                return
-            if not worked:
-                time.sleep(2)
+        try:
+            require_worker_profile()
+        except PermissionError as error:
+            raise CommandError(str(error)) from None
+        once = options["once"]
+        stopping = False
+
+        def stop(*_):
+            nonlocal stopping
+            stopping = True
+
+        if not once:
+            previous = signal.signal(signal.SIGTERM, stop)
+        try:
+            while not stopping:
+                try:
+                    cache.set("nocta-media-worker", timezone.now().isoformat(), 120)
+                    if stopping:
+                        break
+                    worked = process_one()
+                except Exception:
+                    logging.getLogger(__name__).error("media_worker_unavailable")
+                    worked = False
+                if once:
+                    return
+                if not worked and not stopping:
+                    time.sleep(2)
+        finally:
+            if not once:
+                signal.signal(signal.SIGTERM, previous)

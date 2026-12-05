@@ -15,6 +15,11 @@ public production infrastructure.
    PostgreSQL/Nginx default images are pinned to actual inspected digests. Rebuild
    intentionally for distribution security updates; apt package resolution means a
    source rebuild is not a bit-for-bit substitute for a retained release image.
+   Build the corresponding frontend with `(cd frontend && npm ci && npm run build)`.
+   Use the default same-origin API configuration. Copy only the contents of
+   `frontend/dist` into a versioned release directory readable by container UID1000,
+   and set `NOCTA_FRONTEND_DIR` to that directory. Retain the matching frontend
+   build for rollback. The ingress mounts this directory read-only.
 3. Copy the deployment, runtime and email env templates outside Git into
    mode-0600 files. Put SMTP configuration only in the email env file. Provide real values securely. Create separate migration and runtime
    files with their respective role credentials; do not give runtime the DB owner.
@@ -28,10 +33,12 @@ public production infrastructure.
 5. Run `docker compose --env-file /etc/nocta/deployment.env -f deploy/compose.production.yaml --profile release run --rm release` once. It runs checks/migrations/cache/static
    collection/role-group initialization with the migration identity. Reapply runtime
    grants after every release so new audit tables keep strict permissions.
-6. On AppArmor hosts load the audited deploy/media-ci.apparmor profile and include
-   `-f deploy/compose.apparmor.yaml` for the worker. Never select unconfined or grant
-   SYS_ADMIN. After the release and runtime grants succeed, apply the SMTP
-   network prerequisites below, then start the matching application services:
+6. Install the two M34 AppArmor profiles on the approved Linux host and run
+   `python scripts/deployment_preflight.py --apparmor-only` before starting the
+   worker. Require both profiles in enforce mode. The base production Compose
+   file selects the worker profile. Follow the [M34 host procedure](M34_SECURITY_HARDENING_REPORT.md#host-installation-and-verification).
+   After the release and grants succeed, apply the SMTP network prerequisites
+   below before starting the matching application services.
 
    ```sh
    docker compose --env-file /etc/nocta/deployment.env -f deploy/compose.production.yaml --profile email up -d --wait web worker email-worker nginx
@@ -39,8 +46,7 @@ public production infrastructure.
 7. Run `python scripts/check_production.py --database` in the web container and
    `python scripts/deployment_preflight.py --worker WORKER_ID` from the control plane.
    The strict host preflight checks non-root/read-only/capabilities/seccomp, effective
-   cgroup bounds and AppArmor plus actual decoder execution. A local-drill exception
-   does not satisfy the production gate. Verify the real public TLS chain/hostname,
+   cgroup bounds, exact AppArmor enforcement and guarded decoder execution. Verify the real public TLS chain/hostname,
    DNS, SMTP delivery, CORS/proxy behavior, backup restore and external monitoring.
 8. Complete STAFF_ONBOARDING.md and PRODUCTION_RELEASE_CHECKLIST.md before admitting
    public users. No command in this repository automatically publishes or launches a
@@ -52,12 +58,45 @@ are read-only. Explicit memory/CPU limits are initial safety budgets, not measur
 capacity promises. Decoder address-space/CPU/file limits remain. The worker has no
 external network; Django and Nginx see each other only through the edge network.
 
+For version transitions, follow the [M31 release and rollback gates](M31_RELEASE_ENGINEERING.md).
+Confirm the old audio worker generation has exited before starting the new one.
+
 Updates: announce a write-maintenance window, stop web, audio, email and scheduled writers,
 take a verified coordinated backup, retain the old release image/config, run additive
 migrations once, reapply grants, run checks, then start matching web and worker versions.
 Schema rollback is not assumed safe: inspect migration compatibility and recover a
 separate DB/media target if necessary. Never run migrations concurrently from web
 replicas. Keep the old database/media offline until cutover is verified.
+
+## Loopback-only private staging drill
+
+From the repository root, build both release artifacts and run the disposable
+Compose drill:
+
+```bash
+(cd frontend && npm ci && npm run build)
+docker build --target production -t nocta-staging:local .
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium \
+  python scripts/verify_deployment.py --image nocta-staging:local --ingress-only --browser
+```
+
+The drill needs Docker Compose, OpenSSL, FFmpeg and, for `--browser`, Chromium
+and `certutil`. The browser trusts only the disposable local certificate through
+its staging trust store. The drill publishes a loopback HTTPS port, runs the
+checks, and tears down its fixture project. Set `NOCTA_STAGING_BROWSER_OUTPUT` to
+a dedicated output directory outside the checkout to retain screenshots. Keep
+the default loopback bind for private staging. The existing ingress is HTTPS
+only and publishes no HTTP redirect listener.
+
+The ingress-only drill starts PostgreSQL, the migration service, web and Nginx.
+It covers private upload admission and queue creation against real storage.
+The browser option also loads generated, prepared playback fixtures for HTTPS
+range delivery, seeking, and playlist checks. These fixtures have no processing
+jobs. For
+operational staging with the worker, use the production host procedure above and
+run the full topology drill without `--ingress-only`. That mode requires both
+AppArmor profiles in enforce mode. Enable mail delivery only after completing
+the SMTP preconditions below.
 
 ## SMTP network and supervision
 
@@ -97,4 +136,6 @@ freshness is evidence of a recent successful loop through the queue, while due
 work age and failure counters show whether mail is progressing.
 
 Actual local topology test: `python scripts/verify_deployment.py --image nocta-m8-production --local-drill`. It uses disposable roles/database/volumes/secrets/certificates,
-binds loopback, and removes only its unique project. Local TLS is not a public TLS audit.
+binds loopback, and removes only its unique project. It requires both M34 profiles even
+with `--local-drill`. The isolated decoder smoke in `scripts/verify_decoder_runtime.py`
+remains available separately for environments used for development tests.

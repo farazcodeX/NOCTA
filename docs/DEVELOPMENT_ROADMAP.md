@@ -131,3 +131,62 @@ current contract; earlier milestone reports remain historical evidence. M8 adds 
 DB roles, encrypted recovery, offline MFA provisioning, private operations checks and
 ordered moderation/audit indexes without replacing prior application functionality.
 No React/frontend development is included.
+
+## Local product milestone closures
+
+M41 through M43 were verified in combined integration and committed locally
+as separate implementation commits on `feat/frontend-m41-artist-profile-editor`
+after independent candidate validation. Release acceptance is separate.
+[Execution record](M41_M43_COMMIT_PLAN.md#execution-record) · [Combined integration review](../../evidence/integration-m41-m43.nBU2wz/INTEGRATION_REVIEW.md)
+
+| Milestone | Local status | Closure record |
+| --- | --- | --- |
+| M41 — Artist Profile Editor | **CLOSED — VERIFIED** | [M41 closure](M41_ARTIST_PROFILE_EDITOR_CLOSURE.md) |
+| M42 — My Tracks Management | **CLOSED — VERIFIED** | [M42 closure](M42_MY_TRACKS_MANAGEMENT_CLOSURE.md) |
+| M42.1 — My Tracks Ordering and Presentation | **CLOSED — VERIFIED** | [M42.1 closure](M42_1_MY_TRACKS_ORDERING_AND_PRESENTATION_CLOSURE.md) |
+| M43 — Playlist Collaboration and Track Picker Integration | **CLOSED — VERIFIED** | [M43 closure](M43_PLAYLIST_TRACK_PICKER_CLOSURE.md) |
+| M44 — Playlist Track Management | **CLOSED — VERIFIED IN CURRENT COMBINED INTEGRATION** | [M44 closure](M44_PLAYLIST_TRACK_MANAGEMENT_CLOSURE.md) |
+
+M44 delivers individual playlist reordering and removal for owners and authorized
+shared editors alongside the existing M43 picker. M44.1 keeps displayed track order
+and the mutation revision in sync after a shared-editor poll. The implementation and
+tests were verified again and committed locally as `496674144ca43eb3c35dbedf04c7658a9f52ff49`.
+
+## Private staging release verification
+
+M45 adds the built React frontend to the existing TLS ingress and a disposable
+loopback staging drill. Release acceptance still requires the approved worker
+host, verified SMTP, and one complete journey with freshly processed audio.
+[M45 verification](M45_PRIVATE_STAGING_INGRESS.md) · [Release readiness](M45_RELEASE_READINESS.md)
+
+M46 verifies account email against an authenticated local STARTTLS receiver and
+closes an upload cleanup gap after database rollback. The milestone separately
+records prepared-media, playlist and privacy checks. AppArmor enforcement,
+production SMTP and fresh-upload processing remain release gates.
+[M46 verification](M46_PRODUCT_COMPLETION.md) · [Release readiness](M46_RELEASE_READINESS.md)
+
+## Database, API and backend completion
+
+M47 adds database constraints for media ownership, makes failed upload retry
+atomic across the upload, media version and processing job, and indexes the
+actual case-insensitive identity lookups. The [M47 verification record](M47_DATABASE_COMPLETION.md)
+documents the local PostgreSQL results and upgrade procedure.
+
+M48 aligns the v1 contract with runtime responses from PostgreSQL-backed
+HTTP tests and fixes search validation and pagination. The
+[M48 verification record](M48_API_COMPLETION.md) documents the operation
+inventory, tested results and exclusions.
+
+M49 closes two audio lifecycle gaps and verifies PostgreSQL, prepared-media
+HTTPS, authenticated local SMTP and encrypted recovery. The release
+decision remains gated on an approved host for real decoder enforcement,
+fresh-upload playback and target SMTP. [M49 verification](M49_BACKEND_FINALIZATION.md)
+
+### Final release decision
+
+M47, M48 and M49 are locally complete. Backend feature development is
+complete for the current scope. **NO-GO — Release approval remains blocked.**
+The remaining work is release-gate verification on the approved host,
+including AppArmor enforcement, real audio processing and fresh-upload
+playback, and production SMTP delivery.
+[Final release readiness](FINAL_RELEASE_READINESS.md)

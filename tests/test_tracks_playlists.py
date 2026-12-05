@@ -2,6 +2,7 @@
 
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 import pytest
 from django.contrib import admin
@@ -9,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, close_old_connections, connection, transaction
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.catalog.models import Playlist, PlaylistItem, Track
@@ -247,6 +249,64 @@ def test_library_owner_intersection_filters_and_privacy(owner, other):
     assert c.get(BASE + f"tracks/{foreign.pk}/").status_code == 404
     assert c.get(BASE + "me/tracks/?owner=bad-id").status_code == 400
     assert c.get(BASE + "me/tracks/?status=processing").status_code == 400
+
+
+def test_owned_tracks_created_at_ordering_breaks_ties_across_pages(owner, other):
+    timestamp = timezone.now()
+    tied = [
+        track(owner, id=uuid.UUID(int=number), title=f"Tied session {number}", genre="ambient")
+        for number in range(14, 0, -1)
+    ]
+    Track.objects.filter(pk__in=[row.pk for row in tied]).update(created_at=timestamp)
+    older = track(owner, title="Tied session older", genre="ambient")
+    newer = track(owner, title="Tied session newer", genre="ambient")
+    Track.objects.filter(pk=older.pk).update(created_at=timestamp - timedelta(days=1))
+    Track.objects.filter(pk=newer.pk).update(created_at=timestamp + timedelta(days=1))
+    track(owner, title="Unrelated title", genre="ambient")
+    track(owner, title="Tied session different genre", genre="rock")
+    public_older = track(owner, ready=True, title="Tied session published", genre="ambient")
+    public_newer = track(owner, ready=True, title="Another public session", genre="ambient")
+    Track.objects.filter(pk=public_older.pk).update(created_at=timestamp - timedelta(days=1))
+    Track.objects.filter(pk=public_newer.pk).update(created_at=timestamp + timedelta(days=1))
+    foreign = track(other, title="Tied session other owner", genre="ambient")
+
+    c = client(owner)
+    tied_ids = sorted(str(row.pk) for row in tied)
+    query = {"search": "Tied session", "genre": "AMBIENT", "status": "draft", "page_size": 12}
+    for ordering, first, last in (
+        (None, newer, older),
+        ("-created_at", newer, older),
+        ("created_at", older, newer),
+    ):
+        params = {**query, "ordering": ordering} if ordering else query
+        first_response = c.get(BASE + "me/tracks/", params)
+        assert first_response.status_code == 200
+        first_page = first_response.data
+        assert set(first_page) == {"count", "next", "previous", "results"}
+        assert first_page["count"] == 16
+        assert first_page["previous"] is None
+        assert first_page["next"]
+        assert len(first_page["results"]) == 12
+        second_response = c.get(first_page["next"])
+        assert second_response.status_code == 200
+        second_page = second_response.data
+        assert second_page["count"] == 16
+        assert second_page["previous"] and second_page["next"] is None
+        assert len(second_page["results"]) == 4
+        actual = [row["id"] for row in first_page["results"] + second_page["results"]]
+        assert actual == [str(first.pk), *tied_ids, str(last.pk)], ordering
+
+    assert client().get(BASE + "me/tracks/", query).status_code == 401
+    other_page = client(other).get(BASE + "me/tracks/", query).data
+    assert [row["id"] for row in other_page["results"]] == [str(foreign.pk)]
+    profile_url = BASE + f"users/{owner.username}/tracks/"
+    for params, expected in (
+        ({}, [public_newer, public_older]),
+        ({"ordering": "created_at"}, [public_older, public_newer]),
+    ):
+        profile = client(other).get(profile_url, params)
+        assert profile.status_code == 200
+        assert [row["id"] for row in profile.data["results"]] == [str(row.pk) for row in expected]
 
 
 def test_profile_tracks_respect_profile_privacy_separately_from_track_visibility(owner, other):
@@ -715,3 +775,31 @@ def test_shared_library_and_owner_roster_follow_live_membership(owner, other):
         )
     assert editor.get(shared).data["count"] == 0
     assert editor.get(f"{BASE}playlists/{p.pk}/").status_code == 404
+
+
+def test_suspended_artist_credit_uses_same_policy_for_filters_and_write_response(owner, other):
+    from apps.moderation.models import AccountEnforcement, Case
+
+    song = track(owner, ready=True)
+    song.artists.add(other)
+    anonymous = client()
+    catalog_url = BASE + f"tracks/?artists={other.pk}"
+    detail_url = BASE + f"tracks/{song.pk}/"
+    assert anonymous.get(catalog_url).data["count"] == 1
+    assert anonymous.get(detail_url).data["artists"] == [str(other.pk)]
+
+    case = Case.objects.create(category="abuse", account=other)
+    AccountEnforcement.objects.create(
+        case=case, actor=owner, account=other, kind="suspend", reason="Synthetic suspension"
+    )
+    assert anonymous.get(catalog_url).data["count"] == 0
+    assert anonymous.get(detail_url).data["artists"] == []
+    authenticated = client(owner)
+    assert authenticated.get(BASE + f"me/tracks/?artists={other.pk}").data["count"] == 0
+    edited = authenticated.patch(detail_url, {"title": "Updated"})
+    assert edited.status_code == 200
+    assert edited.data["artists"] == edited.data["artist_details"] == []
+    assert song.artists.filter(pk=other.pk).exists()
+
+    AccountEnforcement.objects.filter(case=case).update(ended_at=case.created_at)
+    assert anonymous.get(catalog_url).data["count"] == 1

@@ -1,5 +1,6 @@
 """Idempotent retention and reconciliation; immutable active keys are retained."""
 
+import logging
 import time
 from datetime import timedelta
 
@@ -14,6 +15,8 @@ from .models import AudioAsset, MediaVersion, ProcessingJob, StorageGarbage, Upl
 from .storage import storage
 from .uploads import cancel
 
+logger = logging.getLogger("nocta.media.cleanup")
+
 
 def references():
     retained = set()
@@ -26,25 +29,30 @@ def references():
     ):
         retained.update([a, b])
     for session in UploadSession.objects.filter(reserved_bytes__gt=0):
-        retained.update([session.staging_key, "originals/" + str(session.pk)])
+        retained.update([session.staging_key, session.original_storage_key])
     return retained - {""}
 
 
 @transaction.atomic
-def retire(version_id):
-    version = MediaVersion.objects.get(pk=version_id)
+def retire(version_id, cutoff):
     from apps.moderation.models import Evidence
 
-    if Evidence.objects.filter(version=version).exists():
-        return
-    owner = get_user_model().objects.select_for_update(no_key=True).get(pk=version.track.owner_id)
-    Track.objects.select_for_update(no_key=True).get(pk=version.track_id)
-    version = MediaVersion.objects.select_for_update().get(pk=version_id)
-    if AudioAsset.objects.filter(active_version=version).exists() or version.state in {
-        "queued",
-        "processing",
-    }:
-        return
+    version = MediaVersion.objects.select_related("track").filter(pk=version_id).first()
+    if version is None:
+        return False
+    owner = (
+        get_user_model()
+        .objects.select_for_update(no_key=True)
+        .filter(pk=version.track.owner_id)
+        .first()
+    )
+    if owner is None:
+        return False
+    if not Track.objects.select_for_update(no_key=True).filter(pk=version.track_id).exists():
+        return False
+    version = retirement_candidates(cutoff).select_for_update().filter(pk=version_id).first()
+    if version is None or Evidence.objects.filter(version=version).exists():
+        return False
     owner.used_bytes -= version.reserved_bytes
     owner.save(update_fields=["used_bytes"])
     for key in (version.original_key, version.playback_key):
@@ -54,6 +62,15 @@ def retire(version_id):
     version.state = "expired"
     version.save()
     UploadSession.objects.filter(version=version).update(state="expired", error="retention_expired")
+    return True
+
+
+def retirement_candidates(cutoff):
+    return (
+        MediaVersion.objects.exclude(active_assets__isnull=False)
+        .exclude(state__in=["queued", "processing", "expired", "cancelled"])
+        .filter(updated_at__lt=cutoff)
+    )
 
 
 def cleanup(dry_run=False):
@@ -66,16 +83,12 @@ def cleanup(dry_run=False):
         if not dry_run:
             cancel(session.user, session.pk)
             UploadSession.objects.filter(pk=session.pk).update(state="expired")
-    for version in (
-        MediaVersion.objects.exclude(active_assets__isnull=False)
-        .exclude(state__in=["queued", "processing", "expired", "cancelled"])
-        .filter(updated_at__lt=cutoff)
-    ):
-        counts["versions"] += 1
-        if not dry_run:
-            retire(version.pk)
+    for version_id in retirement_candidates(cutoff).values_list("pk", flat=True):
+        if dry_run or retire(version_id, cutoff):
+            counts["versions"] += 1
     store = storage(create=not dry_run)
     retained = references()
+    failed_deletions = 0
     for row in StorageGarbage.objects.all().iterator():
         if row.key in retained:
             counts["protected"] += 1
@@ -85,8 +98,11 @@ def cleanup(dry_run=False):
             try:
                 store.delete(row.key)
             except (OSError, ValueError):
+                failed_deletions += 1
                 continue
             row.delete()
+    if failed_deletions:
+        logger.warning("media_cleanup_failed", extra={"failed_deletions": failed_deletions})
     # Fresh, uncommitted output cannot meet the retention threshold. Workspaces
     # are additionally protected while any processing job is running.
     for directory in ("originals", "playback", "staging", "work"):

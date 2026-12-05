@@ -2,7 +2,7 @@ import uuid
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
-from django.db.models.functions import Lower
+from django.db.models.functions import Lower, Upper
 
 from nocta.api import Entity
 
@@ -19,6 +19,10 @@ class User(AbstractUser):
     used_bytes = models.PositiveBigIntegerField(default=0)
 
     class Meta:
+        indexes = [
+            models.Index(Upper("username"), name="user_username_iexact_idx"),
+            models.Index(Upper("email"), name="user_email_iexact_idx"),
+        ]
         constraints = [
             models.UniqueConstraint(Lower("username"), name="user_username_ci"),
             models.UniqueConstraint(Lower("email"), name="user_email_ci"),
@@ -101,3 +105,9 @@ class AccountEmailDelivery(Entity):
                 name="account_email_lease_state",
             ),
         ]
+
+
+class ApiRateBucket(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    hits = models.PositiveIntegerField()
+    expires_at = models.DateTimeField(db_index=True)

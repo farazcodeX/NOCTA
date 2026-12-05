@@ -11,7 +11,7 @@ def main():
         return 1
     request = urllib.request.Request(
         "http://127.0.0.1:8000/api/v1/health/ready/",
-        headers={"Host": host, "X-Forwarded-Proto": "https"},
+        headers={"Host": host},
     )
     try:
         with urllib.request.urlopen(request, timeout=3) as response:

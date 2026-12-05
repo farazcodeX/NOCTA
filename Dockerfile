@@ -21,3 +21,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3-minimal
 USER nocta
 
 FROM runtime AS production
+USER root
+RUN ln /usr/local/bin/python3.12 /usr/local/bin/nocta-decoder-python
+USER nocta

@@ -16,12 +16,11 @@ from django.db import close_old_connections
 from django.test import RequestFactory
 from django.utils import timezone
 from rest_framework.test import APIClient
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
 from apps.accounts.email_delivery import challenge_token, process_one
-from apps.accounts.models import AccountChallenge, AuthSession
+from apps.accounts.models import AccountChallenge, ApiRateBucket, AuthSession
 from apps.accounts.sessions import issue_session
 from apps.accounts.throttles import AccountOperationThrottle
 
@@ -375,20 +374,21 @@ def test_stale_authenticated_user_cannot_issue_after_password_change(user):
 
 
 @pytest.mark.parametrize("kind,purpose", [("verification", "verify"), ("password-reset", "reset")])
-def test_challenges_hashed_one_use_and_resend_invalidates_previous(user, kind, purpose):
+def test_public_resend_preserves_existing_link_and_success_consumes_all(user, kind, purpose):
     first = challenge(user, kind)
+    rows = AccountChallenge.objects.filter(user=user, purpose=purpose)
+    rows.update(created_at=timezone.now() - timedelta(minutes=2))
     second = challenge(user, "verification/resend" if kind == "verification" else kind)
     assert first != second
-    rows = AccountChallenge.objects.filter(user=user, purpose=purpose)
-    assert rows.filter(consumed=False).count() == 1
-    assert rows.filter(digest=hashlib.sha256(first.encode()).hexdigest(), consumed=True).exists()
+    assert rows.filter(consumed=False).count() == 2
+    assert rows.filter(digest=hashlib.sha256(first.encode()).hexdigest()).exists()
     assert not rows.filter(digest=second).exists()
     payload = {"token": first, **({"password": NEW_PASSWORD} if purpose == "reset" else {})}
     url = BASE + "auth/" + kind + "/confirm/"
-    assert APIClient().post(url, payload).status_code == 400
-    payload["token"] = second
     assert APIClient().post(url, payload).status_code == 204
     assert APIClient().post(url, payload).status_code == 400
+    assert APIClient().post(url, {**payload, "token": second}).status_code == 400
+    assert not rows.filter(consumed=False).exists()
 
 
 @pytest.mark.parametrize("kind", ["verification", "password-reset"])
@@ -547,25 +547,54 @@ def test_operation_rate_limits(route, scope, payload, monkeypatch):
     assert response.status_code == 429 and "error" in response.data and "Retry-After" in response
 
 
-def test_hashed_identity_limit_cannot_be_bypassed_by_ip_change(monkeypatch):
+def test_login_abuse_does_not_spend_target_budget_from_another_source(user, monkeypatch):
     monkeypatch.setattr(
         AccountOperationThrottle,
         "THROTTLE_RATES",
         {**AccountOperationThrottle.THROTTLE_RATES, "account_login": "1/hour"},
     )
     first, second = APIClient(REMOTE_ADDR="192.0.2.1"), APIClient(REMOTE_ADDR="192.0.2.2")
-    payload = {"username": "private-identifier", "password": PASSWORD}
-    assert first.post(BASE + "auth/login/", payload).status_code == 401
-    assert second.post(BASE + "auth/login/", payload).status_code == 429
-    keys = cache._cache.keys()
-    assert all("private-identifier" not in key for key in keys)
+    url = BASE + "auth/login/"
+    payload = {"username": user.username.upper(), "password": "synthetic-incorrect-password"}
+    assert first.post(url, payload).status_code == 401
+    assert first.post(url, payload).status_code == 429
+    assert second.post(url, {"username": user.username, "password": PASSWORD}).status_code == 200
+    ApiRateBucket.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+    assert first.post(url, {"username": user.username, "password": PASSWORD}).status_code == 200
+    keys = list(ApiRateBucket.objects.values_list("key", flat=True))
+    assert keys and all(len(key) == 64 for key in keys)
+    assert all(user.username not in key and payload["password"] not in key for key in keys)
+
+
+@pytest.mark.parametrize(
+    ("route", "scope"),
+    [("password-reset", "reset"), ("verification/resend", "verify")],
+)
+def test_public_recovery_throttle_keys_only_the_requested_email(user, route, scope, monkeypatch):
+    monkeypatch.setattr(
+        AccountOperationThrottle,
+        "THROTTLE_RATES",
+        {**AccountOperationThrottle.THROTTLE_RATES, f"account_{scope}": "1/hour"},
+    )
+    first, second = APIClient(REMOTE_ADDR="192.0.2.1"), APIClient(REMOTE_ADDR="192.0.2.2")
+    url = BASE + f"auth/{route}/"
+    initial = first.post(url, {"email": user.email.upper(), "username": "unused-a"})
+    assert initial.status_code == 202
+    blocked = second.post(url, {"email": user.email, "username": "unused-b"})
+    assert blocked.status_code == 429 and "Retry-After" in blocked
+    unknown = APIClient(REMOTE_ADDR="192.0.2.3").post(url, {"email": "unknown@example.test"})
+    assert unknown.status_code == 202 and unknown.data == initial.data
+    assert initial["Cache-Control"] == unknown["Cache-Control"] == "no-store"
+    assert AccountChallenge.objects.filter(user=user, purpose=scope).count() == 1
+    keys = list(ApiRateBucket.objects.values_list("key", flat=True))
+    assert keys and all(user.email not in key and "unused-" not in key for key in keys)
 
 
 def test_spoofed_forwarded_ip_does_not_bypass_default_rate(monkeypatch):
     monkeypatch.setattr(
-        ScopedRateThrottle,
+        AccountOperationThrottle,
         "THROTTLE_RATES",
-        {**ScopedRateThrottle.THROTTLE_RATES, "auth": "1/hour"},
+        {**AccountOperationThrottle.THROTTLE_RATES, "auth": "1/hour"},
     )
     client = APIClient()
     assert (
@@ -658,7 +687,7 @@ def test_concurrent_challenge_consumption_is_one_time(user, kind):
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("kind,purpose", [("verification", "verify"), ("password-reset", "reset")])
-def test_concurrent_resend_leaves_only_one_usable_token(user, kind, purpose):
+def test_concurrent_public_requests_coalesce_to_single_delivery(user, kind, purpose):
     def request_email(_):
         close_old_connections()
         try:
@@ -669,21 +698,16 @@ def test_concurrent_resend_leaves_only_one_usable_token(user, kind, purpose):
     with ThreadPoolExecutor(max_workers=2) as executor:
         assert list(executor.map(request_email, range(2))) == [202, 202]
     rows = AccountChallenge.objects.filter(user=user, purpose=purpose)
-    assert rows.count() == 2 and rows.filter(consumed=False).count() == 1
-    while process_one():
-        pass
+    assert rows.count() == rows.filter(consumed=False).count() == 1
+    assert process_one()
+    assert not process_one()
     assert len(mail.outbox) == 1
-    active = rows.get(consumed=False)
-    assert mail.outbox[0].body.split()[-1] == challenge_token(active)
-    statuses = []
-    for row in rows:
-        token = challenge_token(row)
-        statuses.append(
-            APIClient()
-            .post(BASE + "auth/" + kind + "/confirm/", {"token": token, "password": NEW_PASSWORD})
-            .status_code
-        )
-    assert sorted(statuses) == [204, 400]
+    token = challenge_token(rows.get())
+    assert mail.outbox[0].body.split()[-1] == token
+    url = BASE + "auth/" + kind + "/confirm/"
+    payload = {"token": token, "password": NEW_PASSWORD}
+    assert APIClient().post(url, payload).status_code == 204
+    assert APIClient().post(url, payload).status_code == 400
 
 
 def test_admin_email_change_requires_reverification_and_consumes_challenges(user):
@@ -752,3 +776,129 @@ assert api_settings.REFRESH_TOKEN_LIFETIME.total_seconds() == 259200
 def test_refresh_endpoint_rejects_access_tokens(user):
     pair = login(user)
     assert APIClient().post(BASE + "auth/refresh/", {"refresh": pair["access"]}).status_code == 401
+
+
+@pytest.mark.parametrize("kind", ["verification", "password-reset"])
+def test_tampered_challenge_is_rejected_without_state_change(user, kind):
+    token = challenge(user, kind)
+    altered = ("a" if token[0] != "a" else "b") + token[1:]
+    result = APIClient().post(
+        BASE + f"auth/{kind}/confirm/", {"token": altered, "password": NEW_PASSWORD}
+    )
+    assert result.status_code == 400 and altered.encode() not in result.content
+    user.refresh_from_db()
+    assert user.check_password(PASSWORD) and not user.verified
+    assert AccountChallenge.objects.filter(user=user, consumed=False).count() == 1
+
+
+def test_password_reset_token_owner_is_derived_from_digest(user):
+    other = User.objects.create_user(
+        username="other", email="other@example.test", password=PASSWORD
+    )
+    token = challenge(user, "password-reset")
+    url = BASE + "auth/password-reset/confirm/"
+    assert (
+        APIClient()
+        .post(url, {"token": token, "password": NEW_PASSWORD, "user_id": str(other.pk)})
+        .status_code
+        == 204
+    )
+    user.refresh_from_db()
+    other.refresh_from_db()
+    assert user.check_password(NEW_PASSWORD) and other.check_password(PASSWORD)
+
+
+def test_stale_profile_update_does_not_restore_account_security_state(user):
+    from django.contrib.auth.hashers import make_password
+
+    new_password = make_password(NEW_PASSWORD)
+    User.objects.filter(pk=user.pk).update(
+        password=new_password,
+        token_version=8,
+        email="changed@example.test",
+        verified=True,
+        is_active=False,
+        quota_bytes=2048,
+    )
+    # Supply the earlier authenticated snapshot, as an in-flight request would hold.
+    client = APIClient()
+    client.force_authenticate(user)
+    assert (
+        client.patch(BASE + "me/", {"biography": "Allowed update"}, format="json").status_code
+        == 200
+    )
+    user.refresh_from_db()
+    assert user.biography == "Allowed update"
+    assert user.password == new_password and user.token_version == 8
+    assert user.email == "changed@example.test" and user.verified
+    assert not user.is_active and user.quota_bytes == 2048
+
+
+def test_profile_write_budget_is_account_scoped_and_excludes_reads(user, monkeypatch):
+    from apps.accounts.throttles import AccountProfileThrottle
+
+    monkeypatch.setattr(AccountProfileThrottle, "THROTTLE_RATES", {"account_profile": "1/hour"})
+    other = User.objects.create_user(
+        username="other", email="other@example.test", password=PASSWORD
+    )
+    first, second = APIClient(), APIClient()
+    first.force_authenticate(user)
+    second.force_authenticate(other)
+    url = BASE + "me/"
+    assert first.patch(url, {"biography": "First"}, format="json").status_code == 200
+    response = first.patch(url, {"biography": "Blocked"}, format="json")
+    assert response.status_code == 429 and "Retry-After" in response
+    assert first.get(url).status_code == 200
+    assert second.patch(url, {"biography": "Unrelated"}, format="json").status_code == 200
+    user.refresh_from_db()
+    assert user.biography == "First"
+    keys = list(ApiRateBucket.objects.values_list("key", flat=True))
+    assert keys and all(str(user.pk) not in key for key in keys)
+
+
+def test_security_events_omit_authentication_and_recovery_material(user, caplog):
+    import json
+    from nocta.observability import SafeJSONFormatter
+
+    with caplog.at_level("INFO", logger="nocta.account.security"):
+        assert (
+            APIClient()
+            .post(
+                BASE + "auth/login/", {"username": user.username, "password": "incorrect-synthetic"}
+            )
+            .status_code
+            == 401
+        )
+        pair = login(user)
+        token = challenge(user, "password-reset")
+        response = APIClient().post(
+            BASE + "auth/password-reset/confirm/", {"token": token, "password": NEW_PASSWORD}
+        )
+        assert response.status_code == 204 and not response.content
+    logs = [
+        SafeJSONFormatter().format(record)
+        for record in caplog.records
+        if record.name == "nocta.account.security"
+    ]
+    assert [json.loads(line)["event"] for line in logs] == [
+        "login_rejected",
+        "login_succeeded",
+        "password_reset_completed",
+    ]
+    for secret in (
+        user.email,
+        user.username,
+        PASSWORD,
+        NEW_PASSWORD,
+        "incorrect-synthetic",
+        token,
+        *pair.values(),
+    ):
+        assert secret not in "\n".join(logs)
+
+
+def test_admin_cookie_login_requires_csrf():
+    response = APIClient(enforce_csrf_checks=True).post(
+        "/admin/login/", {"username": "synthetic-admin", "password": PASSWORD}
+    )
+    assert response.status_code == 403

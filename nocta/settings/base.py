@@ -7,6 +7,7 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
 from nocta.config import env_bool, env_int, env_list, validate_origins
+from nocta.perimeter import trusted_proxy_networks
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
@@ -38,6 +39,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "nocta.observability.RequestLoggingMiddleware",
+    "nocta.perimeter.TrustedProxyMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -111,12 +113,20 @@ CORS_URLS_REGEX = r"^/api/.*$"
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 validate_origins("CORS_ALLOWED_ORIGINS", CORS_ALLOWED_ORIGINS)
 validate_origins("CSRF_TRUSTED_ORIGINS", CSRF_TRUSTED_ORIGINS)
+# Legacy hop counts no longer authorize forwarding metadata.
+env_int("NOCTA_NUM_PROXIES", 0)
+NOCTA_TRUSTED_PROXIES = trusted_proxy_networks(env_list("NOCTA_TRUSTED_PROXIES"))
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.Authentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticatedOrReadOnly"],
     "DEFAULT_PAGINATION_CLASS": "nocta.api.Pagination",
     "PAGE_SIZE": 20,
-    "NUM_PROXIES": env_int("NOCTA_NUM_PROXIES", 0),
+    "NUM_PROXIES": 0,
+    "DEFAULT_PARSER_CLASSES": [
+        "nocta.parsers.BoundedJSONParser",
+        "nocta.parsers.BoundedFormParser",
+        "rest_framework.parsers.MultiPartParser",
+    ],
     "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.URLPathVersioning",
     "DEFAULT_VERSION": "v1",
     "ALLOWED_VERSIONS": ["v1"],
@@ -165,6 +175,7 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "PREPROCESSING_HOOKS": ["nocta.schema.include_explicit_head"],
     "ENUM_NAME_OVERRIDES": {"TrackStatusEnum": [("draft", "draft"), ("published", "published")]},
 }
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
@@ -176,7 +187,7 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@localhost")
 MAX_AUDIO_BYTES = env_int("NOCTA_MAX_AUDIO_BYTES", 104857600, minimum=1)
 MAX_AUDIO_SECONDS = env_int("NOCTA_MAX_AUDIO_SECONDS", 3600, minimum=1)
-DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_AUDIO_BYTES + 1048576
+DATA_UPLOAD_MAX_MEMORY_SIZE = 1048576
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1048576
 NOCTA_DELIVERY = os.getenv("NOCTA_DELIVERY", "local")
 if NOCTA_DELIVERY not in {"local", "nginx"}:
@@ -209,7 +220,7 @@ NOCTA_CHALLENGE_TTL_SECONDS = env_int(
     "NOCTA_CHALLENGE_TTL_SECONDS", 3600, minimum=60, maximum=86400
 )
 EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", 5, minimum=1, maximum=30)
-# Keep the existing shared auth budget; add operation and hashed-identity limits.
+# PostgreSQL admission applies the shared auth and scoped account budgets.
 
 for scope, default in {
     "auth": "20/hour",
@@ -219,6 +230,7 @@ for scope, default in {
     "account_reset": "5/hour",
     "account_verify": "5/hour",
     "account_security": "60/hour",
+    "account_profile": "30/hour",
 }.items():
     rate = os.getenv("NOCTA_RATE_" + scope.upper(), default)
     if not re.fullmatch(r"[1-9][0-9]*/(second|minute|hour|day)", rate):
