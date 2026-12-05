@@ -177,3 +177,8 @@ HTTP tests and fixes search validation and pagination. The
 [M48 verification record](M48_API_COMPLETION.md) documents the operation
 inventory, tested results and exclusions. M49 follows with backend
 finalization, then full backend integration and release verification.
+
+M49 closes two audio lifecycle gaps and verifies PostgreSQL, prepared-media
+HTTPS, authenticated local SMTP and encrypted recovery. The release
+decision remains gated on an approved host for real decoder enforcement,
+fresh-upload playback and target SMTP. [M49 verification](M49_BACKEND_FINALIZATION.md)
